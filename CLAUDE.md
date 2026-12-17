@@ -1,11 +1,12 @@
 # ChronoStep Technical Guide
 
+> **Read [WORKFLOW.md](./WORKFLOW.md) before starting any work**: standing session rules (one branch
+> and one commit per session, never commit without approval, answer in Italian) and the verification
+> every change goes through. A new rule from the user goes there, in that session's commit, not here.
+>
 > **Audience**: Developers and AI agents working on ChronoStep
 > **Setup**: [SETUP.md](./SETUP.md) · **Product truth**: [PRODUCT.md](./PRODUCT.md) · **Visual system**: [DESIGN.md](./DESIGN.md)
 > **Conventions**: [AGENTS.md](./AGENTS.md) · [COMMENTS.md](./COMMENTS.md) · [DEVELOPMENT_GUIDELINES.md](./DEVELOPMENT_GUIDELINES.md)
-> **Session workflow**: read [WORKFLOW.md](./WORKFLOW.md) before starting any work — commit/branch
-> approval rules and the guided manual-testing protocol. A new rule from the user goes there, in
-> that session's commit, not here.
 
 Detailed technical information: architecture, the decisions that are load-bearing, and the traps
 that have already caught someone. Keep it concise and actionable.
@@ -198,9 +199,9 @@ and validates shape and size. `npm run test:rules` proves both halves.
 
 ## Manual test runs
 
-`npm test` covers the pure logic; nothing in it drives a browser. What was verified by hand, once,
-against the running app goes here — a test run that is not written down counts as one that did not
-happen (WORKFLOW.md, closing rule).
+`npm test` covers the pure logic; nothing in it drives a browser. This section is the record of the
+verification of 2026-08-27 against the running app. Since 2026-12-17 a verification's outcome is one
+line in «Latest» above, and its signals go in the commit message (WORKFLOW.md § 3).
 
 **2026-08-27 · Cattura and the read-only demo account. 43/43 checks, all passing.** Emulators, a
 seeded account and a real `ANTHROPIC_API_KEY`, driven by throwaway Playwright scripts that signed in
