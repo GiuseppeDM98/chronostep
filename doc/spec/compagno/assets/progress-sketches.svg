@@ -1,0 +1,38 @@
+<svg viewBox="0 0 680 500" xmlns="http://www.w3.org/2000/svg" role="img" font-family="Georgia, serif" font-size="12" fill="#444">
+<title>The three sketches the owner chose from, 2026-12-25: A stepped line, B thread of facts, C bars per step</title>
+<rect width="680" height="500" fill="#fafafa"/>
+<text x="20" y="18" font-size="14" fill="#111">A · Andamento: step chiusi nel tempo</text>
+<rect x="228" y="36" width="168" height="134" fill="#878787" fill-opacity="0.14"/>
+<line x1="60" y1="170" x2="636" y2="170" stroke="#878787" stroke-width="1"/>
+<path d="M60 74 H276 V42 H636" fill="none" stroke="#878787" stroke-width="1.5" stroke-dasharray="2 4"/>
+<line x1="420" y1="36" x2="420" y2="170" stroke="#BA7517" stroke-width="1" stroke-dasharray="6 4"/>
+<line x1="540" y1="36" x2="540" y2="170" stroke="#BA7517" stroke-width="1.5"/>
+<path d="M60 170 H108 V154 H132 V138 H204 V122 H228 V106 H396 V90 H468 V74 H564 V58 H588 V42" fill="none" stroke="#378ADD" stroke-width="2" stroke-linejoin="round"/>
+<g fill="#378ADD"><circle cx="108" cy="154" r="4"/><circle cx="132" cy="138" r="4"/><circle cx="204" cy="122" r="4"/><circle cx="228" cy="106" r="4"/><circle cx="396" cy="90" r="4"/><circle cx="468" cy="74" r="4"/><circle cx="564" cy="58" r="4"/><circle cx="588" cy="42" r="5"/></g>
+<text x="420" y="30" text-anchor="middle">prima scadenza</text>
+<text x="540" y="30" text-anchor="middle">scadenza</text>
+<text x="644" y="46">8</text><text x="40" y="78">6</text>
+<text x="312" y="186" text-anchor="middle">in attesa</text>
+<text x="60" y="186" text-anchor="middle">inizio</text>
+<text x="588" y="186" text-anchor="middle">chiuso</text>
+<text x="282" y="60">+2 step</text>
+<text x="20" y="232" font-size="14" fill="#111">B · Filo dei fatti: che cosa è successo, in ordine</text>
+<line x1="60" y1="278" x2="228" y2="278" stroke="#378ADD" stroke-width="2"/>
+<line x1="228" y1="278" x2="396" y2="278" stroke="#378ADD" stroke-width="2" stroke-dasharray="2 5"/>
+<line x1="396" y1="278" x2="588" y2="278" stroke="#378ADD" stroke-width="2"/>
+<g fill="#378ADD"><circle cx="60" cy="278" r="5"/><circle cx="108" cy="278" r="3.5"/><circle cx="132" cy="278" r="3.5"/><circle cx="204" cy="278" r="3.5"/><circle cx="228" cy="278" r="5"/><circle cx="396" cy="278" r="5"/><circle cx="468" cy="278" r="3.5"/><circle cx="564" cy="278" r="3.5"/><circle cx="588" cy="278" r="5"/></g>
+<rect x="414" y="272" width="12" height="12" fill="#BA7517" transform="rotate(45 420 278)"/>
+<text x="60" y="262" text-anchor="middle">iniziato</text>
+<text x="228" y="302" text-anchor="middle">pronto, in attesa</text>
+<text x="396" y="262" text-anchor="middle">ripreso</text>
+<text x="468" y="306" text-anchor="middle">spostato al 20</text>
+<text x="588" y="262" text-anchor="middle">chiuso</text>
+<text x="20" y="346" font-size="14" fill="#111">C · Barre per step: quale pezzo è durato quanto</text>
+<line x1="550" y1="358" x2="550" y2="478" stroke="#BA7517" stroke-width="1.5"/>
+<text x="550" y="494" text-anchor="middle">scadenza</text>
+<text x="140" y="374" text-anchor="end">Raccolta dati</text><rect x="150" y="364" width="60" height="10" fill="#378ADD"/>
+<text x="140" y="398" text-anchor="end">Bozza</text><rect x="210" y="388" width="80" height="10" fill="#378ADD"/>
+<text x="140" y="422" text-anchor="end">Revisione</text><rect x="290" y="412" width="140" height="10" fill="none" stroke="#378ADD" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="140" y="446" text-anchor="end">Correzioni</text><rect x="430" y="436" width="140" height="10" fill="#378ADD"/>
+<text x="140" y="470" text-anchor="end">Consegna</text><rect x="570" y="460" width="20" height="10" fill="#378ADD"/>
+</svg>
