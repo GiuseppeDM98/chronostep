@@ -214,7 +214,7 @@ where a document quotes the interface (AGENTS.md). Rule 6 has no exception here.
 | Build and types | `npm run build`, the only static gate: it type-checks |
 | Unit and rules tests | `npm test`: `test:dates`, `test:insights`, `test:verdicts`, `test:capture`, `test:rules`, in that order (`package.json`) |
 | Lint | none. `npm run lint` is broken: `next lint` was removed in Next 16 and nothing replaces it (AGENTS.md → Commands) |
-| Dependencies (rule 8) | `npm ci`, then `npm audit`: 0 advisories on 2026-08-27 (CLAUDE.md). `doc/guide/dipendenze.md` does not exist yet: the first session that runs rule 8 creates it |
+| Dependencies (rule 8) | `npm ci`, then `npm audit`, compared with `doc/guide/dipendenze.md` (0 advisories on 2026-12-25) |
 
 The gates, in this order: the count, `npm run build`, `npm test` last. `npm test` goes through
 `corsa.mjs` (§ 2): `node "$HOME/.claude/skills/collaudo/corsa.mjs" -- npm test`, then the same
@@ -259,7 +259,9 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 - **Getting in**: email and password on the auth wall that every route shows when signed out (no
   OAuth, no MFA). In the plan, `accesso` is the form: `{ "url": "/", "passi": [["scrivi",
   "css=input[type=email]", "demo@chronostep.local"], ["scrivi", "css=input[type=password]",
-  "chronostep"], ["clic", "css=button[type=submit]"]] }`. That is the seed's account
+  "chronostep"], ["clic", "css=button[type=submit]"], ["aspetta", "Esci"], ["clic", "Task"]] }`. The
+  last two steps are needed: signing in at `/` does not change the address, and `cattura.mjs` waits
+  for it to change (2026-12-25). That is the seed's account
   (`SEED_EMAIL` / `SEED_PASSWORD` change it), and it can write.
 - **Other identities**: copy `ensureUser` from `scripts/seed-emulator.mjs`: a `POST` to
   `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp` (`:signInWithPassword` if

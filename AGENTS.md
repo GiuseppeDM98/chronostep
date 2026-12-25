@@ -32,7 +32,7 @@ verification every change goes through.
   `Dialog`, `controls`, `CaptureReview`, `ThemeToggle`
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useAsyncAction`, `useNow`,
   `useAiAccess`
-- `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `demoAccount`, `types`,
+- `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `demoAccount`, `types`,
   `firebaseClient`
 - `tests/` — rules, dates, insights, verdicts, capture · `scripts/` — emulator seed, screenshots
 
@@ -124,8 +124,9 @@ is meant to be immediately actionable, and blockage is a task-level fact.
 - Completing all substeps completes the parent, and all steps completes the task. Never auto-reset.
 - `applyCapturePlan` writes a whole reviewed proposal and refreshes **once**. Do not build a bulk
   write out of repeated `createTask` / `createStep` calls: each one re-reads the entire account, so
-  a plan of three tasks and twelve steps would cost fifteen full snapshots. It also never throws —
-  a plan is many independent writes with no transaction, so it reports which ones landed.
+  a plan of three tasks and twelve steps would cost fifteen full snapshots. Once writing has begun
+  it never rejects — a plan is many independent writes with no transaction, so it reports which ones
+  landed. The one rejection is `ensureCanWrite` before the first write, which `write.run` shows.
 
 ## Firestore rules
 Verbs are split. `update` requires ownership of the stored **and** incoming document, plus an
@@ -212,6 +213,21 @@ Each of these cost an hour to diagnose and gives no useful error.
 - **`npm run test:rules` uses `firebase.test.json`** on port 8181, deliberately apart from the
   development emulators on 8080/9099, so both run at once. Sharing the port fails with "port taken".
 
+- **No suite writes through the store, so drive a real write after touching `useTaskStore`.** For
+  four months `ensureCanWrite` called itself and every write in the app overflowed the stack while
+  all five suites stayed green (found 2026-12-25). `test:capture` now reads that one line from the
+  source; it does not mount the hook. In the browser, against the emulators: create a task, change a
+  step's status, confirm a Cattura proposal, then read the documents back from Firestore.
+- **The suites read dates in Italian because `tests/register-hooks.mjs` says so**, not because the
+  machine does. The application formats in the viewer's locale; on a Mac with no `LANG`, Node falls
+  back to English and «luglio» became «July» in two verdict checks (2026-12-25). `test:dates` and
+  `test:rules` do not load that file and do not need it.
+- **A request the Claude API refuses is usually the account, not the code.** An empty credit balance
+  and a spend limit set in the Console are both a plain 400; the tier's monthly cap is a 429 that
+  does not clear in a minute. `describeRejection` (`src/lib/aiReply.ts`) holds the sentences for a
+  status the API answered with; add a case there, with its check in `test:capture`. Only what needs
+  the SDK's error classes stays in the route: a refused key, a connection that failed, the deadline.
+
 ## Release notes
 
 `Draft Release Temp.md` accumulates the user-visible changes since the last published release. At
@@ -231,7 +247,7 @@ it into the feature's own bullet, because nobody can have hit a bug in a version
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

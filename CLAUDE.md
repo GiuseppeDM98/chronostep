@@ -13,46 +13,41 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2026-08-27. Cattura, and a read-only demo account.** Both live in production.
+**Latest — 2026-12-25. Writes work again, Cattura runs on Claude Opus 5.6, dependencies at 0
+advisories.** Not in production until this session's branch is merged into `main`.
 
-- New screen `/capture` ("Cattura", sixth nav item): paste rough notes, get a proposal of tasks,
-  nested steps, steps for a task that already exists, and work-log entries. Everything arrives
-  ticked and editable; nothing is written until the user presses the button. A note can hang off a
-  task the same plan is creating (`taskRef`) — without that, "ieri due ore sulla revisione del
-  catalogo" lost its two hours, because a log has to belong to a task and that task did not exist.
-- **The project now has exactly one server route**, `/api/ai/capture`, and it exists solely because
-  an Anthropic API key cannot live in a browser. It holds no Firebase credentials, opens no database
-  connection and writes nothing — the client still performs every write through `useTaskStore`,
-  under `firestore.rules`. That boundary has not moved.
-- The route is guarded three ways: a Firebase ID token verified against Google's identity endpoint
-  (no `firebase-admin`, no hand-rolled JWT verification), an `AI_ALLOWED_EMAILS` list that fails
-  **closed in production** because the demo credentials are public, and a per-account frequency
-  limit. `GET` on the same route answers "may this account use it", so an account that cannot meets
-  an explanation instead of a working-looking control.
-- **The public demo account is read-only**, enforced in `firestore.rules`: it reads everything and
-  writes nothing. Its credentials are printed on the sign-in screen, so letting it write meant
-  letting anyone edit or delete what the next visitor sees, with no server tier to undo it. The
-  interface stops offering write controls and says why in a band in the chrome — but the interface
-  is JavaScript served to that same anyone, which is why the rule is the boundary.
-- That account was filled first, with `scripts/seed-demo.mjs`: 11 tasks, 34 steps, 162 work-log
-  entries over six months, covering every status, both extremes of the granularity range, and enough
-  history for the trend chart. Read-only freezes whatever is there, so the order was not optional.
-- All documentation is English now — the repository is public. Italian survives only where a
-  document quotes what the interface actually says.
-- `npm audit` stays at 0 with `@anthropic-ai/sdk` added (+7 packages). A fifth test suite (50
-  assertions) plus 15 more in the rules suite (now 47), each checked against a deliberately weakened
-  copy of the code.
+- **Every write in the app was broken on `main` from 2026-08-27 until this session.**
+  `ensureCanWrite` in `useTaskStore` called itself where it meant `ensureUserId`, so a new task, a
+  step ticked off and a confirmed proposal all ended in "Maximum call stack size exceeded". It
+  follows that the Cattura writes recorded under «Manual test runs» below cannot have been made with
+  the code that was committed that day; the rules half of that record never went through the store
+  and stands. No suite writes through the store — AGENTS.md → Tooling traps says what to do about it.
+- **The "errore (400)" seen in production was an empty credit balance** on the Anthropic
+  organization behind the key, not a defect. The route now names the account states the API lets it
+  recognise (`describeRejection` in `src/lib/aiReply.ts`); SETUP.md § 6.5 explains the ones that
+  need explaining.
+- **Cattura asks `claude-opus-5-6`.** That model needs 30-day data retention on the Anthropic
+  organization and answers 400 without it. A reply is read only when it finished (`readPlanReply`),
+  and the route gives up on Claude after 50 seconds in all (`withDeadline`), so that a slow answer is
+  an error it can describe and log instead of a function Vercel kills.
+- **Dependencies**: Next 16.4.6, Firebase 13, 0 advisories — `doc/guide/dipendenze.md`. Firebase 13
+  declares Node 24.12 or later.
+- **Open**: nobody has measured how long a proposal takes for notes near the 8000-character limit;
+  the sentences for billing and spend cap are covered by tests on objects, and the whole of
+  `describeApiError` only by hand against a stand-in server, never by a real refusal from the API; whether the app runs on Node 20 or 22 was not tried.
+- **Next**: after the merge, press «Leggi le note» once in production — it is the only proof that
+  the key now set on Vercel has credit.
 
 ## Tech stack (from package.json)
-- Next.js 16.3.3 (App Router, Turbopack) · React 18.2 · React DOM 18.2
+- Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
 - TypeScript 5.3 (`strict: false`, `moduleResolution: bundler`)
 - Tailwind CSS 3.4 bound to CSS custom properties
-- Firebase client SDK 11 (Auth + Firestore). **No Admin SDK** — it was a direct dependency that no
+- Firebase client SDK 13 (Auth + Firestore; it declares Node 24.12 or later). **No Admin SDK** — it was a direct dependency that no
   line of `src/` imported, and it alone accounted for most of the project's CVEs.
 - `@anthropic-ai/sdk` 0.121, imported by `src/app/api/ai/capture/route.ts` and by nothing else. It
   must never be imported from a client component: that would bundle it, and the key with it.
-- Dev only: `@firebase/rules-unit-testing` 4, `playwright` (screenshots)
-- `npm audit`: 0 vulnerabilities. Keep it that way.
+- Dev only: `@firebase/rules-unit-testing` 6, `playwright` (screenshots)
+- `npm audit`: 0 vulnerabilities. Keep it that way; the record is `doc/guide/dipendenze.md`.
 - Hosting: Vercel, wired to the GitHub repository. Nothing in the repo configures it.
 
 ## High-level architecture
@@ -131,6 +126,7 @@ because the screen independently decided it should look removed.
 | `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
 | `src/lib/aiPrompt.ts` | The JSON schema, the system prompt, the archive the model is shown |
+| `src/lib/aiReply.ts` | What the route makes of Claude's answer: `readPlanReply`, `describeRejection` for a refused request, and `withDeadline`, the one clock around the call |
 | `src/app/api/ai/capture/route.ts` | The only server route: token, allow list, frequency limit, Claude |
 | `src/hooks/useTaskStore.tsx` | All reads and writes, cascade deletes, auto-complete, `loadError`, `applyCapturePlan` |
 | `src/hooks/useTimer.tsx` | The running session, localStorage, cross-tab sync |
@@ -153,7 +149,7 @@ covers, to prove it is not vacuous.
 | `npm run test:dates` | 15 checks × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
-| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, and the exclusion cascade |
+| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, and that the store's write guard does not call itself |
 
 ## Local development against the emulators
 ```bash
@@ -202,6 +198,11 @@ and validates shape and size. `npm run test:rules` proves both halves.
 `npm test` covers the pure logic; nothing in it drives a browser. This section is the record of the
 verification of 2026-08-27 against the running app. Since 2026-12-17 a verification's outcome is one
 line in «Latest» above, and its signals go in the commit message (WORKFLOW.md § 3).
+
+> **Read with this in mind (2026-12-25):** the commit of that day shipped `ensureCanWrite` calling
+> itself, so no write made through the store could succeed with it. The Cattura writes described
+> below were therefore not made with the committed code. The rules checks did not go through the
+> store and stand.
 
 **2026-08-27 · Cattura and the read-only demo account. 43/43 checks, all passing.** Emulators, a
 seeded account and a real `ANTHROPIC_API_KEY`, driven by throwaway Playwright scripts that signed in

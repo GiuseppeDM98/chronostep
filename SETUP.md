@@ -19,7 +19,7 @@ Complete guide to setting up ChronoStep for local development.
 
 ### Required Software
 
-- **Node.js** 18.x or 20.x (LTS recommended)
+- **Node.js** 24.12 or later (what Firebase 13 declares; Next 16 alone would accept 20.9)
 - **npm** 9.x or later (comes with Node.js)
 - **Git**
 - **Firebase account** (free tier is sufficient)
@@ -29,7 +29,7 @@ Complete guide to setting up ChronoStep for local development.
 Open your terminal and run:
 
 ```bash
-node --version  # Should show v18.x or v20.x
+node --version  # Should show v24.12 or later
 npm --version   # Should show 9.x or later
 git --version   # Should show 2.x or later
 ```
@@ -229,7 +229,7 @@ npm run dev
 
 You should see output like:
 ```
-   ▲ Next.js 14.1.0
+   ▲ Next.js 16.4.6
    - Local:        http://localhost:3000
    - Network:      http://192.168.x.x:3000
 
@@ -313,6 +313,13 @@ both.
 | «La chiave della Claude API non è valida.» | The key is set but Anthropic rejects it — revoked, mistyped, or from another organisation. |
 | «La sessione è scaduta. Esci e rientra.» | The Firebase ID token was refused. Signing out and back in issues a fresh one. |
 | «Hai fatto molte richieste in un'ora.» | Thirty calls per account per hour, counted per server instance. |
+| «Il credito della Claude API è esaurito: va ricaricato.» | The Anthropic organization behind the key has no credit. Buy some under Billing in the Console, or use a key from an organization that has it. |
+| «La Claude API segnala un problema di fatturazione…» | Anthropic answered with a billing error: check the payment details in the Console. |
+| «L'account della Claude API ha raggiunto il tetto di spesa del mese.» | The monthly cap of the organization's usage tier. It stays shut until the month turns or the cap is raised. |
+| «Claude ha rifiutato la richiesta (400)…» | A 400 the app cannot tell apart. If the code has not changed and it happens on every attempt, it is usually the account: a spend limit you set in the Console has been reached, or the organization does not have the 30-day data retention the model requires. After a change to the request or to the JSON schema, suspect that first — the server log has the API's own message. |
+| «Claude non ha risposto in tempo. Riprova; se succede ancora, prova con meno note per volta.» | No answer within 50 seconds, the app's own limit, set below the 60 seconds the function is allowed — a long proposal, or automatic retries that ran out of time. The server log then says only that the deadline passed. |
+| «Claude ha avuto un problema dalla sua parte (…). Riprova fra poco.» | Overload or a server fault at Anthropic, still there after the automatic retries. |
+| «Claude non è riuscito a dare alla risposta la forma attesa. Riprova.» · «Claude si è fermato prima di finire la risposta. Riprova.» | The model's answer was discarded rather than half-read. Pressing «Leggi le note» again usually works. |
 
 ---
 

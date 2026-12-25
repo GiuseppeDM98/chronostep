@@ -8,10 +8,11 @@
  * a 31st of February. Each of those assertions was checked against a deliberately weakened copy of
  * the normalizer to prove it is not vacuous — the checks fail when the guard is taken out.
  *
- * The outline tests are the other half. `order` is scoped to siblings everywhere in this app, and a
+ * The outline tests cover the resolver. `order` is scoped to siblings everywhere in this app, and a
  * resolver that got that wrong would produce steps that sort by title instead of by position.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   blankTitleCount,
   buildCaptureContext,
@@ -30,6 +31,7 @@ import {
   type CapturePlan,
   type CaptureStepDraft,
 } from "../src/lib/aiCapture.ts";
+import { DeadlineError, describeRejection, readPlanReply, withDeadline } from "../src/lib/aiReply.ts";
 import { instantDayKey } from "../src/lib/dates.ts";
 import { readCapture } from "../src/lib/verdicts.ts";
 import type { Step, Task } from "../src/lib/types.ts";
@@ -660,6 +662,189 @@ check("ogni titolo è una frase che finisce con un punto", () => {
     assert.ok(verdict.headline.endsWith("."), `"${verdict.headline}" non finisce con un punto`);
     assert.ok(verdict.headline.length < 70, `"${verdict.headline}" è troppo lungo per un titolo`);
   }
+});
+
+// ── What comes back from the API ────────────────────────────────────────────
+//
+// No call is made here: a reply is a stop reason and some blocks, and these are built by hand.
+
+const textReply = (stop_reason: string | null, text: string) => ({
+  stop_reason,
+  content: [{ type: "text", text }],
+});
+
+check("una risposta finita diventa il piano che porta", () => {
+  const reading = readPlanReply(textReply("end_turn", '{"summary":"ornitorinco","tasks":[]}'));
+  assert.deepEqual(reading, { plan: { summary: "ornitorinco", tasks: [] } });
+});
+
+check("un blocco vuoto in coda non nasconde la risposta", () => {
+  const reading = readPlanReply({
+    stop_reason: "end_turn",
+    content: [
+      { type: "text", text: '{"summary":"fenicottero"}' },
+      { type: "text", text: "  " },
+    ],
+  });
+  assert.deepEqual(reading, { plan: { summary: "fenicottero" } });
+});
+
+check("fra più blocchi di testo vale l'ultimo", () => {
+  const reading = readPlanReply({
+    stop_reason: "end_turn",
+    content: [
+      { type: "text", text: '{"summary":"prima"}' },
+      { type: "thinking" },
+      { type: "text", text: '{"summary":"fenicottero"}' },
+    ],
+  });
+  assert.deepEqual(reading, { plan: { summary: "fenicottero" } });
+});
+
+check("una risposta che non ha rispettato lo schema non viene letta, anche se è JSON valido", () => {
+  const reading = readPlanReply(textReply("schema_enforcement_failed", '{"summary":"a metà"}'));
+  assert.ok("error" in reading, "un piano a metà non deve arrivare alla schermata");
+  assert.equal(reading.status, 502);
+  assert.match(reading.error, /forma attesa/);
+});
+
+check("una risposta tagliata o rifiutata non viene letta", () => {
+  const sentences: Record<string, RegExp> = {
+    max_tokens: /un pezzo per volta/,
+    refusal: /rifiutato/,
+  };
+  for (const [stop, sentence] of Object.entries(sentences)) {
+    const reading = readPlanReply(textReply(stop, '{"summary":"a metà"}'));
+    assert.ok("error" in reading, `${stop} non deve produrre un piano`);
+    assert.match(reading.error, sentence, `${stop} deve dire la sua frase`);
+  }
+});
+
+check("un motivo di stop sconosciuto non viene scambiato per una risposta finita", () => {
+  const reading = readPlanReply(textReply("un_motivo_di_domani", '{"summary":"a metà"}'));
+  assert.ok("error" in reading);
+});
+
+check("una risposta senza testo o con testo illeggibile dice quale delle due", () => {
+  const empty = readPlanReply({ stop_reason: "end_turn", content: [{ type: "thinking" }] });
+  const broken = readPlanReply(textReply("end_turn", '{"summary":'));
+  assert.ok("error" in empty && "error" in broken);
+  assert.notEqual(empty.error, broken.error);
+});
+
+check("il credito esaurito ha la sua frase, e un altro 400 no", () => {
+  const exhausted =
+    '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}';
+  const malformed =
+    '400 {"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: Field required"}}';
+  assert.match(describeRejection({ status: 400, message: exhausted }), /credito .* esaurito/);
+  assert.doesNotMatch(describeRejection({ status: 400, message: malformed }), /esaurito/);
+  // The same words under another status are another problem.
+  assert.doesNotMatch(describeRejection({ status: 500, message: exhausted }), /esaurito/);
+});
+
+check("un 400 qualunque manda a guardare l'account, non solo un numero", () => {
+  const sentence = describeRejection({ status: 400, message: "400 qualcosa" });
+  assert.match(sentence, /400/);
+  assert.match(sentence, /limite di spesa/);
+});
+
+check("un problema di fatturazione si riconosce dallo stato o dal tipo", () => {
+  assert.match(describeRejection({ status: 402, message: "402" }), /fatturazione/);
+  assert.match(
+    describeRejection({ status: 403, type: "billing_error", message: "403" }),
+    /fatturazione/,
+  );
+});
+
+check("il tetto di spesa del mese non promette che fra un minuto passi", () => {
+  const cap = describeRejection({
+    status: 429,
+    type: "rate_limit_error",
+    code: "enforced_spend_limit_reached",
+    message: "429",
+  });
+  const busy = describeRejection({ status: 429, type: "rate_limit_error", message: "429" });
+  assert.match(cap, /tetto di spesa/);
+  assert.doesNotMatch(cap, /minuto/);
+  assert.match(busy, /fra un minuto/);
+});
+
+check("un guasto dal lato di Claude porta il suo numero e invita a riprovare", () => {
+  for (const status of [500, 529]) {
+    const sentence = describeRejection({ status, message: String(status) });
+    assert.match(sentence, new RegExp(String(status)));
+    assert.match(sentence, /Riprova/);
+  }
+});
+
+check("uno stato senza frase sua porta almeno il suo numero", () => {
+  assert.match(describeRejection({ status: 404, message: "404" }), /404/);
+});
+
+// ── The store's write guard ─────────────────────────────────────────────────
+//
+// Read from the source, because nothing in this suite can mount a React hook and the repository has
+// no browser suite. From 2026-08-27 to 2026-12-25 `ensureCanWrite` called itself where it meant
+// `ensureUserId`: every write in the app — a new task, a step ticked off, a proposal confirmed —
+// ended in "Maximum call stack size exceeded", and no test noticed because no test wrote through
+// the store. This holds the one line; it does not replace driving a real write in a browser.
+
+check("la guardia delle scritture chiede l'utente, non se stessa", () => {
+  const source = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  const start = source.indexOf("const ensureCanWrite = useCallback(");
+  assert.ok(start >= 0, "ensureCanWrite non c'è più: questa verifica va riscritta, non tolta");
+  const body = source.slice(start, source.indexOf("}, [", start));
+  assert.match(body, /ensureUserId\(\)/);
+  assert.doesNotMatch(body.replace("const ensureCanWrite", ""), /ensureCanWrite\(/);
+});
+
+// ── The route's one clock ───────────────────────────────────────────────────
+// Awaited at top level, after the synchronous checks: `check` does not take promises.
+
+const deadlineOutcome = await (async () => {
+  let aborted = false;
+  const started = Date.now();
+  const slow = await withDeadline(
+    (signal) =>
+      new Promise<string>((resolve) => {
+        signal.addEventListener("abort", () => {
+          aborted = true;
+        });
+        setTimeout(() => resolve("tardi"), 400);
+      }),
+    40,
+  ).catch((error: unknown) => error);
+  const elapsed = Date.now() - started;
+  const quick = await withDeadline(async () => "fenicottero", 1000);
+  const failing = await withDeadline(async () => {
+    throw new Error("ornitorinco");
+  }, 1000).catch((error: unknown) => error);
+  // A `work` that rejects from inside the abort listener: the hardest case for the race. The
+  // deadline has to be what the caller sees.
+  const cancelled = await withDeadline(
+    (signal) =>
+      new Promise<string>((_, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("annullata")));
+      }),
+    40,
+  ).catch((error: unknown) => error);
+  return { slow, aborted, elapsed, quick, failing, cancelled };
+})();
+
+check("un lavoro più lento della scadenza viene lasciato, e la richiesta annullata", () => {
+  assert.ok(deadlineOutcome.slow instanceof DeadlineError);
+  assert.equal(deadlineOutcome.aborted, true);
+  assert.ok(deadlineOutcome.elapsed < 300, `ha aspettato ${deadlineOutcome.elapsed} ms`);
+});
+
+check("alla scadenza si vede la scadenza, non l'errore della richiesta annullata", () => {
+  assert.ok(deadlineOutcome.cancelled instanceof DeadlineError);
+});
+
+check("un lavoro che finisce in tempo passa com'è, risultato o errore", () => {
+  assert.equal(deadlineOutcome.quick, "fenicottero");
+  assert.equal((deadlineOutcome.failing as Error).message, "ornitorinco");
 });
 
 const failed = results.filter((result) => !result.ok);
