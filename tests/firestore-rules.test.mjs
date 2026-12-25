@@ -207,12 +207,23 @@ await check(APP, "updateStepOrders (writeBatch)", () => {
   return assertSucceeds(batch.commit());
 });
 
-await check(APP, "createWorkLog dallo stop del timer (con durationMinutes)", () =>
-  assertSucceeds(
-    addDoc(
-      collection(alice, "workLogs"),
-      workLog("alice", "taskA", { type: "stop", durationMinutes: 45, stepId: "stepA" }),
-    ),
+// The stop writes with setDoc under an id made from the session (`sessionLogId`), so the first
+// save goes through `create` and a repeated one through `update`: both have to pass, and another
+// account must not write over a log that exists. (`create` does not look at the id: an account
+// that knew another's uid and the millisecond a session began could take the id first, with a
+// task of its own, and that stop would be refused. Not held by a rule; written among the limits.)
+const SESSION_LOG = "session_alice_20260827T073000000Z";
+const stopLog = workLog("alice", "taskA", { type: "stop", durationMinutes: 45, stepId: "stepA" });
+
+await check(APP, "createWorkLog dallo stop del timer (setDoc sull'id della sessione)", () =>
+  assertSucceeds(setDoc(doc(alice, "workLogs", SESSION_LOG), stopLog)));
+
+await check(APP, "lo stesso stop salvato una seconda volta (setDoc sullo stesso id)", () =>
+  assertSucceeds(setDoc(doc(alice, "workLogs", SESSION_LOG), stopLog)));
+
+await check(ATTACK, "bob non scrive sul log di sessione di alice, pur conoscendone l'id", () =>
+  assertFails(
+    setDoc(doc(bob, "workLogs", SESSION_LOG), workLog("bob", "taskA", { type: "stop", durationMinutes: 1 })),
   ));
 
 await check(APP, "updateWorkLog", () =>

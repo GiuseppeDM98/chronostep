@@ -24,15 +24,19 @@ verification every change goes through.
 - `src/app/tasks/page.tsx` — task list · `src/app/tasks/[id]/page.tsx` — detail, steps, work log
 - `src/app/capture/page.tsx` — Cattura: notes in, a reviewable proposal out
 - `src/app/api/ai/capture/route.ts` — the only server code in the project
+- `src/lib/aiInterview.ts`, `src/lib/aiAccess.ts` — the questions before a proposal, and telling a
+  refusal from a check that failed; pure, so `test:capture` drives them
 - `src/app/timeline|report|insights/page.tsx` — Insights carries the priority/tag drilldown, driven
   by `?tag=` / `?priorita=` so a filtered view can be linked to
 - `src/app/layout.tsx` — fonts, pre-paint theme script, the direction contract
 - `src/app/globals.css` — OKLCH tokens, light and dark, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, running session), `Verdict`,
-  `Dialog`, `controls`, `CaptureReview`, `ThemeToggle`
+  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `AccountBoundary` (a new
+  screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useAsyncAction`, `useNow`,
   `useAiAccess`
-- `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `demoAccount`, `types`,
+- `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
+  `aiAccess`, `readLedger`, `demoAccount`, `types`,
   `firebaseClient`
 - `tests/` — rules, dates, insights, verdicts, capture · `scripts/` — emulator seed, screenshots
 
@@ -57,7 +61,8 @@ that touches either.
 and it is what stops the read-only demo account from writing through a control nobody remembered to
 hide. `ensureUserId` alone is not enough: it proves who you are, not that you may write.
 
-**Never let the server write to Firestore.** `/api/ai/capture` returns a plan; the client writes it.
+**Never let the server write to Firestore.** `/api/ai/capture` returns a plan, or the questions that
+come before one; the client writes it.
 Giving that route database access would make it a second boundary alongside `firestore.rules`, and
 two boundaries is one more than this project can keep correct.
 
@@ -82,7 +87,16 @@ worked it out separately.
 `buildTaskActivity`, then narrow with the returned `logDurations`.
 
 **Never clear the timer before the work log is written.** `previewStop()` reads, `clearTimer()`
-ends. A failed write must leave the session running.
+ends. A failed write must leave the session there, stopped at its instant and retryable. A stop passes the session's `startedAt` to
+both `createWorkLog` and `clearTimer`, and keeps its «saving» and its instant in `useTimer`
+(`beginStop`, `endStop`), not in the component: the bar is mounted again with every page, and a
+stop pressed twice must save the same minutes.
+
+**Never read the archive with `getDocs`.** `getDocsFromServer`: offline, `getDocs` answers from a
+cache with nothing in it to count on, and the account looks empty.
+
+**Never say «you are working on this» from `timerState.status`.** Ask `isLive`: a session that has
+been stopped and not yet saved is still `running` in storage, and is not work in progress.
 
 **Never render a control without `Field`** (or an explicit `htmlFor`/`id` pair). `Field` generates
 the id, so an unlabelled control is not expressible.
@@ -227,6 +241,35 @@ Each of these cost an hour to diagnose and gives no useful error.
   does not clear in a minute. `describeRejection` (`src/lib/aiReply.ts`) holds the sentences for a
   status the API answered with; add a case there, with its check in `test:capture`. Only what needs
   the SDK's error classes stays in the route: a refused key, a connection that failed, the deadline.
+- **A status that is not a success is not automatically a "no".** When a check can fail on its own
+  (Google verifying a token, the route answering the screen), read its answer through
+  `src/lib/aiAccess.ts` and keep the third case — "could not ask" — apart and unremembered
+  (2026-12-25; the readers and `createAccessCache` are held by `test:capture`). Two ways it came
+  back in by the side door, both seen that day: a body read behind `.catch(() => null)` turns a
+  reply cut off halfway into an empty one, which then reads as a "no" — read the body where the
+  failure is caught; and Google answers a wrong API key with a 400, like a bad token.
+- **A page outlives a sign-out.** Only what is inside `AppShell` is replaced by the sign-in wall;
+  the page component keeps its state and its closures, and the next account in the same tab used
+  to find them (a search and a draft on the task pages, a proposal on the capture screen).
+  `AccountBoundary` remounts every page and goes to the home page when a *different* account
+  signs in, so local state in a new page needs nothing. Not covered: state kept *above* it (a
+  provider, a module variable) has to answer for the account itself, as the store does with
+  `belongsTo`, `useTimer` with the session's `userId` and `accessCache` by uid; and a closure of
+  the unmounted page can still call what lives above (`router.push`, `clearTimer`) — ask
+  `isMounted()` of its `useAsyncAction` before a navigation, and name the session when clearing
+  the timer. Work such a page started and its account must still see the end of goes through
+  `createPending`. Do not empty
+  on sign-out: that cost the same account its notes (2026-12-25).
+- **What Cattura asks, and how dates and priority are read, are prompt rules** and no suite can
+  hold them. After touching `buildCaptureSystemPrompt`, call the real model on invented notes —
+  a dated job with an expected end, work done on a bare day, a one-line reminder, a vague one, an
+  ambiguous weekday, a note that fits two tasks in the archive — both rounds, and read the
+  replies. `test:capture` only holds that the rules are still written. Do not put the owner's own
+  words in the prompt's examples: they are sent with every request and live in a public repo. Before judging a reply that proposes nothing, check the seeded archive: a task written
+  by an earlier trial makes the model refuse the duplicate, correctly (seen 2026-12-25).
+- **A width class passed to a control from `controls.tsx` does not reliably apply**: the controls
+  carry `w-full`, and which of two same-specificity utilities wins is Tailwind's emission order.
+  Size the box around the control instead (2026-12-25, the step rows of the capture review).
 
 ## Release notes
 

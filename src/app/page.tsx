@@ -40,11 +40,13 @@ const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
   const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
-  const { timerState, elapsedMinutes } = useTimer();
+  const { timerState, isLive, elapsedMinutes } = useTimer();
   const now = useNow();
 
+  // «Stai lavorando» is said of a live session only: one that has been stopped and is waiting
+  // to be saved is not work in progress.
   const running =
-    timerState.status === "running"
+    timerState.status === "running" && isLive
       ? {
           taskTitle: timerState.taskTitle,
           stepTitle: timerState.stepTitle,
@@ -127,8 +129,11 @@ const TodayPage = () => {
                 arrives on, and the moment they have something in their head to write down is this
                 one — not the moment they think to go looking for a menu item.
 
-                It is offered only to an account that can actually use it. The demo account cannot,
-                and a link that leads somewhere it will be turned away is worse than no link.
+                It is offered only to an account known to be able to use it. The demo account
+                cannot, and a link that leads somewhere it will be turned away is worse than no
+                link — so when the check itself failed («unreachable») the link is not offered
+                either: the nav still leads there, and the request made from that screen is what
+                gets the true sentence back.
               */}
               <div className="flex flex-wrap items-center gap-6">
                 {reading.verdict.isSparse && !isReadOnly ? (
@@ -136,7 +141,7 @@ const TodayPage = () => {
                     <Button variant="primary">Crea il primo task</Button>
                   </Link>
                 ) : null}
-                {aiAccess.allowed ? (
+                {aiAccess.allowed && aiAccess.reason !== "unreachable" ? (
                   <Link
                     href="/capture"
                     className="font-mono text-tiny text-ink-muted no-underline hover:text-ink"

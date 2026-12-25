@@ -255,8 +255,9 @@ The application is now running at [http://localhost:3000](http://localhost:3000)
 
 The **Cattura** screen turns pasted notes into proposed tasks, nested steps and work-log entries.
 It is the only feature in ChronoStep that reaches a server: `/api/ai/capture` holds the Anthropic
-API key, because a key in a browser is a key anyone can read. That route talks to Claude and
-nothing else — it opens no database connection and writes nothing. Every write still happens in the
+API key, because a key in a browser is a key anyone can read. That route talks to Claude, and to
+Google only to ask whose sign-in token it was sent — it opens no database connection and writes
+nothing. Every write still happens in the
 client, through the ordinary store, under `firestore.rules`.
 
 The app runs perfectly well without any of this configured; the screen simply reports that the
@@ -295,6 +296,8 @@ so an existing deployment does not pick them up until it is rebuilt.
 Everything in this list, and nothing else:
 
 - the notes you type;
+- today's date, as your browser has it, so that "by Friday" means your Friday;
+- when it asked questions first: those questions and what you answered;
 - for each of your tasks: its title, status, **due date** and document id;
 - for each of their steps: title, status and document id;
 - the tags already in use across your tasks and work log.
@@ -311,7 +314,12 @@ both.
 | «La Claude API non è configurata su questo ambiente.» | `ANTHROPIC_API_KEY` is unset where the app is running. On Vercel, redeploy after adding it. |
 | «Questo account non è abilitato a usare l'AI.» | The signed-in address is not in `AI_ALLOWED_EMAILS`, or the list is empty and this is production. |
 | «La chiave della Claude API non è valida.» | The key is set but Anthropic rejects it — revoked, mistyped, or from another organisation. |
-| «La sessione è scaduta. Esci e rientra.» | The Firebase ID token was refused. Signing out and back in issues a fresh one. |
+| «La sessione è scaduta. Esci e rientra.» | Google said the Firebase ID token is not a valid one for this project. Signing out and back in issues a fresh one. |
+| «Non riesco a verificare il tuo accesso in questo momento. Riprova fra poco.» | The check itself failed: Google did not answer in full within 8 seconds, answered with an error of its own, or `NEXT_PUBLIC_FIREBASE_API_KEY` is unset or wrong on the server. Nothing is wrong with the session. The server log has a line starting `[ai/capture] verification unavailable`. |
+| «L'AI ha risposto con delle domande che non si possono mostrare, e senza una proposta. Riprova.» | The model asked instead of proposing, and what it asked cannot be shown: questions with fewer than two answers, or more questions after the answers were already given. Pressing the same button again usually works; the server log has a line starting `[ai/capture] reply discarded`. |
+| «La risposta è arrivata incompleta. Riprova.» | The browser received a success it could not read — a connection cut while the reply was arriving. Nothing was written. |
+| «Le risposte alle domande non sono leggibili.» · «Una risposta è troppo lunga, o non è leggibile.» | The answers sent back with the notes did not have the shape the route accepts. The screen cannot produce this; a modified client can. |
+| «La risposta non è arrivata in tempo. Le note sono ancora qui: riprova.» | The browser itself gave up after 75 seconds without any answer from the app — a connection that dropped without saying so. The route's own limits are shorter, so this is not Claude being slow. Nothing was written. |
 | «Hai fatto molte richieste in un'ora.» | Thirty calls per account per hour, counted per server instance. |
 | «Il credito della Claude API è esaurito: va ricaricato.» | The Anthropic organization behind the key has no credit. Buy some under Billing in the Console, or use a key from an organization that has it. |
 | «La Claude API segnala un problema di fatturazione…» | Anthropic answered with a billing error: check the payment details in the Console. |
@@ -319,7 +327,7 @@ both.
 | «Claude ha rifiutato la richiesta (400)…» | A 400 the app cannot tell apart. If the code has not changed and it happens on every attempt, it is usually the account: a spend limit you set in the Console has been reached, or the organization does not have the 30-day data retention the model requires. After a change to the request or to the JSON schema, suspect that first — the server log has the API's own message. |
 | «Claude non ha risposto in tempo. Riprova; se succede ancora, prova con meno note per volta.» | No answer within 50 seconds, the app's own limit, set below the 60 seconds the function is allowed — a long proposal, or automatic retries that ran out of time. The server log then says only that the deadline passed. |
 | «Claude ha avuto un problema dalla sua parte (…). Riprova fra poco.» | Overload or a server fault at Anthropic, still there after the automatic retries. |
-| «Claude non è riuscito a dare alla risposta la forma attesa. Riprova.» · «Claude si è fermato prima di finire la risposta. Riprova.» | The model's answer was discarded rather than half-read. Pressing «Leggi le note» again usually works. |
+| «Claude non è riuscito a dare alla risposta la forma attesa. Riprova.» · «Claude si è fermato prima di finire la risposta. Riprova.» | The model's answer was discarded rather than half-read. Pressing the same button again — «Leggi le note», or «Continua con le risposte» when questions are open — usually works. |
 
 ---
 

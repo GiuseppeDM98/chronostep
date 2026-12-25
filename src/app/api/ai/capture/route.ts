@@ -3,9 +3,9 @@
  *
  * It exists for exactly one reason: an Anthropic API key cannot live in a browser. Everything else
  * about this app stays where it was — this route holds no Firebase credentials, opens no database
- * connection, and writes nothing. It receives notes, asks Claude for a plan, and hands that plan
- * back to the client, which writes it through the ordinary store under the ordinary Firestore
- * rules. The boundary between two accounts' data is still `firestore.rules` and nothing else.
+ * connection, and writes nothing. It receives notes, asks Claude for a plan — or, once, for the
+ * questions to put to the person first — and hands the answer back to the client, which writes a
+ * plan through the ordinary store under the ordinary Firestore rules. The boundary between two accounts' data is still `firestore.rules` and nothing else.
  *
  * Three things guard it, because a route holding a paid API key is a route somebody will try:
  *
@@ -29,7 +29,14 @@ import {
   buildCaptureUserMessage,
   type CaptureContextPayload,
 } from "../../../../lib/aiPrompt";
-import { DeadlineError, describeRejection, readPlanReply, withDeadline, type PlanReading } from "../../../../lib/aiReply";
+import { readIdentityReply, type Caller, type Verification } from "../../../../lib/aiAccess";
+import {
+  readCaptureOutcome,
+  readInterview,
+  type CaptureOutcome,
+  type InterviewEntry,
+} from "../../../../lib/aiInterview";
+import { DeadlineError, describeRejection, readPlanReply, withDeadline } from "../../../../lib/aiReply";
 
 export const runtime = "nodejs";
 
@@ -80,7 +87,16 @@ const MAX_TOKENS = 16000;
 
 // ─── Access ──────────────────────────────────────────────────────────────────
 
-type Caller = { uid: string; email: string };
+/**
+ * How long the question to Google may take. It is outside the clock around Claude, so the two add
+ * up: this plus `CLAUDE_TIMEOUT_MS` has to stay under `maxDuration`, or a slow day at Google hands
+ * the request back to the platform's kill switch.
+ */
+const VERIFY_TIMEOUT_MS = 8_000;
+
+/** The reply asked instead of proposing, and what it asked cannot be shown. Another try is another paid call. */
+const UNUSABLE_REPLY =
+  "L'AI ha risposto con delle domande che non si possono mostrare, e senza una proposta. Riprova.";
 
 const identityToolkitBase = () =>
   process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true"
@@ -90,27 +106,48 @@ const identityToolkitBase = () =>
 /**
  * Resolve a Firebase ID token to the account it belongs to.
  *
- * Google validates the signature, the audience and the expiry; an invalid or expired token comes
- * back as a 400 and this returns null. The API key is the public web key — it identifies the
- * project, it does not authorise anything.
+ * Google validates the signature, the audience and the expiry. The API key is the public web key —
+ * it identifies the project, it does not authorise anything.
  *
- * @returns The caller, or null when the token is not a valid one for this project.
+ * "Not a valid token" and "could not ask" are different answers (`readIdentityReply`), and the
+ * second is logged: a request that never reached Google, timed out there, came back unreadable or
+ * as an error of Google's own would otherwise tell the user their session had expired.
+ *
+ * @returns The caller; `invalid` when the token is not one of this project's; `unavailable` when
+ *   the check itself could not be completed.
  */
-const verifyIdToken = async (idToken: string): Promise<Caller | null> => {
+const verifyIdToken = async (idToken: string): Promise<Verification> => {
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) {
+    console.error("[ai/capture] verification unavailable: NEXT_PUBLIC_FIREBASE_API_KEY is not set");
+    return "unavailable";
+  }
 
-  const response = await fetch(`${identityToolkitBase()}/accounts:lookup?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
-  });
-  if (!response.ok) return null;
-
-  const payload = (await response.json()) as { users?: Array<{ localId?: string; email?: string }> };
-  const user = payload.users?.[0];
-  if (!user?.localId) return null;
-  return { uid: user.localId, email: (user.email ?? "").toLowerCase() };
+  try {
+    const response = await fetch(`${identityToolkitBase()}/accounts:lookup?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+    });
+    // The body is read inside this `try`, not behind a `.catch`: the deadline can run out while it
+    // is still arriving, and a reply cut off there is the check failing, never Google saying no.
+    // Only the two statuses whose body decides something are read; for the rest the status is the
+    // whole answer, and reading an error page as JSON would log a parse error in its place.
+    const decides = response.ok || response.status === 400;
+    const verification = readIdentityReply(response.status, decides ? await response.json() : null);
+    if (verification === "unavailable") {
+      console.error("[ai/capture] verification unavailable: status", response.status);
+    }
+    return verification;
+  } catch (error) {
+    // The name only: the request carries the token, and an error object can carry the request.
+    console.error(
+      "[ai/capture] verification unavailable:",
+      error instanceof Error ? error.name : "unknown error",
+    );
+    return "unavailable";
+  }
 };
 
 const allowedEmails = new Set(
@@ -157,6 +194,8 @@ type CaptureRequest = {
   notes: string;
   today: string;
   context: CaptureContextPayload;
+  /** The questions already asked with their answers. Empty on the first round. */
+  interview: InterviewEntry[];
 };
 
 const fail = (status: number, message: string) =>
@@ -182,35 +221,43 @@ const readRequest = (body: unknown): CaptureRequest | string => {
     tags: Array.isArray(rawContext.tags) ? (rawContext.tags as string[]) : [],
   };
 
-  return { notes, today, context };
+  const interview = readInterview(source.interview);
+  if (typeof interview === "string") return interview;
+
+  return { notes, today, context, interview };
 };
 
 // ─── The call ────────────────────────────────────────────────────────────────
 
 /**
- * Ask Claude for a plan.
+ * Ask Claude for a plan, or on the first round for the questions that come before one.
  *
  * The response format is pinned by a JSON schema; what a reply is worth once it is back —
- * including the replies that did not get to finish — is decided by `readPlanReply`.
+ * including the replies that did not get to finish — is decided by `readPlanReply`, and whether
+ * it is questions or a plan by `readCaptureOutcome`.
  *
- * @returns The parsed response, or a message explaining why there isn't one.
+ * @returns Questions or a plan, or a message explaining why there is neither.
  */
 const askForPlan = async (
   client: Anthropic,
   request: CaptureRequest,
   signal: AbortSignal,
-): Promise<PlanReading> => {
+): Promise<Exclude<CaptureOutcome, { kind: "unusable" }> | { status: number; error: string }> => {
+  const alreadyAsked = request.interview.length > 0;
   const response = await client.messages.create(
     {
       model: MODEL,
       max_tokens: MAX_TOKENS,
-      system: buildCaptureSystemPrompt(request.today),
+      system: buildCaptureSystemPrompt(request.today, alreadyAsked),
       output_config: {
         effort: EFFORT,
         format: { type: "json_schema", schema: CAPTURE_JSON_SCHEMA },
       },
       messages: [
-        { role: "user", content: buildCaptureUserMessage(request.notes, request.context) },
+        {
+          role: "user",
+          content: buildCaptureUserMessage(request.notes, request.context, request.interview),
+        },
       ],
     },
     { signal },
@@ -224,8 +271,17 @@ const askForPlan = async (
       stop_reason: response.stop_reason,
       reason: reading.error,
     });
+    return reading;
   }
-  return reading;
+  const outcome = readCaptureOutcome(reading.plan, alreadyAsked);
+  if (outcome.kind === "unusable") {
+    console.error("[ai/capture] reply discarded", {
+      stop_reason: response.stop_reason,
+      reason: alreadyAsked ? "questions again, and no plan" : "no usable question, and no plan",
+    });
+    return { status: 502, error: UNUSABLE_REPLY };
+  }
+  return outcome;
 };
 
 /** Turn an SDK failure into a status and a sentence the user can act on. */
@@ -265,13 +321,17 @@ const describeApiError = (error: unknown): { status: number; message: string } =
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
-/** The caller behind a request, or null when the bearer token is missing or not ours. */
-const callerFrom = async (request: Request): Promise<Caller | null> => {
+/** The caller behind a request; `invalid` also when there is no bearer token at all. */
+const callerFrom = async (request: Request): Promise<Verification> => {
   const header = request.headers.get("authorization") ?? "";
   const idToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!idToken) return null;
+  if (!idToken) return "invalid";
   return verifyIdToken(idToken);
 };
+
+/** Said when the token could not be checked: nothing the person did, and nothing to sign out of. */
+const VERIFICATION_UNAVAILABLE =
+  "Non riesco a verificare il tuo accesso in questo momento. Riprova fra poco.";
 
 /**
  * May this account use the capture screen?
@@ -284,7 +344,8 @@ const callerFrom = async (request: Request): Promise<Caller | null> => {
  */
 export async function GET(request: Request) {
   const caller = await callerFrom(request);
-  if (!caller) return fail(401, "Devi essere autenticato.");
+  if (caller === "unavailable") return fail(503, VERIFICATION_UNAVAILABLE);
+  if (caller === "invalid") return fail(401, "Devi essere autenticato.");
 
   if (!isAllowed(caller)) {
     return Response.json({ allowed: false, reason: "not-allowed" });
@@ -300,7 +361,8 @@ export async function POST(request: Request) {
   // obvious order and the wrong one: it answered "is the AI configured on this deployment?" to a
   // caller who had not proved they were anybody.
   const caller = await callerFrom(request);
-  if (!caller) return fail(401, "La sessione è scaduta. Esci e rientra.");
+  if (caller === "unavailable") return fail(503, VERIFICATION_UNAVAILABLE);
+  if (caller === "invalid") return fail(401, "La sessione è scaduta. Esci e rientra.");
   if (!isAllowed(caller)) {
     return fail(403, "Questo account non è abilitato a usare l'AI.");
   }
@@ -329,6 +391,9 @@ export async function POST(request: Request) {
       CLAUDE_TIMEOUT_MS,
     );
     if ("error" in result) return fail(result.status, result.error);
+    if (result.kind === "questions") {
+      return Response.json({ note: result.note, questions: result.questions });
+    }
     // Returned raw on purpose: the ownership checks belong on the client, where the account's real
     // task and step ids are. See normalizeCapturePlan in src/lib/aiCapture.ts.
     return Response.json({ plan: result.plan });

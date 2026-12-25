@@ -118,7 +118,11 @@ export type CapturePlan = {
   tasks: CaptureTaskDraft[];
   additions: CaptureAdditionDraft[];
   logs: CaptureLogDraft[];
-  /** What the notes did not say clearly enough to act on. Shown to the user, never guessed at. */
+  /**
+   * What the person should know before confirming: what the notes did not say clearly enough to
+   * act on, and was left out, and what was set on an assumption — a date given as expected is set
+   * and named here as an estimate. Shown under the proposal; never written to the archive.
+   */
   unclear: string[];
 };
 

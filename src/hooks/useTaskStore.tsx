@@ -15,8 +15,9 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
-  getDocs,
+  getDocFromServer,
+  getDocsFromServer,
+  setDoc,
   getFirestore,
   query,
   updateDoc,
@@ -45,6 +46,8 @@ import {
   type CaptureStepDraft,
   type CaptureWriteResult,
 } from "../lib/aiCapture";
+import { belongsTo } from "../lib/aiAccess";
+import { emptyLedger, sessionLogId, settleRead, type ReadLedger } from "../lib/readLedger";
 import { normalizeDayKey } from "../lib/dates";
 import { READ_ONLY_MESSAGE, isDemoAccount } from "../lib/demoAccount";
 import { firebaseApp } from "../lib/firebaseClient";
@@ -65,6 +68,9 @@ const defaultState: TaskStoreState = {
  * and said nothing about why.
  */
 const BATCH_LIMIT = 400;
+
+/** How long a failed re-read waits before its one second try. */
+const REREAD_RETRY_MS = 1500;
 
 // Normalize Firestore optional arrays so callers can treat "empty" as undefined.
 const normalizeArray = <T,>(value?: T[] | null) => (value && value.length > 0 ? value : undefined);
@@ -129,11 +135,22 @@ const tasksCollection = (db: Firestore) => collection(db, "tasks");
 const stepsCollection = (db: Firestore) => collection(db, "steps");
 const workLogsCollection = (db: Firestore) => collection(db, "workLogs");
 
+/**
+ * Every read in this file asks the server and never the SDK's cache (`getDocsFromServer`,
+ * `getDocFromServer`).
+ *
+ * No persistence is configured, so the cache holds nothing to count on (writes still waiting,
+ * at most); and once the
+ * client considers itself offline, a plain `getDocs` answers from it instead of failing — with an
+ * empty result for a query it has never run. Here that meant an archive replaced by an empty one
+ * with the error taken down, and a cascade delete that found no steps and no logs to delete and
+ * left them orphaned. A read that cannot reach the server has to fail, so that it is shown.
+ */
 const fetchTaskStoreSnapshot = async (db: Firestore, userId: string): Promise<TaskStoreSnapshot> => {
   const [taskSnapshot, stepSnapshot, workLogSnapshot] = await Promise.all([
-    getDocs(query(tasksCollection(db), where("userId", "==", userId))),
-    getDocs(query(stepsCollection(db), where("userId", "==", userId))),
-    getDocs(query(workLogsCollection(db), where("userId", "==", userId))),
+    getDocsFromServer(query(tasksCollection(db), where("userId", "==", userId))),
+    getDocsFromServer(query(stepsCollection(db), where("userId", "==", userId))),
+    getDocsFromServer(query(workLogsCollection(db), where("userId", "==", userId))),
   ]);
 
   return {
@@ -158,7 +175,7 @@ const deleteAll = async (db: Firestore, refs: Array<{ id: string; path: string }
 };
 
 const deleteWorkLogsWhere = async (db: Firestore, field: "taskId" | "stepId", value: string) => {
-  const snapshot = await getDocs(query(workLogsCollection(db), where(field, "==", value)));
+  const snapshot = await getDocsFromServer(query(workLogsCollection(db), where(field, "==", value)));
   if (snapshot.empty) return;
   await deleteAll(
     db,
@@ -182,7 +199,7 @@ const deleteStepWithChildren = async (
   if (visited.has(stepId)) return;
   visited.add(stepId);
 
-  const childSnapshot = await getDocs(
+  const childSnapshot = await getDocsFromServer(
     query(stepsCollection(db), where("parentStepId", "==", stepId)),
   );
   for (const child of childSnapshot.docs) {
@@ -200,7 +217,7 @@ const deleteStepWithChildren = async (
  * title, silently reordering work the user just wrote.
  */
 const nextRootOrder = async (db: Firestore, taskId: string): Promise<number> => {
-  const snapshot = await getDocs(query(stepsCollection(db), where("taskId", "==", taskId)));
+  const snapshot = await getDocsFromServer(query(stepsCollection(db), where("taskId", "==", taskId)));
   const rootOrders = snapshot.docs
     .map((docSnap) => docSnap.data())
     .filter((data) => !data.parentStepId)
@@ -285,7 +302,13 @@ export type TaskStore = TaskStoreState & {
   updateStep: (id: string, input: UpdateStepInput) => Promise<void>;
   updateStepOrders: (updates: Array<{ id: string; order: number }>) => Promise<void>;
   deleteStep: (id: string) => Promise<void>;
-  createWorkLog: (input: CreateWorkLogInput) => Promise<void>;
+  /** With `session`, the log is the save of that stopped session: saving it twice writes one log. */
+  createWorkLog: (input: CreateWorkLogInput, session?: { startedAt: string }) => Promise<void>;
+  /**
+   * Whether the server holds the log of the session that began at `startedAt`. Asked before a
+   * stopped session is saved a second time; throws when the server cannot be asked.
+   */
+  hasSessionLog: (startedAt: string) => Promise<boolean>;
   updateWorkLog: (id: string, input: UpdateWorkLogInput) => Promise<void>;
   deleteWorkLog: (id: string) => Promise<void>;
   /** Write a whole reviewed capture plan. Once writing has begun it reports what landed and what did not, rather than rejecting. */
@@ -307,6 +330,17 @@ const useTaskStoreState = (): TaskStore => {
   const [state, setState] = useState<TaskStoreState>(defaultState);
   const [isHydrated, setIsHydrated] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Whose archive, whose error and whose "loaded" the three states above are. What this store
+  // hands out is decided against them while rendering (`belongsTo`, at the bottom), because every
+  // other guard runs too late or not at all: the effect that reads for a new account runs after
+  // that account's first render, a read that fails leaves the previous archive in place, and a
+  // re-read started by the previous account can land after it has signed out.
+  const [stateUid, setStateUid] = useState<string | null>(null);
+  const [loadErrorUid, setLoadErrorUid] = useState<string | null>(null);
+  const [hydratedUid, setHydratedUid] = useState<string | null>(null);
+  // The account signed in at this render, for a re-read that ends after it has changed.
+  const uidNow = useRef<string | null>(null);
+  uidNow.current = user?.uid ?? null;
   const db = useMemo(() => getFirestore(firebaseApp), []);
 
   /**
@@ -314,11 +348,11 @@ const useTaskStoreState = (): TaskStore => {
    *
    * Two writes in flight produce two refreshes, and nothing guarantees they resolve in order. With
    * no realtime listener to correct it afterwards, a late-arriving stale snapshot silently reverts
-   * the screen to pre-write data and stays there until the next write. Only the highest sequence
-   * number is allowed to reach state.
+   * the screen to pre-write data and stays there until the next write. Which read may show its
+   * archive, and which may show or take down an error, is `settleRead`'s to say.
    */
   const requestSequence = useRef(0);
-  const appliedSequence = useRef(0);
+  const ledger = useRef<ReadLedger>(emptyLedger);
 
   const ensureUserId = useCallback(() => {
     if (!user) {
@@ -347,11 +381,26 @@ const useTaskStoreState = (): TaskStore => {
 
   const isReadOnly = isDemoAccount(user?.email);
 
-  const applySnapshot = useCallback((snapshot: TaskStoreSnapshot, sequence: number) => {
-    if (sequence < appliedSequence.current) return;
-    appliedSequence.current = sequence;
-    setState(snapshot);
-  }, []);
+  /** One read has ended: put on screen what `settleRead` lets it, and nothing else. */
+  const settle = useCallback(
+    (sequence: number, uid: string, outcome: { snapshot: TaskStoreSnapshot } | { error: string }) => {
+      const verdict = settleRead(ledger.current, sequence, "snapshot" in outcome);
+      ledger.current = verdict.ledger;
+      if ("snapshot" in outcome) {
+        if (verdict.apply) {
+          setState(outcome.snapshot);
+          setStateUid(uid);
+        }
+        if (verdict.clearError) setLoadError(null);
+        return;
+      }
+      if (verdict.setError) {
+        setLoadErrorUid(uid);
+        setLoadError(outcome.error);
+      }
+    },
+    [],
+  );
 
   const refreshState = useCallback(async () => {
     if (!user) {
@@ -361,22 +410,57 @@ const useTaskStoreState = (): TaskStore => {
     const sequence = (requestSequence.current += 1);
     try {
       const snapshot = await fetchTaskStoreSnapshot(db, user.uid);
-      applySnapshot(snapshot, sequence);
-      setLoadError(null);
+      // Asked for by an account that has since left: its archive is nobody's to show, and it
+      // must not push aside — by its higher number, or by clearing the error — what the account
+      // signed in now has read.
+      if (uidNow.current !== user.uid) return;
+      settle(sequence, user.uid, { snapshot });
     } catch (error) {
+      // Still thrown when the account has left, so that `rereadAfterWrite` and `refresh` end the
+      // same way whoever is signed in. Only the screen is no longer that account's.
+      if (uidNow.current !== user.uid) throw error;
       // Surfaced, not swallowed: without a server tier nothing else will notice.
-      setLoadError(
-        error instanceof Error ? error.message : "Impossibile rileggere i dati.",
-      );
+      settle(sequence, user.uid, {
+        error: error instanceof Error ? error.message : "Impossibile rileggere i dati.",
+      });
       throw error;
     }
-  }, [applySnapshot, db, user]);
+  }, [db, settle, user]);
+
+  /**
+   * The re-read a screen asks for («Riprova»). It never throws: its failure is `loadError`, which
+   * is what the screen that asked is already showing.
+   */
+  const refresh = useCallback(async () => {
+    await refreshState().catch(() => undefined);
+  }, [refreshState]);
+
+  /**
+   * The re-read that follows a single write. It never throws.
+   *
+   * The write has gone through by the time this runs, and a caller that heard an error here said
+   * so about the write: the dialog stayed open, the session stayed running, and a second click
+   * created the task, the step or the minutes a second time — or tried to delete what was already
+   * gone. A re-read that fails is tried once more; if that fails too it is in `loadError`, which
+   * every page shows with «Riprova», and the write is reported as what it was.
+   */
+  const rereadAfterWrite = useCallback(async () => {
+    try {
+      await refreshState();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, REREAD_RETRY_MS));
+      await refreshState().catch(() => undefined);
+    }
+  }, [refreshState]);
 
   useEffect(() => {
     let active = true;
     if (!user) {
       setState(defaultState);
+      setStateUid(null);
       setLoadError(null);
+      setLoadErrorUid(null);
+      setHydratedUid(null);
       setIsHydrated(true);
       return () => {
         active = false;
@@ -390,25 +474,27 @@ const useTaskStoreState = (): TaskStore => {
     fetchTaskStoreSnapshot(db, user.uid)
       .then((snapshot) => {
         if (!active) return;
-        applySnapshot(snapshot, sequence);
+        settle(sequence, user.uid, { snapshot });
       })
       .catch((error: unknown) => {
         if (!active) return;
         // The old version had no catch at all: a rejected read left the store empty and marked
         // hydrated, so a connectivity failure rendered as "you have no tasks" — indistinguishable
         // from a genuinely empty account, and quietly wrong.
-        setLoadError(
-          error instanceof Error ? error.message : "Impossibile leggere i dati dell'account.",
-        );
+        settle(sequence, user.uid, {
+          error: error instanceof Error ? error.message : "Impossibile leggere i dati dell'account.",
+        });
       })
       .finally(() => {
-        if (active) setIsHydrated(true);
+        if (!active) return;
+        setHydratedUid(user.uid);
+        setIsHydrated(true);
       });
 
     return () => {
       active = false;
     };
-  }, [applySnapshot, db, user]);
+  }, [db, settle, user]);
 
   const createTask = useCallback(
     async (input: CreateTaskInput) => {
@@ -427,9 +513,9 @@ const useTaskStoreState = (): TaskStore => {
         createdAt: now,
         updatedAt: now,
       });
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const updateTask = useCallback(
@@ -449,9 +535,9 @@ const useTaskStoreState = (): TaskStore => {
       if ("tags" in input) data.tags = input.tags ?? [];
       if ("dueDate" in input) data.dueDate = input.dueDate ?? null;
       await updateDoc(doc(db, "tasks", id), data);
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const deleteTask = useCallback(
@@ -461,15 +547,15 @@ const useTaskStoreState = (): TaskStore => {
       // least never leaves steps and logs stranded under a task that no longer exists, because the
       // task document is the last thing to go.
       await deleteWorkLogsWhere(db, "taskId", id);
-      const stepSnapshot = await getDocs(query(stepsCollection(db), where("taskId", "==", id)));
+      const stepSnapshot = await getDocsFromServer(query(stepsCollection(db), where("taskId", "==", id)));
       const visited = new Set<string>();
       for (const step of stepSnapshot.docs) {
         await deleteStepWithChildren(db, step.id, visited);
       }
       await deleteDoc(doc(db, "tasks", id));
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const createStep = useCallback(
@@ -488,14 +574,14 @@ const useTaskStoreState = (): TaskStore => {
         createdAt: now,
         updatedAt: now,
       });
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const readStepMetadata = useCallback(
     async (stepId: string) => {
-      const snapshot = await getDoc(doc(db, "steps", stepId));
+      const snapshot = await getDocFromServer(doc(db, "steps", stepId));
       if (!snapshot.exists()) return null;
       const data = snapshot.data();
       return {
@@ -521,11 +607,11 @@ const useTaskStoreState = (): TaskStore => {
       while (currentStepId && !visited.has(currentStepId)) {
         visited.add(currentStepId);
 
-        const stepSnapshot = await getDoc(doc(db, "steps", currentStepId));
+        const stepSnapshot = await getDocFromServer(doc(db, "steps", currentStepId));
         if (!stepSnapshot.exists()) return;
         const stepData = stepSnapshot.data();
 
-        const childrenSnapshot = await getDocs(
+        const childrenSnapshot = await getDocsFromServer(
           query(stepsCollection(db), where("parentStepId", "==", currentStepId)),
         );
         if (childrenSnapshot.empty) return;
@@ -551,7 +637,7 @@ const useTaskStoreState = (): TaskStore => {
   /** Mark a task done once all of its steps are. Tasks with no steps are always closed by hand. */
   const completeTaskIfReady = useCallback(
     async (taskId: string) => {
-      const stepsSnapshot = await getDocs(
+      const stepsSnapshot = await getDocsFromServer(
         query(stepsCollection(db), where("taskId", "==", taskId)),
       );
       if (stepsSnapshot.empty) return;
@@ -559,7 +645,7 @@ const useTaskStoreState = (): TaskStore => {
       const allStepsDone = stepsSnapshot.docs.every((step) => step.data().status === "done");
       if (!allStepsDone) return;
 
-      const taskSnapshot = await getDoc(doc(db, "tasks", taskId));
+      const taskSnapshot = await getDocFromServer(doc(db, "tasks", taskId));
       if (!taskSnapshot.exists()) return;
       if (taskSnapshot.data().status === "done") return;
 
@@ -592,22 +678,30 @@ const useTaskStoreState = (): TaskStore => {
       if ("dueDate" in input) data.dueDate = input.dueDate ?? null;
       await updateDoc(doc(db, "steps", id), data);
 
-      const currentStep = await readStepMetadata(id);
-      if (currentStep) {
-        await completeAncestorStepsIfReady(currentStep.parentStepId);
-        // A move touches two hierarchies: the new parent may now be completable, and the old one
-        // may not be any more.
-        if (previousParentId && previousParentId !== currentStep.parentStepId) {
-          await completeAncestorStepsIfReady(previousParentId);
+      // The step is saved. What follows completes what stands above it, and a failure here must
+      // not be reported as the save having failed — the control would go back to the old value
+      // over a step that has the new one. A parent left open this way is on screen after the
+      // re-read, and can be closed by hand.
+      try {
+        const currentStep = await readStepMetadata(id);
+        if (currentStep) {
+          await completeAncestorStepsIfReady(currentStep.parentStepId);
+          // A move touches two hierarchies: the new parent may now be completable, and the old
+          // one may not be any more.
+          if (previousParentId && previousParentId !== currentStep.parentStepId) {
+            await completeAncestorStepsIfReady(previousParentId);
+          }
+          await completeTaskIfReady(currentStep.taskId);
         }
-        await completeTaskIfReady(currentStep.taskId);
+      } catch {
+        // Left to the re-read below, and to `loadError` if that fails too.
       }
-      await refreshState();
+      await rereadAfterWrite();
     },
     [
       db,
       ensureCanWrite,
-      refreshState,
+      rereadAfterWrite,
       readStepMetadata,
       completeAncestorStepsIfReady,
       completeTaskIfReady,
@@ -627,25 +721,46 @@ const useTaskStoreState = (): TaskStore => {
         });
         await batch.commit();
       }
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const deleteStep = useCallback(
     async (id: string) => {
       ensureCanWrite();
       await deleteStepWithChildren(db, id);
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
+  );
+
+  // The archive in memory cannot answer this: it is as old as this tab's last read, and a log
+  // saved by another tab, or corrected on another device since, is not in it. Nor can a read of
+  // the one document: the rules refuse the read of a log that does not exist. So the account's
+  // logs are asked for with the query every refresh already makes, and a write of this tab that
+  // the server has not accepted yet does not count as being there.
+  const hasSessionLog = useCallback(
+    async (startedAt: string) => {
+      const uid = ensureUserId();
+      const id = sessionLogId(uid, startedAt);
+      const found = await getDocsFromServer(query(workLogsCollection(db), where("userId", "==", uid)));
+      return found.docs.some((entry) => entry.id === id && !entry.metadata.hasPendingWrites);
+    },
+    [db, ensureUserId],
   );
 
   const createWorkLog = useCallback(
-    async (input: CreateWorkLogInput) => {
+    async (input: CreateWorkLogInput, session?: { startedAt: string }) => {
       const uid = ensureCanWrite();
       const now = new Date().toISOString();
-      await addDoc(workLogsCollection(db), {
+      // A stopped session is saved under an id of its own (`sessionLogId`), so a second save of
+      // the same session rewrites the same log instead of adding its minutes again.
+      const write = (data: DocumentData) =>
+        session
+          ? setDoc(doc(db, "workLogs", sessionLogId(uid, session.startedAt)), data)
+          : addDoc(workLogsCollection(db), data);
+      await write({
         userId: uid,
         taskId: input.taskId,
         stepId: input.stepId ?? null,
@@ -657,9 +772,13 @@ const useTaskStoreState = (): TaskStore => {
         createdAt: now,
         updatedAt: now,
       });
-      await refreshState();
+      // A stopped session does not wait for the re-read: its caller ends the session as soon as
+      // the log is in the archive. While it waited — two reads and a pause, when the first
+      // failed — the session was still «running» for a reload or another tab to stop again.
+      const reread = rereadAfterWrite();
+      if (!session) await reread;
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const updateWorkLog = useCallback(
@@ -675,18 +794,18 @@ const useTaskStoreState = (): TaskStore => {
       if ("durationMinutes" in input) data.durationMinutes = input.durationMinutes ?? null;
       if ("stepId" in input) data.stepId = input.stepId ?? null;
       await updateDoc(doc(db, "workLogs", id), data);
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   const deleteWorkLog = useCallback(
     async (id: string) => {
       ensureCanWrite();
       await deleteDoc(doc(db, "workLogs", id));
-      await refreshState();
+      await rereadAfterWrite();
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
   /**
@@ -759,7 +878,9 @@ const useTaskStoreState = (): TaskStore => {
             failures,
           );
         } catch {
-          failures.push("Non sono riuscito ad aggiungere gli step a un task esistente.");
+          // By name: the proposal is gone from the screen by the time this is read.
+          const titles = addition.steps.map((step) => `«${step.title}»`).join(", ");
+          failures.push(`Non sono riuscito ad aggiungere a un task esistente gli step ${titles}.`);
         }
       }
 
@@ -792,28 +913,30 @@ const useTaskStoreState = (): TaskStore => {
           });
           createdLogs += 1;
         } catch {
-          failures.push("Non sono riuscito a registrare una voce di work log.");
+          failures.push(`Non sono riuscito a registrare la voce di work log «${log.message}».`);
         }
       }
 
-      try {
-        await refreshState();
-      } catch {
-        // The writes happened; only the re-read did not. Saying so is the difference between a
-        // screen that looks empty and a screen the user knows is stale.
-        failures.push("Ho scritto, ma non sono riuscito a rileggere i dati. Ricarica la pagina.");
-      }
+      // The writes happened. A re-read that fails is not one of the things that were not
+      // written — listed among them it read «Una parte non è stata scritta» over a plan that was
+      // all in the archive, and invited doing it again. It is `loadError`, which the capture
+      // screen shows with «Riprova» like every other.
+      await rereadAfterWrite();
 
       return { createdTasks, createdSteps, createdLogs, failures };
     },
-    [db, ensureCanWrite, refreshState],
+    [db, ensureCanWrite, rereadAfterWrite],
   );
 
+  // Only what was read for the account signed in now is handed out: until its own read has ended
+  // that is an empty archive still loading, and after a read that failed an empty one with its
+  // error. See the three states at the top.
+  const uid = user?.uid ?? null;
   return {
-    ...state,
-    isHydrated,
+    ...(belongsTo(stateUid, uid) ? state : defaultState),
+    isHydrated: uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid),
     isReadOnly,
-    loadError,
+    loadError: belongsTo(loadErrorUid, uid) ? loadError : null,
     createTask,
     updateTask,
     deleteTask,
@@ -822,10 +945,11 @@ const useTaskStoreState = (): TaskStore => {
     updateStepOrders,
     deleteStep,
     createWorkLog,
+    hasSessionLog,
     updateWorkLog,
     deleteWorkLog,
     applyCapturePlan,
-    refresh: refreshState,
+    refresh,
   };
 };
 

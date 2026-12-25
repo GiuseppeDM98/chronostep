@@ -6,9 +6,14 @@
  *
  * The important design decision is that **stopping is two steps, not one**. `previewStop()` reads
  * the session without touching it; only `clearTimer()` ends it. Callers write the work log first
- * and clear afterwards, so a failed write leaves the session running and retryable. The previous
+ * and clear afterwards, so a failed write leaves the session there and retryable. The previous
  * version cleared state and localStorage before awaiting the write, which meant any network blip
  * destroyed the session and the minutes with it — silently, because the error had nowhere to go.
+ *
+ * Between the two steps the session is **stopped and not yet saved**: it carries the instant of
+ * the stop (`stoppedAt`), its clock stands still, and it stays that way until the session ends —
+ * saved, discarded, its task deleted, or its account signed out — also when the save fails. Whoever says «you are working on this now» has to ask
+ * `isLive`, not `status`.
  */
 "use client";
 
@@ -34,6 +39,14 @@ export type RunningTimer = {
   stepId?: string;
   stepTitle?: string;
   startedAt: string;
+  /**
+   * The instant of a stop whose save has not been confirmed yet. It is stored with the session so
+   * that the stop is one fact: pressed again — after a reload during «Salvo…», the morning after —
+   * it saves the same minutes into the same document, instead of replacing thirty minutes that
+   * did reach the archive with fourteen hours. A save that fails leaves it: the stop was pressed
+   * at that time, and the retry an hour later must not log the hour.
+   */
+  stoppedAt?: string;
 };
 
 export type TimerState = { status: "idle" } | RunningTimer;
@@ -60,13 +73,45 @@ type TimerResult<T> = { ok: true; value: T } | { ok: false; error: string };
 type TimerContextValue = {
   timerState: TimerState;
   status: TimerStatus;
+  /** A session that is running and has not been stopped: the only one somebody is working in. */
+  isLive: boolean;
+  /**
+   * Whether the session that began at `startedAt` is still this account's session, asked now
+   * and not at the render the caller was made in: a save waits on the server, and the session
+   * may be discarded, or its account sign out, meanwhile.
+   */
+  isSession: (startedAt: string) => boolean;
   elapsedMinutes: number;
   elapsedSeconds: number;
   startTimer: (input: TimerStartInput) => TimerResult<RunningTimer>;
   /** Reads the session that would be closed, WITHOUT ending it. */
   previewStop: () => TimerResult<ClosedSession>;
-  /** Ends the session. Call only once the work log has been written. */
-  clearTimer: () => void;
+  /**
+   * Ends the session: once its work log has been written, or because it is being discarded, or
+   * because its task has been deleted. With `only`, ends it only if it is still that one: a save
+   * that finishes late must not end a session started after it.
+   */
+  clearTimer: (only?: { startedAt: string }) => void;
+  /**
+   * The save of a stopped session, kept here and not in the bar: the bar is part of every page
+   * and is mounted again with each one, so a state of its own forgot a save in progress — the
+   * button came back while «Salvo…» was still going — and lost the error of one that failed.
+   * `stopping` is the `startedAt` being saved, `stoppingSince` when that save began.
+   */
+  stopping: string | null;
+  stoppingSince: number | null;
+  /**
+   * The session found already stopped when the app was opened: a reload during «Salvo…», or a
+   * tab opened while another was saving. Its save is tried again once, by whoever claims it —
+   * the same minutes into the same document, whoever else is writing it. A stop that arrives
+   * from another tab while this one is open is not one of these.
+   */
+  retryStop: string | null;
+  claimRetry: (startedAt: string) => void;
+  /** `discard`: the session cannot be saved at all (the clock went backwards); offer to drop it. */
+  stopError: { startedAt: string; message: string; discard?: boolean } | null;
+  beginStop: (session: { startedAt: string; stoppedAt: string }) => void;
+  endStop: (startedAt: string, error: string | null, options?: { discard?: boolean }) => void;
 };
 
 const TIMER_STORAGE_KEY = "chronostep.timer.v1";
@@ -112,6 +157,10 @@ const parseStoredTimer = (raw: string | null): TimerState => {
         stepId: parsed.stepId,
         stepTitle: parsed.stepTitle,
         startedAt: parsed.startedAt,
+        ...(typeof parsed.stoppedAt === "string" &&
+        !Number.isNaN(new Date(parsed.stoppedAt).valueOf())
+          ? { stoppedAt: parsed.stoppedAt }
+          : {}),
       };
     }
   } catch {
@@ -131,14 +180,29 @@ const writeStoredTimer = (state: TimerState) => {
 
 export const TimerProvider = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
-  const [timerState, setTimerState] = useState<TimerState>({ status: "idle" });
+  const [storedState, setTimerState] = useState<TimerState>({ status: "idle" });
   const [now, setNow] = useState(() => Date.now());
   const hadUserRef = useRef(false);
+  const [saving, setSaving] = useState<{ startedAt: string; since: number } | null>(null);
+  const stopping = saving?.startedAt ?? null;
+  const stoppingSince = saving?.since ?? null;
+  const [retryStop, setRetryStop] = useState<string | null>(null);
+  const [stopError, setStopError] = useState<TimerContextValue["stopError"]>(null);
+
+  // A session is shown only to the account it belongs to. An effect below removes another
+  // account's, but after the render that would have shown its title; and one read from storage
+  // while nobody was signed in was never looked at by that effect before somebody signed in.
+  const timerState: TimerState =
+    storedState.status === "running" && storedState.userId !== user?.uid
+      ? { status: "idle" }
+      : storedState;
 
   // Restore on mount. Reading in an effect rather than in the initial state keeps the server and
   // the first client render identical, which is what avoids a hydration mismatch.
   useEffect(() => {
-    setTimerState(readStoredTimer());
+    const restored = readStoredTimer();
+    setTimerState(restored);
+    if (restored.status === "running" && restored.stoppedAt) setRetryStop(restored.startedAt);
   }, []);
 
   // A second tab starting or stopping a session moves this one too.
@@ -202,7 +266,12 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
         return { ok: false, error: "Devi essere autenticato per avviare una sessione." };
       }
       if (timerState.status === "running") {
-        return { ok: false, error: "C'è già una sessione in corso. Fermala prima di aprirne un'altra." };
+        return {
+          ok: false,
+          error: timerState.stoppedAt
+            ? "C'è una sessione fermata che non è ancora stata salvata: guarda la barra in alto."
+            : "C'è già una sessione in corso. Fermala prima di aprirne un'altra.",
+        };
       }
       const next: RunningTimer = {
         status: "running",
@@ -218,14 +287,15 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
       setNow(Date.now());
       return { ok: true, value: next };
     },
-    [timerState.status, user],
+    [timerState, user],
   );
 
   const previewStop = useCallback((): TimerResult<ClosedSession> => {
     if (!isRunning(timerState)) {
       return { ok: false, error: "Non c'è nessuna sessione da fermare." };
     }
-    const stoppedAt = new Date();
+    // A stop already pressed for this session keeps its instant: see `stoppedAt`.
+    const stoppedAt = timerState.stoppedAt ? new Date(timerState.stoppedAt) : new Date();
     const startedAtMs = new Date(timerState.startedAt).valueOf();
     const elapsedMs = stoppedAt.valueOf() - startedAtMs;
 
@@ -254,15 +324,85 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [timerState]);
 
-  const clearTimer = useCallback(() => {
-    setTimerState({ status: "idle" });
-    writeStoredTimer({ status: "idle" });
+  const latest = useRef(timerState);
+  latest.current = timerState;
+  const isSession = useCallback(
+    (startedAt: string) =>
+      latest.current.status === "running" && latest.current.startedAt === startedAt,
+    [],
+  );
+
+  const clearTimer = useCallback((only?: { startedAt: string }) => {
+    if (!only) {
+      setTimerState({ status: "idle" });
+      writeStoredTimer({ status: "idle" });
+      return;
+    }
+    setTimerState((current) => {
+      if (current.status !== "running" || current.startedAt !== only.startedAt) return current;
+      // Another tab may have started a session whose `storage` event has not arrived yet: what
+      // is stored is removed only if it is this session too.
+      const stored = readStoredTimer();
+      if (stored.status !== "running" || stored.startedAt === only.startedAt) {
+        writeStoredTimer({ status: "idle" });
+      }
+      return { status: "idle" };
+    });
+  }, []);
+
+  /** Puts the instant of the stop on the session it belongs to, in state and storage. */
+  const markStopped = useCallback((startedAt: string, stoppedAt: string) => {
+    setTimerState((current) => {
+      if (current.status !== "running" || current.startedAt !== startedAt) return current;
+      if (current.stoppedAt) return current;
+      const next: RunningTimer = { ...current, stoppedAt };
+      // Only over the same session: another tab may have ended it, and its `storage` event not
+      // have arrived yet — written back, a session that was closed would come back.
+      const stored = readStoredTimer();
+      if (stored.status === "running" && stored.startedAt === startedAt) writeStoredTimer(next);
+      return next;
+    });
+  }, []);
+
+  const beginStop = useCallback(
+    (session: { startedAt: string; stoppedAt: string }) => {
+      setSaving({ startedAt: session.startedAt, since: Date.now() });
+      setStopError(null);
+      markStopped(session.startedAt, session.stoppedAt);
+    },
+    [markStopped],
+  );
+
+  const endStop = useCallback(
+    (startedAt: string, error: string | null, options?: { discard?: boolean }) => {
+      // Only the save that is the current one ends it: an older one finishing late leaves a newer
+      // one's «Salvo…» alone.
+      setSaving((current) => (current?.startedAt === startedAt ? null : current));
+      // The session stays stopped at its instant: see `stoppedAt`.
+      // And the error of an older session does not replace a newer one's: a session can be
+      // discarded while its save is still waiting, and that save may fail after the next
+      // session's has.
+      if (error) {
+        setStopError((current) =>
+          current && current.startedAt > startedAt
+            ? current
+            : { startedAt, message: error, discard: options?.discard },
+        );
+      }
+    },
+    [],
+  );
+
+  const claimRetry = useCallback((startedAt: string) => {
+    setRetryStop((current) => (current === startedAt ? null : current));
   }, []);
 
   const elapsedSeconds = useMemo(() => {
     if (!isRunning(timerState)) return 0;
     const startedAtMs = new Date(timerState.startedAt).valueOf();
-    return Math.max(0, Math.floor((now - startedAtMs) / 1000));
+    // A stopped session shows the time it was stopped at, not a clock still running.
+    const until = timerState.stoppedAt ? new Date(timerState.stoppedAt).valueOf() : now;
+    return Math.max(0, Math.floor((until - startedAtMs) / 1000));
   }, [now, timerState]);
 
   const elapsedMinutes = useMemo(() => Math.max(0, Math.round(elapsedSeconds / 60)), [elapsedSeconds]);
@@ -271,13 +411,36 @@ export const TimerProvider = ({ children }: { children: ReactNode }) => {
     () => ({
       timerState,
       status: timerState.status,
+      isLive: timerState.status === "running" && !timerState.stoppedAt,
+      isSession,
       elapsedMinutes,
       elapsedSeconds,
       startTimer,
       previewStop,
       clearTimer,
+      stopping,
+      stoppingSince,
+      retryStop,
+      claimRetry,
+      stopError,
+      beginStop,
+      endStop,
     }),
-    [timerState, elapsedMinutes, elapsedSeconds, startTimer, previewStop, clearTimer],
+    [
+      stoppingSince,
+      retryStop,
+      claimRetry,
+      timerState,
+      elapsedMinutes,
+      elapsedSeconds,
+      startTimer,
+      previewStop,
+      clearTimer,
+      stopping,
+      stopError,
+      beginStop,
+      endStop,
+    ],
   );
 
   return <TimerContext.Provider value={value}>{children}</TimerContext.Provider>;

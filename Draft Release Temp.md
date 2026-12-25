@@ -16,13 +16,13 @@
 
 ## ✨ New Features
 
-- Added **Cattura**, a new section that turns written notes into work. Paste anything — a mail, a list, two lines scribbled in a hurry — and it comes back as tasks with their fields filled in, steps broken out and nested under them, steps attached to a task you already have, and entries for the work log. "Yesterday, two hours on the catalogue review" creates the task *and* files the two hours against it. Nothing is saved until you say so: every proposed line arrives ticked, editable in place, and can be dropped — dropping a step drops what is nested under it. Durations get called out separately, because a note claiming two hours counts in the monthly report exactly like two hours you timed. Needs an Anthropic API key to be configured; without one, or on an account that is not on the allowed list, the section says so plainly and offers nothing to click. When the Anthropic account is the problem — no credit left, a billing issue, the monthly spend cap reached — the section says so instead of showing a bare error number. The rest of the app is unaffected either way.
+- Added **Cattura**, a new section that turns written notes into work. Paste anything — a mail, a list, two lines scribbled in a hurry — and it comes back as tasks with their fields filled in, steps broken out and nested under them, steps attached to a task you already have, and entries for the work log. "Yesterday, two hours on the catalogue review" creates the task *and* files the two hours against it. When the notes leave something open that would change the result — a "by Friday" written on a Friday, a job named without saying what it is — it asks first: a few questions, once, each with ready answers to tap and a free one, and every question can be skipped; the answers you gave stay readable beside the proposal, and where an answer and the notes disagree the answer is followed and the proposal says so. A day written as "the 12th" is read as the next 12th when it is about something to do and as the last one when it is about work already done, an end date given as expected is set on the task anyway and flagged as an estimate, a date that belongs to one step is put on that step, and the priority is proposed for you. Nothing is saved until you say so: every proposed line arrives ticked, editable in place — each step's own date included — and can be dropped — dropping a step drops what is nested under it. Durations get called out separately, because a note claiming two hours counts in the monthly report exactly like two hours you timed. Needs an Anthropic API key to be configured; without one, or on an account that is not on the allowed list, the section says so plainly and offers nothing to click. When the Anthropic account is the problem — no credit left, a billing issue, the monthly spend cap reached — the section says so instead of showing a bare error number. The rest of the app is unaffected either way.
 - Added an opening verdict to every screen: a sentence stating how things actually stand, with the figures inside it, in place of a grid of counters. It is computed from your data and will tell you when things are going badly.
 - Added a "what to pick up next" list on the home screen, showing only what is live — overdue first, then due today — each with the time already spent on it.
-- Added a live work-session timer with an HH:MM:SS readout. It starts from any step, follows you across the app, and can be stopped from any page.
+- Added a live work-session timer with an HH:MM:SS readout. It starts from any step, follows you across the app, and can be stopped from any page. A stopped session is saved once, with its task's tags, however many times the stop is pressed and whichever page you move to meanwhile; if saving fails the session stays stopped at the time you stopped it, ready to be saved again or discarded, and if the connection is missing the bar says the save is waiting for it. A session whose task has been deleted can be discarded, and a session ends when you sign out.
 - Added a light and dark theme with a three-state switch: light, dark, or follow your system.
 - Added an Insights drilldown: click a priority or tag to see the tasks, steps and work logs behind it, click it again to clear. The filtered view has its own address, so it can be bookmarked and shared.
-- Added a calendar heatmap in Insights showing how much you logged on each day of the month.
+- Added a calendar heatmap in Insights showing how much you logged on each day of the month, with totals that agree with the monthly trends below it.
 - Added a monthly trends section in Insights with total hours, top task and top tag for the last six months.
 - Added the ability to change a step's position among its siblings after creating it, and to move it under a different parent.
 - Added an optional lock on new registrations, with an email whitelist, plus demo account credentials on the sign-in screen so the app can be shown to someone. That account is **read-only**: it opens every screen and reads everything, and cannot create, edit or delete anything, so what one visitor sees is what the next one sees. A band at the top of the app says so, and the write controls are simply absent rather than present and broken.
@@ -35,6 +35,8 @@
 - Every button that saves now disables itself while it works, so a second click can no longer create a duplicate.
 - Dialogs can be dismissed with Escape or by clicking outside, and ask once before discarding unsaved changes. The previous version refused to close while a field had been edited, leaving the X button — which discarded everything without asking — as the only way out.
 - A brand-new account, a filter that matches nothing, and a month with no work now explain themselves instead of showing a blank area.
+- The task list now says each task's priority, which is what it was already sorted by.
+- With no connection the app now says it could not read your data and offers to try again, instead of looking like an account with nothing in it.
 - A task with no steps no longer looks incomplete beside one with eight; a single-line reminder is a legitimate task.
 - Filtering steps by status now keeps their parents on screen, so a substep never appears detached from what it belongs to.
 - Interface copy is now consistently Italian, including accented words and the status labels that were still English.
@@ -43,21 +45,17 @@
 
 - Fixed time disappearing when two steps of the same task were timed one after the other: the first session's minutes were silently dropped.
 - Fixed a forgotten Stop billing every hour until the next unrelated Stop, which could report a single session lasting days.
-- Fixed the same minutes being counted twice when a timer Stop landed while a manually started session was still open.
 - Fixed sessions that span a month boundary counting as zero minutes in every report.
-- Fixed the Insights heatmap and the monthly trends disagreeing about the same month's total.
 - Fixed a tag repeated on the same entry counting its minutes twice.
 - Fixed "Cosa faccio oggi?" showing the wrong day's work for several hours a day outside UTC, and staying on yesterday when the tab was left open overnight.
 - Fixed due dates displaying one day earlier for anyone west of Greenwich.
 - Fixed Timeline entries appearing under a date heading that contradicted the time printed on the entry itself.
 - Fixed tasks due on the 1st of a month vanishing from the Insights calendar.
 - Fixed "Prossime scadenze" filling up with long-overdue items and hiding what is actually coming.
-- Fixed a running timer becoming unstoppable, and blocking every future timer, when its task was deleted.
-- Fixed a stopped session being lost when saving it failed.
-- Fixed a session surviving sign-out and reappearing later with its original start time.
 - Fixed emptying a field having no effect: clearing a due date, priority, tags or description now clears it instead of silently keeping the old value.
 - Fixed a substep never being able to move back to the top level.
 - Fixed a task with more than 500 work logs being impossible to delete.
+- Fixed what one account had typed staying on screen for the next one. Signing out and signing in with a different account in the same browser tab used to leave the previous account's search, half-written forms and open dialogs in place; each account now starts from the home page, without what the other had typed, while signing out and back in with the same account keeps what you had typed.
 
 ## ⚠️ Breaking Changes
 

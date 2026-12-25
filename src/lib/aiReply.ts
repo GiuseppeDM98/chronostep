@@ -18,6 +18,8 @@ export type PlanReading = { plan: unknown } | { error: string; status: number };
 
 /**
  * Turn a reply into the plan it carries, or into the sentence explaining why it carries none.
+ * "Plan" here is the parsed object as the schema shapes it: whether it proposes or asks first is
+ * read afterwards, by `readCaptureOutcome`.
  *
  * The response format is pinned by a JSON schema, but that promise holds only when the model got to
  * finish: `stop_reason` is read before the text is, and only `end_turn` leads to a parse. Anything

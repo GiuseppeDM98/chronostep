@@ -49,6 +49,11 @@ const PRIORITIES: Array<{ value: NonNullable<Task["priority"]>; label: string }>
   { value: "medium", label: "Media" },
   { value: "low", label: "Bassa" },
 ];
+const PRIORITY_NAMES: Record<NonNullable<Task["priority"]>, string> = {
+  high: "alta",
+  medium: "media",
+  low: "bassa",
+};
 const PRIORITY_ORDER: Record<NonNullable<Task["priority"]>, number> = { high: 0, medium: 1, low: 2 };
 
 const emptyForm = {
@@ -242,6 +247,13 @@ const TasksPage = () => {
                           <div className="mt-1.5">
                             <TagList tags={task.tags} limit={4} />
                           </div>
+                        ) : null}
+                        {/* The list is sorted by priority; without the word, the order had no
+                            reason anybody could read. */}
+                        {task.priority ? (
+                          <p className="mt-1.5 font-mono text-tiny text-ink-muted">
+                            Priorità {PRIORITY_NAMES[task.priority]}
+                          </p>
                         ) : null}
                       </div>
 

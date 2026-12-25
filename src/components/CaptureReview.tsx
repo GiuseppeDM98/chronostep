@@ -5,7 +5,7 @@
  * a nuisance; a work-log note carrying an invented duration is a lie in next month's report, and
  * `buildTaskActivity` counts it exactly like a session somebody actually timed. So nothing here is
  * read-only: every proposed row can be corrected in place or dropped, and everything arrives ticked
- * so the ordinary path stays two clicks — read the notes, write the plan.
+ * so the path with no questions asked stays two clicks — read the notes, write the plan.
  *
  * Dropping a step drops what is nested under it. That rule lives in `selectedPlan`, not here, so
  * what the screen shows and what the writer writes cannot drift apart.
@@ -126,7 +126,7 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
         return (
           <li
             key={key}
-            className={`flex items-start gap-3 border-b border-line py-2 ${
+            className={`flex flex-wrap items-start gap-3 border-b border-line py-2 ${
               dropped ? "opacity-50" : ""
             }`}
             // The gutter carries the depth, exactly as on the task screen.
@@ -145,11 +145,21 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
             <span data-numeric className="mt-2 w-8 shrink-0 font-mono text-tiny text-ink-muted">
               {numbering}
             </span>
+            {/*
+              Each control sits in a box that carries its width. The controls themselves are
+              `w-full`, and a width class passed to one loses to that or wins depending on the
+              order Tailwind happens to emit them in — which is how the status menu once took the
+              whole row and left the title a few pixels wide.
+              On a phone the row wraps: the title keeps the first line, and the status and the date
+              share the one below instead of each being squeezed beside it. The title's basis is
+              small enough to hold that at the deepest indent on a 360px screen (164px are left
+              there); a wider one sent the title of a nested step under its own checkbox.
+            */}
+            <div className="min-w-0 flex-1 basis-40">
             <Field label="Titolo dello step" labelHidden>
               {(props) => (
                 <TextInput
                   {...props}
-                  className="min-w-0 flex-1"
                   value={step.title}
                   required
                   aria-invalid={step.title.trim() ? undefined : true}
@@ -158,11 +168,12 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
                 />
               )}
             </Field>
+            </div>
+            <div className="flex-1 basis-28 sm:w-32 sm:flex-none">
             <Field label="Stato dello step" labelHidden>
               {(props) => (
                 <Select
                   {...props}
-                  className="w-32 shrink-0"
                   value={step.status}
                   disabled={disabled || dropped}
                   onChange={(event) =>
@@ -177,6 +188,22 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
                 </Select>
               )}
             </Field>
+            </div>
+            {/* A step's own date: a day the notes put on this piece of the work, not on the whole. */}
+            <div className="flex-1 basis-36 sm:w-40 sm:flex-none">
+            <Field label="Scadenza dello step" labelHidden>
+              {(props) => (
+                <DateInput
+                  {...props}
+                  value={step.dueDate ?? ""}
+                  disabled={disabled || dropped}
+                  onChange={(event) =>
+                    onChange(stepIndex, { dueDate: event.target.value || undefined })
+                  }
+                />
+              )}
+            </Field>
+            </div>
           </li>
         );
       })}
@@ -440,6 +467,8 @@ const CaptureReview = ({
                     <span className="font-mono text-micro uppercase tracking-wider text-ink-muted">
                       Durata
                     </span>
+                    {/* The width is the box's, not the control's: see the comment on the step rows. */}
+                    <div className="w-24">
                     <Field label="Durata in minuti" labelHidden>
                       {(props) => (
                         <TextInput
@@ -449,7 +478,7 @@ const CaptureReview = ({
                           max={MAX_DURATION_MINUTES}
                           step={1}
                           placeholder="—"
-                          className="w-24 font-mono text-small"
+                          className="font-mono text-small"
                           value={log.durationMinutes ?? ""}
                           disabled={disabled || dropped}
                           onChange={(event) =>
@@ -462,14 +491,15 @@ const CaptureReview = ({
                         />
                       )}
                     </Field>
+                    </div>
                     <span className="font-mono text-micro uppercase tracking-wider text-ink-muted">
                       Giorno
                     </span>
+                    <div className="w-44">
                     <Field label="Giorno della nota" labelHidden>
                       {(props) => (
                         <DateInput
                           {...props}
-                          className="w-44"
                           value={log.dayKey ?? ""}
                           disabled={disabled || dropped}
                           onChange={(event) =>
@@ -478,6 +508,7 @@ const CaptureReview = ({
                         />
                       )}
                     </Field>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -488,7 +519,7 @@ const CaptureReview = ({
     ) : null}
 
     {plan.unclear.length > 0 ? (
-      <Section title="Rimasto in sospeso">
+      <Section title="Da sapere prima di scrivere">
         {/* Keyed by position: the model can legitimately raise the same doubt twice. */}
         {plan.unclear.map((note, index) => (
           <li key={`${index}-${note}`} className="border-b border-line py-3">

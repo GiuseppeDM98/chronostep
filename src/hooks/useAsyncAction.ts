@@ -11,7 +11,7 @@
  */
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type AsyncActionState = {
   pending: boolean;
@@ -20,8 +20,16 @@ type AsyncActionState = {
 
 export const useAsyncAction = () => {
   const [state, setState] = useState<AsyncActionState>({ pending: false, error: null });
-  // Survives an unmount mid-flight: setting state on a gone component is a warning, not a feature.
+  // Whether the component that owns this action is still on screen. Nothing used to set it back
+  // to false, so the guards below never held; set in an effect, and to true there too, because
+  // StrictMode runs the cleanup once on a component that stays.
   const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const run = useCallback(async (action: () => Promise<unknown>, fallbackMessage: string) => {
     setState({ pending: true, error: null });
@@ -42,5 +50,11 @@ export const useAsyncAction = () => {
 
   const clearError = useCallback(() => setState((current) => ({ ...current, error: null })), []);
 
-  return { ...state, run, clearError };
+  /**
+   * For what an action does after it has ended to things outside its component — a navigation,
+   * most of all: a page that is gone must not send whoever is looking now somewhere else.
+   */
+  const isMounted = useCallback(() => mounted.current, []);
+
+  return { ...state, run, clearError, isMounted };
 };

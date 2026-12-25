@@ -50,8 +50,10 @@ inventing one.
   or a tag opens the detail of what sits underneath, and the filtered view can be linked to.
 - **Cattura (capture from notes).** You paste your notes exactly as they are and a proposal comes
   out: tasks with their fields, nested steps, steps to attach to a task that already exists,
-  work-log entries. The proposal is corrected row by row and does not touch the archive until you
-  confirm it. It needs a Claude API key; without one the screen says so and the rest of the app is
+  work-log entries. When the notes leave open something that would change the proposal — a date
+  that could be two days, a job named without saying what it is — it asks first: a few questions,
+  once, each with ready answers and a free one, all of them skippable. The proposal is corrected
+  row by row and does not touch the archive until you confirm it. It needs a Claude API key; without one the screen says so and the rest of the app is
   unchanged.
 - **Light and dark**, with a three-state toggle (light, dark, follow the system).
 
@@ -110,16 +112,17 @@ covers the visible month and the month-over-month comparison always has a previo
 
 No data ever passes through a server: the Firestore rules are the **only** boundary between two
 accounts' data, and dates have historically been this project's richest source of bugs. Both have a
-suite. The one server route in the project talks to the Claude API and to nothing else — it holds no
-Firebase credentials and cannot write, which is why adding it did not move that boundary.
+suite. The one server route in the project talks to the Claude API, and to Google only to ask whose
+sign-in token it was sent — it holds no Firebase credentials and cannot write, which is why adding
+it did not move that boundary.
 
 ```bash
 npm test              # everything
-npm run test:rules    # 47 checks on the rules, in the emulator
+npm run test:rules    # 49 checks on the rules, in the emulator
 npm run test:dates    # 15 checks × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news
-npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence
+npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
 `test:rules` tries the attacks (a second account attempting to read, hijack or delete the first
@@ -197,8 +200,10 @@ chronostep/
 │   ├── components/
 │   │   ├── AppShell.tsx        # navigation + the running session
 │   │   ├── Verdict.tsx         # the verdict block
+│   │   ├── AccountBoundary.tsx # a new screen for each account that signs in
 │   │   ├── Dialog.tsx          # dialog with a focus trap
 │   │   ├── controls.tsx        # labelled fields, buttons with state
+│   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   └── CaptureReview.tsx   # the proposal, before it becomes data
 │   ├── hooks/                  # auth, store, timer, theme, clock, AI access
 │   └── lib/
@@ -208,6 +213,9 @@ chronostep/
 │       ├── aiCapture.ts        # plan shape, normalisation, outline
 │       ├── aiPrompt.ts         # JSON schema and system prompt
 │       ├── aiReply.ts          # reading Claude's answer, naming its refusals
+│       ├── aiInterview.ts      # questions before a proposal, and their answers
+│       ├── aiAccess.ts         # "no" versus "could not ask"
+│       ├── readLedger.ts       # which read of the archive wins; a session's one log
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
 ├── tests/                      # rules, dates, aggregation, verdicts, capture
@@ -223,7 +231,8 @@ chronostep/
 
 Next.js 16 (App Router, every page a client component) · React 18 · TypeScript · Tailwind 3 with
 OKLCH tokens · Firebase Auth + Firestore, client SDK only. Data never passes through a server: the
-project's only server route, `/api/ai/capture`, talks to the Claude API and to nothing else.
+project's only server route, `/api/ai/capture`, talks to the Claude API and, to verify a sign-in
+token, to Google.
 
 Typography: **Literata** for the human voice (verdicts, prose, notes) and **JetBrains Mono** for the
 instrument (durations, counts, dates, statuses, control labels). The alternation between the two is

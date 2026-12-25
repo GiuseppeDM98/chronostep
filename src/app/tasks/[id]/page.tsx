@@ -142,7 +142,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     deleteWorkLog,
     refresh,
   } = useTaskStore();
-  const { timerState, elapsedMinutes, startTimer, clearTimer } = useTimer();
+  const { timerState, isLive, elapsedMinutes, startTimer, clearTimer } = useTimer();
 
   const task = tasks.find((candidate) => candidate.id === id);
   const taskSteps = useMemo(() => steps.filter((step) => step.taskId === id), [steps, id]);
@@ -202,7 +202,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   const { taskActivity, logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
 
+  // Two questions, two names. `isTimerHere`: is there a session on this task — it decides what
+  // deleting the task takes with it and whether another can start. `isWorkingHere`: is somebody
+  // working in it now — a session stopped and waiting to be saved is here, and is not that.
   const isTimerHere = timerState.status === "running" && timerState.taskId === id;
+  const isWorkingHere = isTimerHere && isLive;
   const runningStepId = timerState.status === "running" ? timerState.stepId : undefined;
   const runningStepTitle = timerState.status === "running" ? timerState.stepTitle : undefined;
 
@@ -213,11 +217,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             task,
             steps: taskSteps,
             workLogs: taskLogs,
-            running: isTimerHere ? { stepTitle: runningStepTitle, elapsedMinutes } : undefined,
+            running: isWorkingHere ? { stepTitle: runningStepTitle, elapsedMinutes } : undefined,
             now,
           })
         : null,
-    [task, taskSteps, taskLogs, isTimerHere, runningStepTitle, elapsedMinutes, now],
+    [task, taskSteps, taskLogs, isWorkingHere, runningStepTitle, elapsedMinutes, now],
   );
 
   const orderedLogs = useMemo(
@@ -395,14 +399,19 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   const handleTaskDelete = async () => {
     if (!task) return;
-    // Clear the session first: once the task is gone the work log can no longer be written against
-    // it, and a session pointing at a deleted task is exactly the state the global bar has to rescue.
-    if (isTimerHere) clearTimer();
+    // The session on this task goes with it, and only once the task is gone: cleared first, a
+    // delete that then failed — with no connection it fails at once — left the task and took the
+    // minutes. Which session is read now, so that one started later is not the one that ends.
+    const session =
+      isTimerHere && timerState.status === "running" ? { startedAt: timerState.startedAt } : null;
     const deleted = await removeTask.run(
       () => deleteTask(task.id),
       "Non sono riuscito a eliminare il task.",
     );
-    if (deleted) router.push("/tasks");
+    if (deleted && session) clearTimer(session);
+    // Not from a page that has been left meanwhile: the delete may end after the owner has moved
+    // on, or after another account has taken the tab.
+    if (deleted && removeTask.isMounted()) router.push("/tasks");
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -562,7 +571,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             ) : (
               <ul className="mt-1">
                 {visibleSteps.map(({ step, depth, numbering, dimmed }) => {
-                  const isTimerStep = isTimerHere && runningStepId === step.id;
+                  const isTimerStep = isWorkingHere && runningStepId === step.id;
                   return (
                     <li
                       key={step.id}
@@ -1230,7 +1239,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           </p>
           {isTimerHere ? (
             <p className="mt-3 font-prose text-base text-warn">
-              C&apos;è una sessione in corso su questo task: verrà scartata senza essere registrata.
+              C&apos;è una sessione {isWorkingHere ? "in corso" : "fermata e non ancora salvata"} su
+              questo task: verrà scartata senza essere registrata.
             </p>
           ) : null}
         </Dialog>
