@@ -7,7 +7,7 @@
 [![Firebase](https://img.shields.io/badge/Firebase-13-orange)](https://firebase.google.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
 
-![Oggi](docs/screenshots/oggi-chiaro.png)
+![Oggi](doc/screenshots/oggi-chiaro.png)
 
 ---
 
@@ -41,7 +41,7 @@ inventing one.
 - **A global timer.** It starts from a row of the tree and stops from any page, because the
   running-session bar is always on screen — even after you delete the task it was running on.
 
-![Running session](docs/screenshots/sessione-in-corso.png)
+![Running session](doc/screenshots/sessione-in-corso.png)
 
   With a session open the verdict changes on its own: *"Sei già in pista."* ("you are already
   moving").
@@ -63,9 +63,9 @@ inventing one.
 
 | | |
 |---|---|
-| ![Task detail](docs/screenshots/dettaglio-task.png) | ![Insights](docs/screenshots/insights.png) |
+| ![Task detail](doc/screenshots/dettaglio-task.png) | ![Insights](doc/screenshots/insights.png) |
 | **Task detail** — the step tree is flat with a numbering column (1, 2, 2.1): at three levels real nesting spends almost all the width on indents. | **Insights** — quantity is drawn as the length of an ink bar, not as a coloured fill: green stays reserved for judgement. |
-| ![Oggi, dark theme](docs/screenshots/oggi-scuro.png) | ![Oggi on a phone](docs/screenshots/oggi-mobile.png) |
+| ![Oggi, dark theme](doc/screenshots/oggi-scuro.png) | ![Oggi on a phone](doc/screenshots/oggi-mobile.png) |
 | **Dark theme** — the identity is not in the black: it is in the anatomy of the verdict and in the serif/monospace pair. The theme is only a swap of OKLCH tokens. | **Phone** — desktop-first, but rows stack and the navigation scrolls instead of breaking. |
 
 ---

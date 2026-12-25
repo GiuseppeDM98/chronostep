@@ -1,6 +1,5 @@
 /**
  * Domain model primitives for Chronostep.
- * Derived from docs/02-domain-model-and-routes.md to keep the UI and data layer in sync.
  */
 
 /**
