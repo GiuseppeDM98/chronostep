@@ -272,6 +272,8 @@ const CapturePage = () => {
     : access.reason === "not-configured"
     ? "not-configured"
     : "not-allowed";
+  const accessNow = useRef(accessState);
+  accessNow.current = accessState;
 
   // An outcome leaves the list above the pages only once a page has had it on screen for a
   // moment — and «on screen» means the verdict is saying it, which it does only for an account
@@ -527,12 +529,16 @@ const CapturePage = () => {
       outcome.value = await writing;
     }, "Non sono riuscito a scrivere la proposta.");
 
-    // Taken away only by a page that shows it to its account, and has for a moment (`shown`):
-    // this one, if it is still here and the account still signed in. Otherwise it stays for the
-    // next capture page of that account — the owner moved to another page, or signed out and
-    // another account may take this one. A write that threw has no outcome to show.
+    // Taken away only by a page that shows it to its account: this one, if it is still here and
+    // the account still signed in. Whoever pressed the button is looking, so it goes at once —
+    // unless the account left and came back meanwhile and is being checked again («Un attimo.»):
+    // then it waits its moment like an outcome found waiting (`shown`). Otherwise it stays for
+    // the next capture page of that account. A write that threw has no outcome to show.
     if (!done) writes.settle(startedBy, writing);
-    else if (write.isMounted() && sameReader(startedBy)) setShown(writing);
+    else if (write.isMounted() && sameReader(startedBy)) {
+      if (accessNow.current === "allowed") writes.settle(startedBy, writing);
+      else setShown(writing);
+    }
     if (!write.isMounted()) return;
     // Signed out is not gone — see `stillOwner`.
     if (done && outcome.value && stillOwner(startedBy)) {

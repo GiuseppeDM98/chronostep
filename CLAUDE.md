@@ -310,9 +310,26 @@ and validates shape and size. `npm run test:rules` proves both halves.
   a document that does not exist, which the rules refuse.
 - **`hasSessionLog` does not count a log this tab has a change waiting on**: edited here, not
   yet confirmed, and then its session saved again, the log is rewritten without the edit.
-- **An outcome of Cattura counts as seen after two seconds on screen.** Leaving the page sooner
-  shows «Scritto.» again at the next visit; and for an account that is not allowed to use the
-  screen it is never shown, and stays in memory until a reload.
+- **An outcome of Cattura found waiting counts as seen after two seconds on screen.** Leaving
+  the page sooner shows «Scritto.» again at the next visit; and for an account that is not
+  allowed to use the screen it is never shown, and stays in memory until a reload. The page
+  that made the write itself takes its outcome away at once.
+- **Signing out while Cattura is writing can leave the rest of the proposal unwritten.** The
+  loop in `applyCapturePlan` does not look at who is signed in: a write queued while nobody is
+  gets refused by the rules, and so do those after it until the account is back. The screen
+  then reads «Una parte non è stata scritta» with what failed, by name; rarely it stays on
+  «Sto ancora scrivendo…» until a reload. Nothing reaches another account. Already so before
+  2026-12-25. Waiting for the account to come back, instead of writing on, would close it.
+- **Not measured: a write whose confirmation was lost.** `addDoc` carries «must not exist»;
+  sent again after a sign-out or a dropped connection, a write the server already made may be
+  answered «already exists» and reported as failed while the document is there. Read off the
+  SDK, never produced. `setDoc` on a `doc()` made first would not have the precondition.
+- **A day work starts on has no rule of its own in the prompt** beyond «it is not the
+  deadline»: in three real calls it was always kept (summary, description), twice of three
+  also in «Da sapere».
+- **A tab brought back by the browser's Back cache was never tried**: `useTimer` reads
+  localStorage at mount and on `storage`, not on `pageshow`, so a session stopped and saved
+  in another tab meanwhile might be stopped again here, over the same log with longer minutes.
 - **The outcome of a capture write nobody was there to see is shown at the next visit to
   Cattura**, as «Scritto.» with its counts and without saying which proposal it was.
 - **The id of a session's log can be taken first by another account** that knew this account's

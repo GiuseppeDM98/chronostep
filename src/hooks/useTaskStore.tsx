@@ -878,7 +878,9 @@ const useTaskStoreState = (): TaskStore => {
             failures,
           );
         } catch {
-          failures.push("Non sono riuscito ad aggiungere gli step a un task esistente.");
+          // By name: the proposal is gone from the screen by the time this is read.
+          const titles = addition.steps.map((step) => `«${step.title}»`).join(", ");
+          failures.push(`Non sono riuscito ad aggiungere a un task esistente gli step ${titles}.`);
         }
       }
 
@@ -911,7 +913,7 @@ const useTaskStoreState = (): TaskStore => {
           });
           createdLogs += 1;
         } catch {
-          failures.push("Non sono riuscito a registrare una voce di work log.");
+          failures.push(`Non sono riuscito a registrare la voce di work log «${log.message}».`);
         }
       }
 

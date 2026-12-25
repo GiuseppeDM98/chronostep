@@ -1331,7 +1331,9 @@ check("una sessione fermata si salva una volta sola, e solo lei viene chiusa", (
   assert.ok(before(stop, "if (!error) clearTimer({ startedAt: session.startedAt });", "endStop(session.startedAt, error);"));
   assert.equal(stop.match(/clearTimer\(/g)?.length, 1);
   // A refused stop reads the archive again: the task may be gone and this tab not know it.
-  assert.ok(before(stop, "} catch (caught) {", "void refresh();"));
+  // Inside the catch itself: the re-read after a log that was already there is another line.
+  const refused = stop.slice(stop.indexOf("} catch (caught) {"), stop.indexOf("if (alreadySaved) void refresh();"));
+  assert.ok(stop.includes("if (alreadySaved) void refresh();") && refused.includes("void refresh();"));
   // The stop is one instant, kept with the session: pressed again it saves the same minutes.
   assert.ok(before(stop, "beginStop({ startedAt: session.startedAt, stoppedAt: session.stoppedAt });", "await createWorkLog("));
   assert.ok(timer.includes("const stoppedAt = timerState.stoppedAt ? new Date(timerState.stoppedAt) : new Date();"));
@@ -1451,7 +1453,7 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
   const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
   assert.ok(before(write, "writes.begin(startedBy, writing);", "await write.run("));
-  assert.ok(before(write, "else if (write.isMounted() && sameReader(startedBy)) setShown(writing);", "if (!write.isMounted()) return;"));
+  assert.ok(before(write, "else if (write.isMounted() && sameReader(startedBy)) {", "if (!write.isMounted()) return;"));
   assert.ok(before(write, "if (!write.isMounted()) return;", "setWritten(outcome.value);"));
   const resume = source.slice(source.indexOf("const [resuming, setResuming]"), source.indexOf("const tasksById"));
   assert.ok(before(resume, "const waiting = uid ? writes.of(uid) : null;", "setResuming(true);"));
@@ -1460,11 +1462,19 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
   // «On screen» is the verdict saying it: only for an account that may use the screen, once the
   // check is over. And a moment is a moment: not zero, not so long that every visit repeats it.
   assert.ok(before(resume, "if (!active) return;", "setShown(waiting);"));
+  assert.ok(before(resume, "setShown(waiting);", "setWritten(outcome);"));
   assert.equal(resume.match(/writes\.settle\(/g)?.length, 1);
   assert.ok(source.includes('if (!shown || !uid || accessState !== "allowed") return;\n    const timer = window.setTimeout(() => writes.settle(uid, shown), OUTCOME_SEEN_MS);\n    return () => window.clearTimeout(timer);'));
   const seenMs = Number(source.match(/const OUTCOME_SEEN_MS = ([\d_]+);/)?.[1].replace(/_/g, ""));
   assert.ok(seenMs >= 1000 && seenMs <= 5000);
-  assert.ok(write.includes("if (!done) writes.settle(startedBy, writing);\n    else if (write.isMounted() && sameReader(startedBy)) setShown(writing);"));
+  // Whoever pressed the button is looking: its outcome goes at once, or it would be told again
+  // at the next visit. Only an account being checked again waits its moment.
+  assert.ok(write.includes('if (!done) writes.settle(startedBy, writing);\n    else if (write.isMounted() && sameReader(startedBy)) {\n      if (accessNow.current === "allowed") writes.settle(startedBy, writing);\n      else setShown(writing);\n    }'));
+  assert.ok(source.includes("accessNow.current = accessState;"));
+  // What was not written is said by name: the proposal is no longer on screen to compare with.
+  const storeText = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  assert.ok(storeText.includes("Non sono riuscito a registrare la voce di work log «${log.message}»."));
+  assert.ok(storeText.includes("gli step ${titles}."));
   // While it waits the notes cannot be read again: that is what would propose the work twice.
   assert.match(source, /write\.pending \|\|\n\s+resuming \|\|/);
   // The wait ends, whatever the write does; and it counts its length from the write's start.
