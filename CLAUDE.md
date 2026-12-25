@@ -103,6 +103,12 @@ in there since: the first use by the owner is the first run against real Firebas
   sets, is shown only by Oggi and the task page; with no connection the app shows an error and
   «Riprova» rather than the last data it had.
 - **Next**: the owner tries Cattura in production on notes of his own, and stops a session there.
+- **Planned, 2026-12-25**: the series `doc/spec/compagno/` — eighteen specs, one session each,
+  in the order of its index: a choice of theme with three costumes, the timer removed, days
+  counted in working days, dated facts and worked days in place of timed hours, Cattura that
+  changes what exists from any screen, projects, a chart of a job's course, the jobs against
+  time, two rituals and recurring jobs. Nothing of it is in the code yet. It is to be read again
+  in a new session before the first implementation.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
