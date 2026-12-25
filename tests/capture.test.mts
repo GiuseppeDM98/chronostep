@@ -13,6 +13,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { emptyLedger, sessionLogId, settleRead } from "../src/lib/readLedger.ts";
 import {
   blankTitleCount,
   buildCaptureContext,
@@ -31,6 +32,32 @@ import {
   type CapturePlan,
   type CaptureStepDraft,
 } from "../src/lib/aiCapture.ts";
+import {
+  createAccessCache,
+  readAccessAnswer,
+  readIdentityReply,
+  belongsTo,
+  createPending,
+  nextScreenEpoch,
+  screenChangesHands,
+} from "../src/lib/aiAccess.ts";
+import {
+  MAX_OTHER_LENGTH,
+  clip,
+  answeredCount,
+  buildInterviewEntries,
+  describeAnswer,
+  formatInterviewForPrompt,
+  readCaptureOutcome,
+  readInterview,
+  readQuestions,
+  type CaptureQuestion,
+} from "../src/lib/aiInterview.ts";
+import {
+  CAPTURE_JSON_SCHEMA,
+  buildCaptureSystemPrompt,
+  buildCaptureUserMessage,
+} from "../src/lib/aiPrompt.ts";
 import { DeadlineError, describeRejection, readPlanReply, withDeadline } from "../src/lib/aiReply.ts";
 import { instantDayKey } from "../src/lib/dates.ts";
 import { readCapture } from "../src/lib/verdicts.ts";
@@ -40,6 +67,20 @@ const results: Array<{ name: string; ok: boolean; detail?: string }> = [];
 const check = (name: string, run: () => void) => {
   try {
     run();
+    results.push({ name, ok: true });
+  } catch (error) {
+    results.push({
+      name,
+      ok: false,
+      detail: (error as Error).message.split("\n").slice(0, 3).join(" "),
+    });
+  }
+};
+
+/** The same, for the few checks that have to wait for a promise. Awaited where it is called. */
+const checkAsync = async (name: string, run: () => Promise<void>) => {
+  try {
+    await run();
     results.push({ name, ok: true });
   } catch (error) {
     results.push({
@@ -657,6 +698,8 @@ check("ogni titolo è una frase che finisce con un punto", () => {
     readCapture({ selected: planWithOutline() }),
     readCapture({ written: { createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] } }),
     readCapture({ written: { createdTasks: 0, createdSteps: 0, createdLogs: 0, failures: ["No."] } }),
+    readCapture({ questions: 1 }),
+    readCapture({ questions: 4 }),
   ];
   for (const verdict of samples) {
     assert.ok(verdict.headline.endsWith("."), `"${verdict.headline}" non finisce con un punto`);
@@ -845,6 +888,805 @@ check("alla scadenza si vede la scadenza, non l'errore della richiesta annullata
 check("un lavoro che finisce in tempo passa com'è, risultato o errore", () => {
   assert.equal(deadlineOutcome.quick, "fenicottero");
   assert.equal((deadlineOutcome.failing as Error).message, "ornitorinco");
+});
+
+// ── The questions before the proposal ───────────────────────────────────────
+//
+// Invented on purpose: an archive being moved downstairs. What is under test is what the screen and
+// the route do with questions, not whether these are good ones.
+
+const rawQuestion = (text: string, options: unknown[], extra: Record<string, unknown> = {}) => ({
+  text,
+  why: "Cambia la scadenza del task.",
+  multiple: false,
+  options,
+  ...extra,
+});
+
+check("una domanda senza almeno due risposte pronte viene lasciata fuori, le altre restano", () => {
+  const questions = readQuestions([
+    rawQuestion("Entro quando va finito il trasloco?", ["Entro il 30", "Non c'è una data"]),
+    rawQuestion("Chi rimonta gli scaffali?", ["Solo io"]),
+    rawQuestion("", ["Sì", "No"]),
+    "non una domanda",
+  ]);
+  assert.deepEqual(
+    questions.map((question) => question.text),
+    ["Entro quando va finito il trasloco?"],
+  );
+});
+
+check("le domande sono al più quattro, e le risposte pronte al più quattro", () => {
+  const many = Array.from({ length: 6 }, (_, index) =>
+    rawQuestion(`Domanda ${index + 1}?`, ["a", "b", "c", "d", "e", "f"]),
+  );
+  const questions = readQuestions(many);
+  assert.equal(questions.length, 4);
+  assert.deepEqual(questions[0].options, ["a", "b", "c", "d"]);
+});
+
+check("«Altro» e «Non so» fra le risposte pronte spariscono: li offre già la schermata", () => {
+  const [question] = readQuestions([
+    rawQuestion("Quanto è urgente?", ["Molto", "Poco", "Altro", "non so", "Non lo so.", "Altro…", "Altro (specificare)", "Altro:", "Altro, specificare", "Non saprei", "Poco"]),
+  ]);
+  assert.deepEqual(question.options, ["Molto", "Poco"]);
+});
+
+check("una risposta vera che comincia come «Non so» o «Altro» resta, e la domanda con lei", () => {
+  const questions = readQuestions([
+    rawQuestion("I lavori sono già iniziati?", ["Sì", "Non sono ancora iniziati"]),
+    rawQuestion("Chi fornisce gli scaffali?", ["Altro fornitore", "Non solo uno", "Altrove li ho già"]),
+    rawQuestion("Quale sede?", ["La stessa", "Altra"]),
+    rawQuestion("Chi lo fornisce?", ["Rossi", "Altro (un fornitore nuovo)"]),
+  ]);
+  // A parenthesis that says something is an answer, not the screen's way out.
+  assert.deepEqual(questions[3]?.options, ["Rossi", "Altro (un fornitore nuovo)"]);
+  assert.deepEqual(questions[2]?.options, ["La stessa", "Altra"]);
+  assert.deepEqual(questions[0]?.options, ["Sì", "Non sono ancora iniziati"]);
+  assert.deepEqual(questions[1]?.options, ["Altro fornitore", "Non solo uno", "Altrove li ho già"]);
+});
+
+check("la stessa domanda fatta due volte si mostra una volta", () => {
+  const questions = readQuestions([
+    rawQuestion("Entro quando?", ["Entro il 30", "Senza data"]),
+    rawQuestion("entro quando?", ["Presto", "Tardi"]),
+  ]);
+  assert.equal(questions.length, 1);
+  assert.deepEqual(questions[0].options, ["Entro il 30", "Senza data"]);
+});
+
+check("un taglio non lascia mezzo carattere", () => {
+  assert.equal(clip("ab😀", 3), "ab");
+  assert.equal(clip("ab😀", 4), "ab😀");
+  assert.equal(clip("abc", 2), "ab");
+  const long = `${"x".repeat(MAX_OTHER_LENGTH - 1)}😀`;
+  const described = describeAnswer(
+    { text: "?", why: "", multiple: false, options: ["a", "b"] },
+    { choices: [], other: long },
+  );
+  assert.equal(described, "x".repeat(MAX_OTHER_LENGTH - 1));
+});
+
+check("una risposta con domande è un giro di domande, e porta ciò che il modello ha capito", () => {
+  const outcome = readCaptureOutcome(
+    {
+      summary: "Un trasloco dell'archivio, con una data da fissare.",
+      tasks: [],
+      questions: [rawQuestion("Entro quando?", ["Entro il 30", "Senza data"])],
+    },
+    false,
+  );
+  assert.equal(outcome.kind, "questions");
+  if (outcome.kind !== "questions") return;
+  assert.equal(outcome.note, "Un trasloco dell'archivio, con una data da fissare.");
+  assert.equal(outcome.questions.length, 1);
+});
+
+const aTask = { ref: "t1", title: "Trasloco dell'archivio" };
+
+check("dopo le risposte non c'è un secondo giro, qualunque cosa torni", () => {
+  const reply = { summary: "…", tasks: [aTask], questions: [rawQuestion("Ancora?", ["Sì", "No"])] };
+  const outcome = readCaptureOutcome(reply, true);
+  assert.equal(outcome.kind, "plan");
+  if (outcome.kind === "plan") assert.equal(outcome.plan, reply);
+});
+
+check("senza domande la risposta è un piano, anche vuoto", () => {
+  assert.equal(readCaptureOutcome({ tasks: [], questions: [] }, false).kind, "plan");
+  assert.equal(readCaptureOutcome({ tasks: [] }, false).kind, "plan");
+  assert.equal(readCaptureOutcome({ tasks: [], questions: [] }, true).kind, "plan");
+  assert.equal(readCaptureOutcome(null, false).kind, "plan");
+});
+
+check("domande che non si possono mostrare, e nessuna proposta: non è un piano vuoto", () => {
+  // One option only: the question is dropped, and the model proposed nothing because it was asking.
+  const lonely = { tasks: [], additions: [], logs: [], questions: [rawQuestion("Sola?", ["Una"])] };
+  assert.equal(readCaptureOutcome(lonely, false).kind, "unusable");
+  // The second round asking again instead of proposing.
+  const again = { tasks: [], additions: [], logs: [], questions: [rawQuestion("Ancora?", ["Sì", "No"])] };
+  assert.equal(readCaptureOutcome(again, true).kind, "unusable");
+});
+
+check("domande illeggibili accanto a una proposta: vale la proposta", () => {
+  const reply = { tasks: [aTask], questions: [rawQuestion("Sola?", ["Una"])] };
+  assert.equal(readCaptureOutcome(reply, false).kind, "plan");
+  const withLog = { tasks: [], logs: [{ note: "Due ore" }], questions: [rawQuestion("Sola?", ["Una"])] };
+  assert.equal(readCaptureOutcome(withLog, false).kind, "plan");
+});
+
+const SINGLE: CaptureQuestion = {
+  text: "Entro quando va finito il trasloco?",
+  why: "",
+  multiple: false,
+  options: ["Entro il 30", "Entro gennaio", "Non c'è una data"],
+};
+const MULTIPLE: CaptureQuestion = { ...SINGLE, text: "Che cosa va spostato?", multiple: true };
+
+check("una risposta è fatta delle scelte e di ciò che si è scritto, in quest'ordine", () => {
+  assert.equal(describeAnswer(SINGLE, { choices: [1], other: "" }), "Entro gennaio");
+  assert.equal(describeAnswer(MULTIPLE, { choices: [0, 2], other: "" }), "Entro il 30; Non c'è una data");
+  assert.equal(describeAnswer(SINGLE, { choices: [], other: "  il 4 gennaio  " }), "il 4 gennaio");
+  assert.equal(
+    describeAnswer(MULTIPLE, { choices: [0], other: "anche il faldone blu" }),
+    "Entro il 30; Altro: anche il faldone blu",
+  );
+});
+
+check("una domanda a scelta singola non può portare due scelte", () => {
+  assert.equal(describeAnswer(SINGLE, { choices: [0, 2], other: "" }), "Entro il 30");
+});
+
+check("una domanda lasciata stare resta senza risposta, e una scelta che non esiste non conta", () => {
+  assert.equal(describeAnswer(SINGLE, { choices: [], other: "   " }), null);
+  assert.equal(describeAnswer(SINGLE, { choices: [7, -1], other: "" }), null);
+});
+
+check("una risposta scritta non supera la sua lunghezza", () => {
+  const answer = describeAnswer(SINGLE, { choices: [], other: "x".repeat(MAX_OTHER_LENGTH + 50) });
+  assert.equal(answer?.length, MAX_OTHER_LENGTH);
+});
+
+check("tornano indietro tutte le domande fatte, risposte o no", () => {
+  const entries = buildInterviewEntries(
+    [SINGLE, MULTIPLE],
+    [{ choices: [0], other: "" }],
+  );
+  assert.deepEqual(entries, [
+    { question: SINGLE.text, answer: "Entro il 30" },
+    { question: MULTIPLE.text, answer: null },
+  ]);
+  assert.equal(answeredCount(entries), 1);
+});
+
+check("la richiesta senza colloquio è il primo giro", () => {
+  assert.deepEqual(readInterview(undefined), []);
+  assert.deepEqual(readInterview(null), []);
+});
+
+check("un colloquio che non ha la forma giusta viene rifiutato, non riparato", () => {
+  const tooMany = Array.from({ length: 5 }, () => ({ question: "Entro quando?", answer: null }));
+  assert.equal(typeof readInterview(tooMany), "string");
+  assert.equal(typeof readInterview([]), "string");
+  assert.equal(typeof readInterview("entro il 30"), "string");
+  assert.equal(typeof readInterview([{ question: 12, answer: null }]), "string");
+  assert.equal(typeof readInterview([{ question: "x".repeat(301), answer: null }]), "string");
+  assert.equal(typeof readInterview([{ question: "Entro quando?", answer: 30 }]), "string");
+  assert.equal(typeof readInterview([{ question: "Entro quando?", answer: "x".repeat(2000) }]), "string");
+});
+
+check("una risposta vuota è una domanda non risposta", () => {
+  assert.deepEqual(
+    readInterview([
+      { question: " Entro quando? ", answer: "  " },
+      { question: "Chi rimonta?", answer: null },
+      { question: "Quanto è urgente?", answer: " Molto " },
+    ]),
+    [
+      { question: "Entro quando?", answer: null },
+      { question: "Chi rimonta?", answer: null },
+      { question: "Quanto è urgente?", answer: "Molto" },
+    ],
+  );
+});
+
+check("al modello le risposte arrivano dopo le note, e una mancante è detta mancante", () => {
+  const formatted = formatInterviewForPrompt([
+    { question: "Entro quando?", answer: "Entro il 30" },
+    { question: "Chi rimonta?", answer: null },
+  ]);
+  assert.match(formatted, /- Entro quando\? → Entro il 30/);
+  assert.match(formatted, /- Chi rimonta\? → \(non risposta\)/);
+  assert.equal(formatInterviewForPrompt([]), "");
+
+  const context = { tasks: [], tags: [] };
+  const first = buildCaptureUserMessage("Il 28 traslocano l'archivio.", context);
+  const second = buildCaptureUserMessage("Il 28 traslocano l'archivio.", context, [
+    { question: "Entro quando?", answer: "Entro il 30" },
+  ]);
+  assert.ok(!first.includes("DOMANDE GIÀ FATTE"));
+  assert.ok(second.startsWith(first), "le note e l'archivio restano quelli del primo giro");
+  assert.ok(second.indexOf("DOMANDE GIÀ FATTE") > second.indexOf("Il 28 traslocano"));
+});
+
+check("al secondo giro il modello non è più invitato a chiedere", () => {
+  const first = buildCaptureSystemPrompt("2026-12-25");
+  const second = buildCaptureSystemPrompt("2026-12-25", true);
+  assert.match(first, /If you ask: fill `questions`/);
+  assert.ok(!second.includes("If you ask: fill `questions`"));
+  assert.match(second, /`questions` must be empty/);
+  assert.match(second, /2026-12-25/);
+});
+
+check("le regole su date e priorità sono nel prompt, in tutti e due i giri", () => {
+  // What the model does with them only a real call can show; that they are still written is this.
+  for (const prompt of [
+    buildCaptureSystemPrompt("2026-12-25"),
+    buildCaptureSystemPrompt("2026-12-25", true),
+  ]) {
+    assert.match(prompt, /is the next such day from today on when it is about something to do/);
+    assert.match(prompt, /the most recent such day, today included, when it is about work already done/);
+    assert.match(prompt, /is still the date: set it, and say in `unclear` that it\s+is an estimate/);
+    assert.match(prompt, /that date goes on the step that\s+is that piece/);
+    // The owner's own case: the expected end is the task's date even when a later piece has none.
+    assert.match(prompt, /a task whose expected end names one\s+day is never left without a date/);
+    assert.match(prompt, /The day the work starts on is never its deadline, unless the notes say it ends that day too/);
+    assert.match(prompt, /Priority is the one field you judge rather than read/);
+  }
+});
+
+check("al secondo giro, dove risposta e note non concordano vale la risposta, e viene detto", () => {
+  const second = buildCaptureSystemPrompt("2026-12-25", true);
+  assert.match(second, /Where an answer\s+and the notes disagree[^.]*the answer wins/);
+  assert.match(second, /Say in `unclear` what the notes said and that the answer was\s+followed/);
+  // It is a rule about answers: the first round has none.
+  assert.doesNotMatch(buildCaptureSystemPrompt("2026-12-25"), /the answer wins/);
+});
+
+check("un task incerto si chiede al primo giro, e solo al secondo se ne crea uno nuovo", () => {
+  const first = buildCaptureSystemPrompt("2026-12-25");
+  const second = buildCaptureSystemPrompt("2026-12-25", true);
+  assert.match(first, /if you are not sure which task the note means, ask \(rule 13\)/);
+  assert.ok(!first.includes("create a new one and say so in"));
+  assert.match(second, /create a new one and say so in\s+`unclear`/);
+  // An expected date is set, not asked about: the owner wanted the 30th written anyway.
+  assert.match(first, /an expected date that names one day is said, not open/);
+  // A skipped deadline falls back on the expected end, never on whatever date comes last.
+  assert.match(second, /takes the end\s+date the notes themselves give as expected/);
+  // Priority is judged, never asked: the owner wanted it assigned.
+  assert.match(first, /Never ask how urgent or important something is/);
+  assert.ok(!second.includes("takes the latest"));
+});
+
+check("la schermata si svuota solo quando entra un account diverso", () => {
+  assert.equal(screenChangesHands("uid-a", "uid-b"), true);
+  // Signing out, and the same account coming back: the notes just typed stay.
+  assert.equal(screenChangesHands("uid-a", null), false);
+  assert.equal(screenChangesHands("uid-a", "uid-a"), false);
+  // The first sign-in of the tab has nothing to empty.
+  assert.equal(screenChangesHands(null, "uid-a"), false);
+  assert.equal(screenChangesHands(null, null), false);
+});
+
+/** Whether both lines are in the text, the first one earlier. */
+const before = (text: string, first: string, second: string): boolean =>
+  text.indexOf(first) >= 0 && text.indexOf(second) > text.indexOf(first);
+
+check("ogni pagina riparte da zero quando entra un account diverso, e solo allora", () => {
+  // The number every page is keyed on: it moves when the screen changes hands and never otherwise.
+  let screen = { owner: null as string | null, epoch: 0 };
+  const step = (uid: string | null) => (screen = nextScreenEpoch(screen, uid)).epoch;
+  assert.equal(step(null), 0);
+  assert.equal(step("uid-a"), 0, "the first sign-in of the tab remounts nothing");
+  assert.equal(step("uid-a"), 0, "a second render with the same account advances nothing");
+  assert.equal(step(null), 0, "signing out keeps the screen");
+  assert.equal(step("uid-a"), 0, "the same account coming back finds what it left");
+  assert.equal(step(null), 0);
+  assert.equal(step("uid-b"), 1, "a different account gets a new screen");
+  assert.equal(step(null), 1);
+  assert.equal(step("uid-a"), 2, "and so does the first one, coming back after it");
+
+  // Read on the source: this suite cannot mount a page. The repo has no browser suite; the
+  // clicks were made by hand-written scripts in the session that wrote this (see its commit).
+  const boundary = readFileSync(new URL("../src/components/AccountBoundary.tsx", import.meta.url), "utf8");
+  assert.match(boundary, /screen\.current = nextScreenEpoch\(screen\.current, user\?\.uid \?\? null\);/);
+  assert.match(boundary, /const epoch = screen\.current\.epoch;/);
+  assert.match(boundary, /<Fragment key=\{epoch\}>\{children\}<\/Fragment>/);
+  // The address names things of the account before: a different one starts from the home page.
+  assert.match(boundary, /if \(epoch > 0 && pathname !== "\/"\) router\.replace\("\/"\);/);
+  // …once, at the change of hands: with the path among the dependencies every later move would
+  // send the second account home again.
+  assert.ok(boundary.includes("  }, [epoch]);"));
+  // Every page is below it, and the providers are not: they are not to be remounted.
+  const providers = readFileSync(new URL("../src/app/providers.tsx", import.meta.url), "utf8");
+  assert.match(providers, /<TaskStoreProvider>\s*<AccountBoundary>\{children\}<\/AccountBoundary>\s*<\/TaskStoreProvider>/);
+});
+
+check("la pagina di Cattura toglie gli errori a ogni cambio di account, uscita compresa", () => {
+  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const effect = source.slice(source.indexOf("inFlight.current?.abort();"), source.indexOf("}, [uid]);"));
+  // The two calls stand alone on their lines, before the only line that looks at the account:
+  // wrapped in a condition on `uid` they would skip the sign-out.
+  assert.match(effect, /\n    read\.clearError\(\);\n    write\.clearError\(\);\n    if \(uid\) owner\.current = uid;\n/);
+  assert.equal(effect.match(/\(uid\)/g)?.length, 1);
+});
+
+check("mentre le note vengono rilette la proposta a schermo non si può scrivere", () => {
+  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
+  assert.ok(before(write, "if (read.pending) return;", "applyCapturePlan("));
+  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0\}/);
+});
+
+check("lo store dà l'archivio solo all'account per cui è stato letto", () => {
+  assert.equal(belongsTo("uid-a", "uid-a"), true);
+  assert.equal(belongsTo("uid-a", "uid-b"), false);
+  // Nobody signed in owns nothing, and neither does an archive read for nobody.
+  assert.equal(belongsTo("uid-a", null), false);
+  assert.equal(belongsTo(null, null), false);
+  assert.equal(belongsTo(null, "uid-a"), false);
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  const handed = store.slice(store.lastIndexOf("  return {"));
+  assert.ok(handed.includes("...(belongsTo(stateUid, uid) ? state : defaultState),"));
+  assert.ok(handed.includes("loadError: belongsTo(loadErrorUid, uid) ? loadError : null,"));
+  assert.ok(handed.includes("isHydrated: uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid),"));
+  assert.ok(!/\n    \.\.\.state,/.test(handed));
+  // Every read that ends says whose it was, and the three marks are actually set — without
+  // them nobody sees their own archive, the screen stays on «Leggo…», or an error is never shown.
+  assert.equal(store.match(/settle\(sequence, user\.uid, \{/g)?.length, 4);
+  const settle = store.slice(store.indexOf("const settle = useCallback"), store.indexOf("const refreshState"));
+  assert.ok(before(settle, "if (verdict.apply) {", "setStateUid(uid);"));
+  assert.ok(before(settle, "if (verdict.setError) {", "setLoadErrorUid(uid);"));
+  assert.ok(before(settle, "if (verdict.clearError) setLoadError(null);", "if (verdict.setError) {"));
+  assert.match(store, /\.finally\(\(\) => \{\n        if \(!active\) return;\n        setHydratedUid\(user\.uid\);\n        setIsHydrated\(true\);/);
+  // Signing out leaves no mark behind, so the same account coming back starts on «Leggo…».
+  const out = store.slice(store.indexOf("    if (!user) {\n      setState(defaultState);\n      setStateUid(null);"));
+  const signedOut = out.slice(0, out.indexOf("return () =>"));
+  for (const cleared of ["setStateUid(null);", "setLoadErrorUid(null);", "setHydratedUid(null);"]) {
+    assert.ok(signedOut.includes(cleared), cleared);
+  }
+  // A re-read that ends after its account has left touches nothing on screen, and still throws.
+  // The account it is compared with is the one of the render — without that line every re-read
+  // would count as somebody else's.
+  assert.ok(store.includes("  uidNow.current = user?.uid ?? null;\n"));
+  const refresh = store.slice(store.indexOf("const refreshState"), store.indexOf("}, [db, settle, user]);"));
+  assert.ok(before(refresh, "if (uidNow.current !== user.uid) return;", "settle(sequence, user.uid, { snapshot });"));
+  assert.ok(before(refresh, "if (uidNow.current !== user.uid) throw error;", "settle(sequence, user.uid, {\n        error:"));
+  assert.ok(before(refresh, "settle(sequence, user.uid, {\n        error:", "throw error;\n    }"));
+  // Signing out is what empties the memory of who may use Cattura.
+  const auth = readFileSync(new URL("../src/hooks/useAuth.tsx", import.meta.url), "utf8");
+  assert.ok(auth.includes("if (!currentUser) accessCache.forget();"));
+});
+
+check("fra più letture dell'archivio, la più nuova decide l'errore e nessuna più vecchia copre i dati", () => {
+  const start = emptyLedger;
+  // In order: each is applied.
+  let v = settleRead(start, 1, true);
+  assert.deepEqual([v.apply, v.clearError, v.setError], [true, true, false]);
+  // A slow first read that succeeds after a newer one failed: its data is shown — it is all
+  // there is — and the newer error stays.
+  v = settleRead(start, 2, false);
+  assert.deepEqual([v.apply, v.clearError, v.setError], [false, false, true]);
+  v = settleRead(v.ledger, 1, true);
+  assert.deepEqual([v.apply, v.clearError, v.setError], [true, false, false]);
+  // An old read that fails late raises nothing over a newer one that succeeded.
+  v = settleRead(settleRead(start, 2, true).ledger, 1, false);
+  assert.deepEqual([v.apply, v.clearError, v.setError], [false, false, false]);
+  // An old success never replaces a newer archive.
+  v = settleRead(settleRead(start, 2, true).ledger, 1, true);
+  assert.deepEqual([v.apply, v.clearError], [false, false]);
+  // A newer success after an error takes it down.
+  v = settleRead(settleRead(start, 1, false).ledger, 2, true);
+  assert.deepEqual([v.apply, v.clearError], [true, true]);
+});
+
+check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettura chiede al server", () => {
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  const writes = store.slice(store.indexOf("  const createTask = useCallback"), store.indexOf("  const applyCapturePlan = useCallback"));
+  // Nine wait for it; a stopped session does not, so that its caller can end the session at once.
+  assert.equal(writes.match(/await rereadAfterWrite\(\);/g)?.length, 9);
+  assert.ok(writes.includes("const reread = rereadAfterWrite();\n      if (!session) await reread;"));
+  // What follows a saved step cannot fail the save.
+  const step = writes.slice(writes.indexOf('await updateDoc(doc(db, "steps", id), data);'));
+  assert.ok(before(step, "try {\n        const currentStep = await readStepMetadata(id);", "} catch {"));
+  assert.ok(before(step, "} catch {", "await rereadAfterWrite();"));
+  assert.ok(!writes.includes("refreshState"));
+  const reread = store.slice(store.indexOf("const rereadAfterWrite"), store.indexOf("}, [refreshState]);", store.indexOf("const rereadAfterWrite")));
+  assert.ok(before(reread, "await refreshState();\n    } catch {", "await refreshState().catch(() => undefined);"));
+  assert.ok(!reread.includes("throw"));
+  // Cattura too: a re-read that failed is not one of the things that were not written.
+  const capture = store.slice(store.indexOf("  const applyCapturePlan = useCallback"));
+  assert.ok(capture.includes("await rereadAfterWrite();\n\n      return { createdTasks, createdSteps, createdLogs, failures };"));
+  assert.ok(!capture.includes("non sono riuscito a rileggere"));
+  // «Riprova» does not throw, and the ledger is actually kept.
+  assert.ok(store.includes("const refresh = useCallback(async () => {\n    await refreshState().catch(() => undefined);"));
+  assert.ok(store.includes("    refresh,\n"));
+  assert.ok(store.includes("ledger.current = verdict.ledger;"));
+  // The cache answers with nothing for what it has never read: never asked.
+  assert.ok(!store.includes("getDocs(") && !store.includes("  getDocs,\n"));
+  assert.ok(!store.includes("getDoc(") && !store.includes("  getDoc,\n"));
+  assert.equal(store.match(/getDocFromServer\(/g)?.length, 3);
+  assert.equal(store.match(/getDocsFromServer\(/g)?.length, 10);
+});
+
+check("una sessione fermata si salva una volta sola, e solo lei viene chiusa", () => {
+  const id = sessionLogId("uid-a", "2026-12-25T09:30:00.000Z");
+  assert.equal(id, sessionLogId("uid-a", "2026-12-25T09:30:00.000Z"));
+  assert.notEqual(id, sessionLogId("uid-a", "2026-12-25T09:31:00.000Z"));
+  assert.notEqual(id, sessionLogId("uid-b", "2026-12-25T09:30:00.000Z"));
+  assert.match(id, /^session_uid-a_[0-9A-Za-z]+$/);
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  assert.ok(store.includes('? setDoc(doc(db, "workLogs", sessionLogId(uid, session.startedAt)), data)'));
+  const timer = readFileSync(new URL("../src/hooks/useTimer.tsx", import.meta.url), "utf8");
+  const clear = timer.slice(timer.indexOf("const clearTimer = useCallback"), timer.indexOf("const beginStop"));
+  assert.ok(clear.includes('if (current.status !== "running" || current.startedAt !== only.startedAt) return current;'));
+  assert.ok(clear.includes('if (stored.status !== "running" || stored.startedAt === only.startedAt) {'));
+  // A session is shown only to its own account, decided in the render.
+  assert.ok(timer.includes('storedState.status === "running" && storedState.userId !== user?.uid'));
+  // The save in progress lives above the pages, and an older save ending late does not end it.
+  assert.ok(timer.includes("setSaving((current) => (current?.startedAt === startedAt ? null : current));"));
+  const bar = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+  // Written first, cleared after, and cleared only if written.
+  const stop = bar.slice(bar.indexOf("const handleStop"), bar.indexOf("const discard"));
+  assert.ok(before(stop, "await createWorkLog(", "if (!error) clearTimer({ startedAt: session.startedAt });"));
+  assert.ok(before(stop, "if (!error) clearTimer({ startedAt: session.startedAt });", "endStop(session.startedAt, error);"));
+  assert.equal(stop.match(/clearTimer\(/g)?.length, 1);
+  // A refused stop reads the archive again: the task may be gone and this tab not know it.
+  assert.ok(before(stop, "} catch (caught) {", "void refresh();"));
+  // The stop is one instant, kept with the session: pressed again it saves the same minutes.
+  assert.ok(before(stop, "beginStop({ startedAt: session.startedAt, stoppedAt: session.stoppedAt });", "await createWorkLog("));
+  assert.ok(timer.includes("const stoppedAt = timerState.stoppedAt ? new Date(timerState.stoppedAt) : new Date();"));
+  assert.ok(timer.includes("markStopped(session.startedAt, session.stoppedAt);"));
+  // The instant reaches localStorage — or a reload forgets the stop — and only over the same
+  // session; it comes back from there; and nothing takes it away, a failed save least of all:
+  // the retry an hour later must not log the hour.
+  const mark = timer.slice(timer.indexOf("const markStopped"), timer.indexOf("const beginStop"));
+  assert.ok(before(mark, "const next: RunningTimer = { ...current, stoppedAt };", 'if (stored.status === "running" && stored.startedAt === startedAt) writeStoredTimer(next);'));
+  assert.ok(timer.includes("? { stoppedAt: parsed.stoppedAt }"));
+  assert.equal(timer.match(/markStopped\(/g)?.length, 1);
+  assert.ok(!/stoppedAt: undefined|delete [a-z]+\.stoppedAt/.test(timer));
+  // The clock of a stopped session stands still, and nobody is said to be working in it.
+  assert.ok(timer.includes("const until = timerState.stoppedAt ? new Date(timerState.stoppedAt).valueOf() : now;"));
+  assert.ok(timer.includes('isLive: timerState.status === "running" && !timerState.stoppedAt,'));
+  const today = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+  assert.ok(today.includes('timerState.status === "running" && isLive'));
+  // A session found stopped at opening is retried once, by the first that claims it.
+  assert.ok(timer.includes('if (restored.status === "running" && restored.stoppedAt) setRetryStop(restored.startedAt);'));
+  assert.ok(bar.includes("claimRetry(startedAt);\n    void stopRef.current();"));
+  assert.ok(bar.includes("stopRef.current = handleStop;"));
+  // Retried once: claiming turns the retry off, and it waits for the session's task — claimed
+  // before the archive is read, the retry would be spent on a stop that returns at once.
+  assert.ok(timer.includes("setRetryStop((current) => (current === startedAt ? null : current));"));
+  assert.ok(bar.includes("const canRetry = startedAt !== null && retryStop === startedAt && Boolean(task) && !saving;"));
+  assert.ok(bar.includes("if (!canRetry || startedAt === null) return;"));
+  // A second save asks the server first whether the first arrived — after `beginStop`, so a
+  // double click cannot pass — and writes nothing when it did, or when it cannot ask. A write
+  // the server has not accepted is not «arrived».
+  assert.ok(before(stop, "const stoppedBefore = Boolean(timerState.stoppedAt);", "beginStop({"));
+  assert.ok(before(stop, "beginStop({", "alreadySaved = await hasSessionLog(session.startedAt)"));
+  assert.ok(before(stop, "alreadySaved = await hasSessionLog(session.startedAt)", "if (!alreadySaved) {\n        await createWorkLog("));
+  assert.ok(stop.includes("if (stoppedBefore) {\n        alreadySaved ="));
+  assert.ok(/hasSessionLog\(session\.startedAt\)\.catch\(\(\) => \{\n\s+throw new Error\(\n\s+"Non sono riuscito a controllare se la sessione era già salvata/.test(stop));
+  // Discarded while the server was being asked: nothing is written; and a log that was already
+  // there is read into this tab, or the minutes would be on no page.
+  assert.ok(before(stop, "alreadySaved = await hasSessionLog", "if (!isSession(session.startedAt)) {\n          endStop(session.startedAt, null);\n          return;"));
+  assert.ok(before(stop, "if (!isSession(session.startedAt)) {", "if (!alreadySaved) {"));
+  assert.ok(before(stop, "} catch (caught) {", "if (alreadySaved) void refresh();"));
+  assert.ok(timer.includes("latest.current = timerState;"));
+  assert.ok(timer.includes('latest.current.status === "running" && latest.current.startedAt === startedAt'));
+  assert.ok(store.includes("return found.docs.some((entry) => entry.id === id && !entry.metadata.hasPendingWrites);"));
+  // The error of an older session does not replace a newer one's.
+  assert.ok(timer.includes("current && current.startedAt > startedAt\n            ? current"));
+  // What the bar says of a stopped session is about a stopped session.
+  assert.ok(bar.includes('{stopped ? "resta fermata all\'ora dello stop." : "il tempo continua a scorrere."}'));
+  assert.ok(bar.includes('la sessione si può ${stopped ? "salvare" : "fermare"} fra un momento.'));
+  assert.ok(bar.includes("{timerState.stoppedAt && !saving && !waiting && !failure && !taskIsGone ? ("));
+  assert.ok(!timer.includes("Salvala o scartala"));
+  // The slow-save sentence counts from the save, not from the page.
+  assert.ok(bar.includes("const left = SLOW_SAVE_MS - (Date.now() - stoppingSince);"));
+  assert.ok(bar.includes("const [lookedAgainFor, setLookedAgainFor] = useState(lookedAgain.startedAt);"));
+  assert.ok(bar.includes("lookedAgain.startedAt = startedAt;"));
+  // Deleting a task ends its session after the delete, not before.
+  const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  // On the task page a stopped session is still «here» for the delete, and is not «working».
+  assert.ok(page.includes('const isTimerHere = timerState.status === "running" && timerState.taskId === id;'));
+  assert.ok(page.includes("const isWorkingHere = isTimerHere && isLive;"));
+  assert.ok(page.includes("running: isWorkingHere ?"));
+  assert.ok(page.includes("const isTimerStep = isWorkingHere && runningStepId === step.id;"));
+  assert.ok(page.includes('{isWorkingHere ? "in corso" : "fermata e non ancora salvata"}'));
+  const del = page.slice(page.indexOf("const handleTaskDelete"), page.indexOf("// ── Render"));
+  assert.ok(before(del, "() => deleteTask(task.id),", "if (deleted && session) clearTimer(session);"));
+  assert.equal(del.match(/clearTimer\(/g)?.length, 1);
+  assert.ok(bar.includes("{ startedAt: session.startedAt },\n        );"));
+  assert.ok(bar.includes("onClick={() => clearTimer({ startedAt: timerState.startedAt })}"));
+  assert.ok(!bar.includes("onClick={clearTimer}"));
+  // The save in progress and its error are the timer's, not the bar's own.
+  assert.ok(bar.includes("const saving = startedAt !== null && stopping === startedAt;"));
+  assert.ok(bar.includes("const failure = stopError && stopError.startedAt === startedAt ? stopError : null;"));
+  assert.ok(!/useState<string \| null>\(null\);\n[^\n]*warning/.test(bar) && !bar.includes("setWarning"));
+});
+
+check("la barra ferma una sessione solo quando conosce il suo task, e la scarta solo dopo aver riletto", () => {
+  const bar = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+  assert.ok(bar.includes("const archiveIsRead = isHydrated && !loadError;"));
+  assert.ok(bar.includes("const missing = startedAt !== null && archiveIsRead && !task;"));
+  assert.ok(bar.includes("const taskIsGone = missing && lookedAgainFor === timerState.startedAt;"));
+  assert.ok(bar.includes("const waiting = !task && !taskIsGone;"));
+  assert.ok(bar.includes("disabled={saving || waiting}"));
+  assert.ok(bar.includes("tags: task.tags ?? [],"));
+  assert.ok(!bar.includes("task?.tags"));
+  assert.ok(!bar.includes("taskIsGone = tasks.length"));
+  // The clock sentence says «scarta»: the control is there when it is shown.
+  assert.ok(bar.includes("{(failure && !saving) || (saving && slow) ? discard : null}"));
+  assert.ok(bar.includes('{saving ? "Salvo…" : stopped ? "Salva la sessione" : "Ferma e registra"}'));
+  assert.ok(bar.includes("endStop(timerState.startedAt, preview.error, { discard: true });"));
+  // «Gone» is said only after the archive has been read once more.
+  const again = bar.slice(bar.indexOf("if (!missing || lookedAgainFor === startedAt) return;"), bar.indexOf("// With no connection"));
+  assert.ok(before(again, "void refresh().finally(() => {", "if (active) setLookedAgainFor(startedAt);"));
+  assert.ok(bar.includes("{failure && !taskIsGone && !(waiting && missing) ? ("));
+});
+
+check("una pagina che non c'è più non manda altrove chi guarda adesso", () => {
+  const action = readFileSync(new URL("../src/hooks/useAsyncAction.ts", import.meta.url), "utf8");
+  assert.match(action, /useEffect\(\(\) => \{\n    mounted\.current = true;\n    return \(\) => \{\n      mounted\.current = false;\n    \};\n  \}, \[\]\);/);
+  const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes('if (deleted && removeTask.isMounted()) router.push("/tasks");'));
+  assert.equal(page.match(/router\.push\(/g)?.length, 1);
+});
+
+check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi ne mostra l'esito", () => {
+  const pending = createPending<string>();
+  const first = Promise.resolve("scritto");
+  pending.begin("uid-a", first);
+  assert.equal(pending.of("uid-b"), null);
+  assert.equal(pending.of("uid-a"), first);
+  // Still there for the next page until one has shown it.
+  assert.equal(pending.of("uid-a"), first);
+  // Settling an older work leaves a newer one alone.
+  const second = Promise.resolve("di nuovo");
+  pending.begin("uid-a", second);
+  pending.settle("uid-a", first);
+  assert.equal(pending.of("uid-a"), second);
+  pending.settle("uid-a", second);
+  assert.equal(pending.of("uid-a"), null);
+  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
+  assert.ok(before(write, "writes.begin(startedBy, writing);", "await write.run("));
+  assert.ok(before(write, "else if (write.isMounted() && sameReader(startedBy)) setShown(writing);", "if (!write.isMounted()) return;"));
+  assert.ok(before(write, "if (!write.isMounted()) return;", "setWritten(outcome.value);"));
+  const resume = source.slice(source.indexOf("const [resuming, setResuming]"), source.indexOf("const tasksById"));
+  assert.ok(before(resume, "const waiting = uid ? writes.of(uid) : null;", "setResuming(true);"));
+  // …and it is taken off the list by a page that stays, not by one mounted for an instant on
+  // the way to the home page: leaving before the moment is up leaves the outcome for the next.
+  // «On screen» is the verdict saying it: only for an account that may use the screen, once the
+  // check is over. And a moment is a moment: not zero, not so long that every visit repeats it.
+  assert.ok(before(resume, "if (!active) return;", "setShown(waiting);"));
+  assert.equal(resume.match(/writes\.settle\(/g)?.length, 1);
+  assert.ok(source.includes('if (!shown || !uid || accessState !== "allowed") return;\n    const timer = window.setTimeout(() => writes.settle(uid, shown), OUTCOME_SEEN_MS);\n    return () => window.clearTimeout(timer);'));
+  const seenMs = Number(source.match(/const OUTCOME_SEEN_MS = ([\d_]+);/)?.[1].replace(/_/g, ""));
+  assert.ok(seenMs >= 1000 && seenMs <= 5000);
+  assert.ok(write.includes("if (!done) writes.settle(startedBy, writing);\n    else if (write.isMounted() && sameReader(startedBy)) setShown(writing);"));
+  // While it waits the notes cannot be read again: that is what would propose the work twice.
+  assert.match(source, /write\.pending \|\|\n\s+resuming \|\|/);
+  // The wait ends, whatever the write does; and it counts its length from the write's start.
+  assert.ok(resume.includes(".finally(() => {\n        if (active) setResuming(false);"));
+  assert.equal(typeof pending.since("uid-a"), "object");
+  pending.begin("uid-c", first);
+  assert.equal(typeof pending.since("uid-c"), "number");
+  // …the start, not the moment of asking: with the clock moved on, the answer is the same.
+  const began = pending.since("uid-c");
+  const realNow = Date.now;
+  Date.now = () => realNow() + 60_000;
+  try {
+    assert.equal(pending.since("uid-c"), began);
+  } finally {
+    Date.now = realNow;
+  }
+  assert.ok(source.includes("{slowWrite && write.pending ? (") && source.includes("{slowWrite && !write.pending ? ("));
+  assert.ok(source.includes("const left = SLOW_WRITE_MS - (Date.now() - (writes.since(uid) ?? Date.now()));"));
+  // «Le note sopra restano» is said only where it is true: written from this page, notes there.
+  const said = (notesKept: boolean) =>
+    readCapture({ written: { createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] }, notesKept })
+      .detail.map((run) => run.text ?? "").join("");
+  assert.ok(said(true).includes("Le note sopra restano"));
+  assert.ok(!said(false).includes("Le note sopra restano"));
+  assert.ok(source.includes('notesKept: writtenHere && notes.trim() !== "" && notes.trim() === planNotes.trim(),'));
+  assert.ok(source.includes("setPlanNotes(sourceNotes);"));
+  assert.ok(before(write, "setWrittenHere(true);", "setWritten(outcome.value);"));
+  assert.ok(!resume.includes("setWrittenHere("));
+});
+
+check("una lettura che non torna viene lasciata dopo un tempo, con la sua frase", () => {
+  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const read = source.slice(source.indexOf("const requestProposal"), source.indexOf("const handleRead"));
+  assert.ok(read.includes("timedOut = true;\n        controller.abort();\n        reject(new Error(READ_TIMED_OUT));"));
+  assert.ok(source.includes('const READ_TIMED_OUT = "La risposta non è arrivata in tempo. Le note sono ancora qui: riprova.";'));
+  assert.ok(read.includes("() => Promise.race([ask(), deadline]).finally(() => clearTimeout(timer)),"));
+  assert.ok(read.includes("if (!sameReader(startedBy) || timedOut) return;"));
+  // Longer than the route's own limits, so the route's sentence comes first when it has one.
+  const ms = Number(/READ_DEADLINE_MS = ([0-9_]+);/.exec(source)?.[1].replaceAll("_", ""));
+  assert.ok(ms > 60_000 && ms <= 90_000, String(ms));
+});
+
+check("la risposta di chi è uscito non viene mostrata a chi entra dopo", () => {
+  // The page is not something this suite can mount; what it can hold is that the guard is asked
+  // after the wait and before anything is shown — an error included — in the read and the write.
+  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const read = source.slice(source.indexOf("const requestProposal"), source.indexOf("const handleRead"));
+  const guard = "if (!sameReader(startedBy) || timedOut) return;";
+  assert.ok(before(read, "await response.json()", guard));
+  assert.ok(before(read, guard, "if (!response.ok)"));
+  assert.ok(before(read, "if (!idToken || !sameReader(startedBy) || timedOut) return;", "fetch("));
+  assert.ok(before(read, guard, "setInterview("));
+  assert.ok(before(read, guard, "setPlan("));
+  assert.match(read, /signal: controller\.signal/);
+  // The write's outcome goes to the screen's owner, signed in or not: a proposal already written
+  // must leave the screen even if its account signed out meanwhile, or it could be written twice.
+  assert.match(source, /if \(done && outcome\.value && stillOwner\(startedBy\)\)/);
+  assert.match(source, /const stillOwner = \(startedBy: string\) => owner\.current === startedBy;/);
+  assert.match(source, /inFlight\.current\?\.abort\(\);/);
+});
+
+check("lo schema chiede sempre il campo delle domande, senza parole che l'API rifiuta", () => {
+  assert.ok(CAPTURE_JSON_SCHEMA.required.includes("questions"));
+  const text = JSON.stringify(CAPTURE_JSON_SCHEMA);
+  // `minimum` and `maximum` have each cost a 400 from the API (CLAUDE.md, «Manual test runs»);
+  // the array bounds are kept out for the same reason, without having been tried.
+  for (const keyword of ['"minimum"', '"maximum"', '"minItems"', '"maxItems"']) {
+    assert.ok(!text.includes(keyword), `lo schema usa ${keyword}`);
+  }
+  // The other 400 was a nullable enum: an `enum` beside a type that admits null.
+  const nullableEnums: string[] = [];
+  const walk = (node: unknown, path: string) => {
+    if (typeof node !== "object" || node === null) return;
+    const record = node as Record<string, unknown>;
+    if ("enum" in record && Array.isArray(record.type) && record.type.includes("null")) {
+      nullableEnums.push(path);
+    }
+    for (const [key, value] of Object.entries(record)) walk(value, `${path}.${key}`);
+  };
+  walk(CAPTURE_JSON_SCHEMA, "schema");
+  assert.deepEqual(nullableEnums, []);
+});
+
+check("delle domande in attesa sono il verdetto della schermata, col loro numero", () => {
+  assert.equal(readCapture({ questions: 1 }).headline, "Prima, una domanda.");
+  assert.equal(readCapture({ questions: 3 }).headline, "Prima, 3 domande.");
+  assert.notEqual(readCapture({ questions: 0 }).headline, readCapture({ questions: 1 }).headline);
+});
+
+check("il divieto batte anche le domande", () => {
+  assert.equal(
+    readCapture({ access: "not-allowed", questions: 2 }).headline,
+    readCapture({ access: "not-allowed" }).headline,
+  );
+});
+
+// ── A check that failed is not an answer ────────────────────────────────────
+
+check("un token che Google non riconosce è un token non valido", () => {
+  assert.equal(readIdentityReply(400, { error: { message: "INVALID_ID_TOKEN" } }), "invalid");
+  assert.equal(readIdentityReply(400, null), "invalid");
+  assert.equal(readIdentityReply(200, { users: [] }), "invalid");
+  assert.equal(readIdentityReply(200, {}), "invalid");
+});
+
+check("una risposta di Google arrivata a metà, o per una chiave sbagliata, non parla del token", () => {
+  // A success whose body could not be read: the deadline ran out while it was arriving.
+  assert.equal(readIdentityReply(200, null), "unavailable");
+  assert.equal(readIdentityReply(200, undefined), "unavailable");
+  assert.equal(readIdentityReply(200, "<html>"), "unavailable");
+  // What the real endpoint answers to a wrong key, seen on 2026-12-25: a 400 like a bad token's.
+  assert.equal(
+    readIdentityReply(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key." } }),
+    "unavailable",
+  );
+});
+
+check("un guasto di Google non è una sessione scaduta", () => {
+  for (const status of [500, 502, 503, 429, 403, 404]) {
+    assert.equal(readIdentityReply(status, null), "unavailable", `stato ${status}`);
+  }
+});
+
+check("un token valido dice di chi è, con l'indirizzo in minuscolo", () => {
+  assert.deepEqual(
+    readIdentityReply(200, { users: [{ localId: "uid-1", email: "Prova@Example.COM" }] }),
+    { uid: "uid-1", email: "prova@example.com" },
+  );
+  assert.deepEqual(readIdentityReply(200, { users: [{ localId: "uid-2" }] }), { uid: "uid-2", email: "" });
+});
+
+check("solo un rifiuto vero chiude la schermata, e solo quello si ricorda", () => {
+  assert.deepEqual(readAccessAnswer(403, null), { allowed: false, reason: "not-allowed", settled: true });
+  assert.deepEqual(readAccessAnswer(200, { allowed: false, reason: "not-allowed" }), {
+    allowed: false,
+    reason: "not-allowed",
+    settled: true,
+  });
+});
+
+check("un controllo fallito lascia i comandi accesi e non viene ricordato", () => {
+  // 401 is here on purpose: it is about the token, and «questo account non può» would be false.
+  for (const status of [503, 500, 502, 504, 429, 401]) {
+    assert.deepEqual(
+      readAccessAnswer(status, { error: "…" }),
+      { allowed: true, reason: "unreachable", settled: false },
+      `stato ${status}`,
+    );
+  }
+  // A success nobody could read — a reply cut short, a captive portal's page — is not a no.
+  for (const body of [null, undefined, "<html>", []]) {
+    assert.deepEqual(readAccessAnswer(200, body), { allowed: true, reason: "unreachable", settled: false });
+  }
+});
+
+check("una risposta vera passa com'è: abilitato, o non configurato", () => {
+  assert.deepEqual(readAccessAnswer(200, { allowed: true, reason: null }), {
+    allowed: true,
+    reason: null,
+    settled: true,
+  });
+  assert.deepEqual(readAccessAnswer(200, { allowed: false, reason: "not-configured" }), {
+    allowed: false,
+    reason: "not-configured",
+    settled: true,
+  });
+  // An object that does not say yes is not a yes.
+  assert.equal(readAccessAnswer(200, {}).allowed, false);
+  assert.equal(readAccessAnswer(200, { allowed: "true" }).allowed, false);
+});
+
+await checkAsync("una risposta vera si chiede una volta sola, un controllo fallito ogni volta", async () => {
+  const cache = createAccessCache();
+  let calls = 0;
+  const refused = async () => ({ status: (calls += 1, 403), body: null });
+  assert.equal((await cache.ask("uid-1", refused)).allowed, false);
+  assert.equal((await cache.ask("uid-1", refused)).allowed, false);
+  assert.equal(calls, 1, "il rifiuto è ricordato");
+
+  let failures = 0;
+  const down = async () => ({ status: (failures += 1, 503), body: null });
+  assert.equal((await cache.ask("uid-2", down)).reason, "unreachable");
+  assert.equal((await cache.ask("uid-2", down)).reason, "unreachable");
+  assert.equal(failures, 2, "il guasto non è ricordato");
+
+  let thrown = 0;
+  const offline = async () => {
+    thrown += 1;
+    throw new Error("rete assente");
+  };
+  assert.deepEqual(await cache.ask("uid-3", offline), { allowed: true, reason: "unreachable", settled: false });
+  await cache.ask("uid-3", offline);
+  assert.equal(thrown, 2, "nemmeno la rete assente");
+});
+
+await checkAsync("chi chiede mentre la risposta è in arrivo la condivide, e uscire la dimentica", async () => {
+  const cache = createAccessCache();
+  let calls = 0;
+  const allowed = async () => ({ status: (calls += 1, 200), body: { allowed: true, reason: null } });
+  const [first, second] = await Promise.all([cache.ask("uid-1", allowed), cache.ask("uid-1", allowed)]);
+  assert.equal(calls, 1);
+  assert.deepEqual(first, second);
+  // Another account is another question.
+  await cache.ask("uid-2", allowed);
+  assert.equal(calls, 2);
+  cache.forget();
+  await cache.ask("uid-1", allowed);
+  assert.equal(calls, 3);
+});
+
+check("la route distingue il guasto dal rifiuto in entrambe le sue porte", () => {
+  const source = readFileSync(
+    new URL("../src/app/api/ai/capture/route.ts", import.meta.url),
+    "utf8",
+  );
+  const unavailable = source.match(/if \(caller === "unavailable"\) return fail\(503, VERIFICATION_UNAVAILABLE\);/g);
+  assert.equal(unavailable?.length, 2, "GET e POST");
+  assert.match(source, /signal: AbortSignal\.timeout\(VERIFY_TIMEOUT_MS\)/);
+  // The body is read where the deadline's error is caught: behind a `.catch` it became «invalid».
+  assert.match(source, /decides \? await response\.json\(\) : null\)/);
+  assert.ok(!/accounts:lookup[\s\S]{0,600}json\(\)\.catch/.test(source), "il corpo di Google dietro un catch");
+  assert.match(source, /if \(outcome\.kind === "unusable"\)/);
 });
 
 const failed = results.filter((result) => !result.ok);

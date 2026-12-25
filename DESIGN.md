@@ -391,8 +391,9 @@ a bottom rule), the dialog, and the error note.
   it — is the failure `Field` was built to make impossible.
 - **Checkbox:** the native control at 1rem square with `accent-ink`, and nothing else. It is already
   a square in this form language, its unchecked state already reads as "off", and its label is
-  `sr-only` because the row beside it is the label. The only place it appears is the capture review,
-  where every row can be dropped.
+  `sr-only` because the row beside it is the label. It appears in the capture review, where every
+  row can be dropped, and — with a visible label, beside the native radio — in the capture
+  questions.
 
 ### Read-Only Band
 A full-width band in the chrome, above the running-session bar: `warn-field` ground, `ink` text, a
@@ -412,6 +413,21 @@ makes the next tick a guess. Dropping a row drops what is nested under it, and t
 lock with it: the screen asks `droppedSteps` the same question the writer does, so a row that is
 still upright is a row that is still going to be written. A checkbox that disagrees with the verdict
 above it is the one defect this component cannot survive.
+
+### Question (Cattura)
+A ruled list of fieldsets, one per question, shown only when the model asks before proposing. The
+legend is the question at body size with its mono number; under it, in `ink-muted`, one clause on
+what the answer changes, so no question reads as idle. The answers are native radios or checkboxes
+at 1rem with `accent-ink` and a visible serif label; a question that takes several answers says so
+in a mono line, because round or square boxes are not a sentence. The last option is always «Altro,
+lo scrivo io», which opens a text input beneath it. Nothing here is required: a question with
+anything ticked grows a mono «Togli la risposta» link, because a radio cannot be unticked and
+leaving a question alone is a promise the screen makes. When the questions arrive, focus moves to
+their heading.
+The primary action is held until one answer exists and a sentence beneath it says so; the secondary
+skips the questions, the quiet one goes back to the notes, which stay locked while questions are
+open — the answers are about that text — with a sentence under them saying so and what going back
+costs.
 
 ### Navigation
 Six permanent links in mono at 0.75rem inside a `panel` header with a bottom rule. The active item
@@ -441,8 +457,16 @@ closes with a bottom rule in `line` and may carry one primary action beneath it.
 ### Running Session Bar (signature)
 A full-bleed inverted bar in the app chrome, above every page's dateline. A pulsing `good` dot, the
 elapsed clock in mono lead with tabular figures, the task title as a linked sentence in serif, and
-the Stop action pinned right as an `inverse-ink` button. When the session's task no longer exists,
-the bar says so in prose and offers "Scarta sessione" instead.
+the Stop action pinned right as an `inverse-ink` button. The Stop is dimmed, with one line of
+prose under the bar saying why, while the archive is still being read, when its read failed (the
+line then carries «Riprova») and while the bar checks whether the session's task still exists.
+When that task no longer exists, the bar says so in prose and offers "Scarta sessione" instead;
+the same outlined button sits beside the Stop after a save that failed, or one that has waited
+twenty seconds. A session that has been
+stopped and not yet saved is not live: the dot stops pulsing and dims, the clock stands at the
+instant of the stop, and the action reads «Salva la sessione»; when nothing else on the bar
+explains it, a line says when it was stopped. A save that takes long gets its own line of prose
+in the same place.
 
 ## Do's and Don'ts
 

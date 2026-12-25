@@ -735,6 +735,14 @@ export type CaptureInput = {
   selected?: CapturePlan;
   /** What the last write produced. Present only after the user has written something. */
   written?: CaptureWriteResult;
+  /**
+   * Whether the notes that write came from are still in the field, unchanged. Not so on a page
+   * that shows the outcome of a write started on another, nor when the field was edited since
+   * the proposal was made.
+   */
+  notesKept?: boolean;
+  /** How many questions are waiting for an answer before a proposal can be made. */
+  questions?: number;
 };
 
 /**
@@ -747,7 +755,7 @@ export type CaptureInput = {
  * those minutes can be refused before they start counting towards the report.
  */
 export const readCapture = (input: CaptureInput): Verdict => {
-  const { access = "allowed", selected, written } = input;
+  const { access = "allowed", selected, written, questions = 0, notesKept = false } = input;
 
   if (access === "not-allowed") {
     return {
@@ -814,12 +822,27 @@ export const readCapture = (input: CaptureInput): Verdict => {
       detail.push(...countRuns(written.createdLogs, "voce", "voci", "good"));
       detail.push(text(" di work log"));
     }
-    detail.push(text(". Le note sopra restano, se vuoi ripassarle."));
+    detail.push(text(notesKept ? ". Le note sopra restano, se vuoi ripassarle." : "."));
     return {
       headline: "Scritto.",
       sentiment: "good",
       isSparse: false,
       detail,
+    };
+  }
+
+  // Asked before anything is proposed, so there is no plan to count yet: the sentence says what is
+  // being waited for and that none of it is compulsory.
+  if (questions > 0) {
+    return {
+      headline: questions === 1 ? "Prima, una domanda." : `Prima, ${questions} domande.`,
+      sentiment: "neutral",
+      isSparse: true,
+      detail: [
+        text(
+          "Le note lasciano aperto qualcosa che cambierebbe la proposta. Rispondi a quello che sai e lascia il resto: la proposta arriva subito dopo, e niente è ancora scritto.",
+        ),
+      ],
     };
   }
 

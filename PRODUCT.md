@@ -60,7 +60,9 @@ brings in their own vocabulary.
 **Cattura (capture from notes).** The first draft of a task can be written by the Claude API
 from pasted notes: out come tasks with their fields filled in, nested steps, steps to attach to
 a task that already exists, and work-log entries. It is not an assistant and it is not a chat —
-it is a single pass from text to proposal. **The proposal is not data**: it arrives fully ticked
+it is a pass from text to proposal, with at most one stop on the way: when the notes leave open
+something that would change the proposal, it asks a few questions first, once, each with ready
+answers, and every one of them can be left alone. **The proposal is not data**: it arrives fully ticked
 and editable, and becomes part of the record only when the user presses the button. That matters
 most for the minutes: a note carrying a duration weighs on the monthly report exactly like a
 timed session, and this is the last screen where it can be refused (principle 4).
@@ -68,8 +70,8 @@ timed session, and this is the last screen where it can be refused (principle 4)
 **Technical.**
 - Next.js App Router; every page is a client component. No server actions, and **exactly one server
   route**: `/api/ai/capture`, which exists solely because a Claude API key cannot live in a browser.
-  It holds no Firebase credentials, opens no database and writes nothing: it returns a proposal, and
-  the client is always the one that writes.
+  It holds no Firebase credentials, opens no database and writes nothing: it returns a proposal, or
+  the questions that come before one, and the client is always the one that writes.
 - Firebase client SDK: email/password Auth and Firestore. The Firestore rules are the only boundary
   between two accounts' data — there is no server tier that could check again.
 - Capture from notes is optional: without `ANTHROPIC_API_KEY` the app works in full and the screen

@@ -285,7 +285,8 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   in `scripts/screenshots.mjs`.
 - **Out of reach of a capture**: a fresh answer of Cattura's model, a paid call. In its place, measure
   the answers of `/api/ai/capture` that come before the model: 401 without a token or with a forged
-  one, 403 outside `AI_ALLOWED_EMAILS`, 400 on unreadable or invalid notes (any non-empty key, never
+  one, 503 when the token cannot be verified (the identity endpoint stubbed to fail), 403 outside
+  `AI_ALLOWED_EMAILS`, 400 on unreadable or invalid notes or answers (any non-empty key, never
   called), and the `GET` that says whether an account may use it.
 - `scripts/screenshots.mjs` writes into `.impeccable/review/` (gitignored) for design reviews. The
   pairs come from `cattura.mjs` and stay in the scratchpad.

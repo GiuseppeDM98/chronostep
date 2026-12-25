@@ -8,6 +8,7 @@ import {
   type User,
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { accessCache } from "../lib/aiAccess";
 import { firebaseAuth } from "../lib/firebaseClient";
 
 type AuthContextValue = {
@@ -89,6 +90,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     // Keep Firebase as the source of truth and update UI on sign-in/out events.
     const unsubscribe = onAuthStateChanged(firebaseAuth, (currentUser) => {
+      // Whether an account may use Cattura is remembered per tab; with nobody signed in, nothing
+      // is, so that signing out and back in asks again from whichever screen it was done on.
+      if (!currentUser) accessCache.forget();
       setUser(currentUser);
       setLoading(false);
     });
