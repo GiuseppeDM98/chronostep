@@ -15,10 +15,12 @@ that have already caught someone. Keep it concise and actionable.
 
 **Latest — 2026-12-25. Cattura asks before it proposes, dates and priority are read the way the
 owner meant them, a failed identity check is no longer reported as a refusal, one account's screen
-is kept from the next, and a stopped session is saved once.** Not in production until this
-session's branch is merged into `main`.
+is kept from the next, and a stopped session is saved once.** In production since 2026-12-25
+(merge `968fb57`): Vercel reported the deploy done, the site answers, `/api/ai/capture` answers 401
+without a token, and the published bundle carries the new screens' sentences. Nobody has signed
+in there since: the first use by the owner is the first run against real Firebase.
 
-- **In production since 2026-12-25** (merge `6ea594b`): writes work again, Cattura runs on
+- **Earlier the same day** (merge `6ea594b`): writes work again, Cattura runs on
   `claude-opus-5-6`, account refusals have their own sentences, dependencies at 0 advisories
   (`doc/guide/dipendenze.md`). The owner tried Cattura there the same day: the proposal arrived.
   What that trial showed missing is this session's work.
@@ -100,7 +102,7 @@ session's branch is merged into `main`.
   capture with questions takes two of the thirty hourly calls; a step's date, which Cattura now
   sets, is shown only by Oggi and the task page; with no connection the app shows an error and
   «Riprova» rather than the last data it had.
-- **Next**: after the merge, the owner tries Cattura in production on notes of his own.
+- **Next**: the owner tries Cattura in production on notes of his own, and stops a session there.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
