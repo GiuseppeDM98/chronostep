@@ -30,7 +30,7 @@ Who reads it: `src/app/page.tsx:43-55` (Oggi's «Stai lavorando»), `src/app/tas
 (`handleStart` at 388, «Avvia» at 493 and 654, `clearTimer` after a delete at 411),
 `src/lib/verdicts.ts` (`running` in `TodayInput` and `TaskInput`, lines 144, 212-219, 265-267 and
 the task reading), `src/app/providers.tsx` (`TimerProvider`), `src/lib/dates.ts:154`
-(`formatElapsed`).
+(`formatElapsed`), `scripts/screenshots.mjs:108-137` (one capture of a live session).
 
 ## 2. Goal and criteria
 
@@ -39,10 +39,10 @@ with it stays readable and keeps counting.
 
 | # | Criterion | Proof |
 |---|---|---|
-| C1 | No screen offers «Avvia», no bar appears above the pages, nothing says «Stai lavorando» | Captures of every route after; `git grep -n "useTimer\|TimerProvider\|RunningSessionBar\|sessionLogId\|hasSessionLog\|formatElapsed\|chronostep.timer"` over `src/` and `tests/` returns nothing |
-| C2 | Work logs written by the timer before today still show in the task's log, in Timeline, Report and Insights, with the same minutes as before | Seed has `stop` logs with `durationMinutes` and one paired `start`/`stop`: the totals of `/report` and `/insights` before and after are equal, figure by figure |
-| C3 | A session left running or stopped in `localStorage` by the old build does nothing and is cleaned up | Script: plant a `chronostep.timer.v1` entry, load the app: no bar, no write, and the key is gone after the first render |
-| C4 | The manual work-log entry is a note, with no «type» to choose | Capture of the dialog; a note created in the browser is read back from the emulator with `type: "note"` |
+| C1 | No screen offers «Avvia», no bar appears above the pages, nothing says «Stai lavorando» | Captures of every route after; `git grep -n "useTimer\|TimerProvider\|RunningSessionBar\|sessionLogId\|hasSessionLog\|formatElapsed\|formatInstantDate\|chronostep\.timer\|isLive\|stoppedAt\|previewStop\|clearTimer\|beginStop\|startTimer\|elapsedRuns\|Avvia" -- src tests scripts/screenshots.mjs` returns one line: the `removeItem("chronostep.timer.v1")` in `src/app/providers.tsx` |
+| C2 | Work logs written by the timer before today still show in the task's log, in Timeline, Report and Insights, with the same minutes as before | The seed has only `stop` logs with a duration; the throwaway script of § 7 adds a `start`/`stop` pair without duration, an orphan `start` and a pair longer than 12 hours. The totals of `/report` and `/insights` before and after are equal, figure by figure, and the 90 minutes of the pair are in both |
+| C3 | A session left running or stopped in `localStorage` by the old build does nothing and is cleaned up | Script: the entry the old build wrote when «Avvia» was pressed, loaded on the starting code (the bar shows: the check seen failing), then on the new code; and the same entry with a `stoppedAt` added, on the new code only, because the old one would save it. On the new code, both times: no bar, the same number of `workLogs` documents, and the key gone once the page has mounted |
+| C4 | The manual work-log entry is a note, with no «type» to choose; editing an old entry leaves its type and its minutes | Capture of the dialog; a note created in the browser is read back from the emulator with `type: "note"`; the message of the paired `stop` is edited in the browser, and read back it is still a `stop` and the task's total has not moved |
 | C5 | Deleting a task still deletes its logs and steps | Script against the emulator, read back |
 | C6 | Every verdict that could say a session was running has its next rule take over | `test:verdicts`: the cases of § 6 |
 
@@ -53,7 +53,9 @@ the list of what no longer exists, in his words.
 
 **The owner's** (2026-12-25): D28 remove the timer — «Avvia», «Stop» and the bar go; «Passa a
 questo / riprendi» leaves the series; sessions already recorded stay in the log and count as
-hours he stated · D24 the hours matter little.
+hours he stated · D24 the hours matter little · D45 the header has two rows, from spec 01: the bar
+that goes was under them, and nothing takes its place · D51 the app's word is «task»: no sentence
+written here says «lavoro» for one.
 
 **Adopted, reversible:**
 
@@ -61,9 +63,16 @@ hours he stated · D24 the hours matter little.
   pairing them. Nothing writes them any more.
 - **A22 · The manual entry loses its type choice** and is always a `note`. A day and a duration
   for it arrive with spec 08; until then it is a note stamped now, as today.
-- **A23 · Old `chronostep.timer.v1` entries are removed at mount**, once, by a few lines in
-  `providers.tsx` that later specs may delete after a release has gone out.
+- **A23 · Old `chronostep.timer.v1` entries are removed at mount** by a few lines in
+  `providers.tsx`. They stay: no later spec removes them.
 - **A24 · The Firestore rules do not change.** They never knew about sessions.
+- **A100 · The log list stays as it is**: it shows date, minutes, step, message and tags, never the
+  type. An old `start` with no message is a row with its time alone, as today.
+- **A101 · The empty log names the control that fills it**: «Ancora niente. Con «Aggiungi» annoti
+  che cosa hai fatto.»; the read-only account, which has no «Aggiungi», reads «Ancora niente.»
+- **A102 · Insights asks for hours, not sessions**: «Serve qualche ora registrata prima che un
+  confronto fra mesi voglia dire qualcosa. Annota su un task che cosa hai fatto.» Spec 08 adds the
+  duration to the second sentence, with the field that takes it.
 
 ## 4. The solution
 
@@ -72,25 +81,30 @@ hours he stated · D24 the hours matter little.
 - `src/hooks/useTimer.tsx`.
 - In `src/components/AppShell.tsx`: `RunningSessionBar`, `SLOW_SAVE_MS`, `lookedAgain`, their
   imports, and `<RunningSessionBar />` in the shell.
-- In `src/lib/readLedger.ts`: `sessionLogId`. The file keeps `settleRead` and its header loses
-  the sentence about the session's one document.
-- In `src/lib/dates.ts`: `formatElapsed`.
+- In `src/lib/readLedger.ts`: `sessionLogId` with its comment. The file keeps `settleRead`, and its
+  header as it is.
+- In `src/lib/dates.ts`: `formatElapsed`, and `formatInstantDate`, which only the bar used.
+- In `scripts/screenshots.mjs`: the block that captures a live session
+  (`oggi-sessione-in-corso.png`), with its comment.
+- `doc/screenshots/sessione-in-corso.png`.
 - In `src/lib/verdicts.ts`: `running` from `TodayInput` and `TaskInput`, the branches that read it
   (the «Stai lavorando…» sentence and the «Sei già in pista.» headline in `readToday`; the «Adesso
   c'è una sessione aperta…» sentence and the «Ci stai lavorando adesso.» headline in `readTask`),
   and `elapsedRuns`. The order of the remaining rules is unchanged.
-  Two sentences that tell the reader to use the timer are reworded: in `readInsights`' sparse
-  verdict, «Avvia il timer su un task, oppure aggiungi una nota con la durata.» becomes «Annota
-  su un task che cosa hai fatto, con la durata se la sai.»; in `readSlice`, «oppure registra una
-  sessione» becomes «oppure annota che cosa hai fatto».
+  Two sentences that tell the reader to use the timer are reworded: the detail of `readInsights`'
+  sparse verdict becomes the text of A102; in `readSlice`, «oppure registra una sessione» becomes
+  «oppure annota che cosa hai fatto».
 
 ### 4.2 Change
 
 - `src/app/providers.tsx`: `TimerProvider` leaves the stack; the header comment is rewritten for
-  the three providers that remain. Add, inside `Providers`, the one-time cleanup of A23:
+  the providers that remain (`ThemeProvider`, `AuthProvider`, `SettingsProvider`,
+  `TaskStoreProvider`): the settings and the store read the signed-in user, and the store is above
+  the pages because they share one archive and the chrome asks it whether the account is read-only.
+  `Providers` gets a function body, for the cleanup of A23:
 
 ```tsx
-// The build before 2026-12 kept a running session here. Nothing reads it any more; left behind,
+// An earlier build kept a running session under this key. Nothing reads it any more; left behind,
 // it would be a few hundred bytes of someone's task title in storage for ever.
 useEffect(() => {
   try {
@@ -101,22 +115,32 @@ useEffect(() => {
 }, []);
 ```
 
-- `src/hooks/useTaskStore.tsx`: `createWorkLog(input)` loses its `session` parameter, always
-  `addDoc`s and always awaits the re-read; `hasSessionLog` leaves the store and its type; `setDoc`
-  leaves the imports if nothing else uses it.
+- `src/hooks/useTaskStore.tsx`: `createWorkLog: (input: CreateWorkLogInput) => Promise<void>` loses
+  its `session` parameter, always `addDoc`s and ends with `await rereadAfterWrite();`;
+  `hasSessionLog` leaves the store and its type; `setDoc` and `sessionLogId` leave the imports.
 - `src/app/page.tsx`: `useTimer`, `running`, and the `running` argument of `readToday` go.
-- `src/app/tasks/[id]/page.tsx`: `useTimer`, `handleStart`, `startError`, `isTimerHere`,
-  `isWorkingHere`, both «Avvia» buttons and the `clearTimer` call after a delete go;
-  `WORKLOG_TYPES` and the type `<Select>` of the log dialog go, and `emptyLogForm` and the two
-  saves write `type: "note"` (the edit of an existing `start` or `stop` log keeps its stored type:
-  `updateWorkLog` is called without `type`). The log list still labels each entry by its type.
-  The empty state at line 725 becomes: «Ancora niente. Annota qui sotto che cosa hai fatto.»
+- `src/app/tasks/[id]/page.tsx`:
+  - `useTimer`, `handleStart`, `startError` and its `ErrorNote`, `isTimerHere`, `isWorkingHere`,
+    `runningStepId`, `runningStepTitle` and the `running` argument of `readTask` go;
+  - both «Avvia» buttons go, and the `w-12` slot of the step row goes with its button: left there it
+    is an empty column on every row. The step's «in corso» badge (`isTimerStep`) goes; the line
+    under the title is drawn when the step has a due date. The two comments beside them lose the
+    running badge and «starting a session»;
+  - `handleTaskDelete` loses the session and `clearTimer`; the line
+    `if (deleted && removeTask.isMounted()) router.push("/tasks");` stays as it is. The delete dialog
+    loses the paragraph «C'è una sessione … verrà scartata senza essere registrata.»;
+  - `WORKLOG_TYPES`, the «Tipo» field and the `WorkLogType` import go; «Step» takes a row of its
+    own, like «Tag». `type` leaves `emptyLogForm` and the form's state. The **create** passes
+    `type: "note"`. The **edit** calls `updateWorkLog` without the `type` key, so a stored `start`
+    or `stop` stays what it is;
+  - the empty state at line 725 becomes the text of A101, chosen by `isReadOnly`.
 - `src/app/layout.tsx`: in `DIRECTION_CONTRACT`, FIRST VIEWPORT ends after «then today's work as
   narrated rows carrying their cost.» — the sentences about the running session go.
 
 ### 4.3 Keep
 
-- `WorkLogType` stays `"start" | "stop" | "note"`; `src/lib/insights.ts` is untouched.
+- `WorkLogType` stays `"start" | "stop" | "note"`; the code of `src/lib/insights.ts` is untouched,
+  only its header comment changes (§ 5).
 - `firestore.rules` is untouched.
 
 ## 5. Constraints and traps
@@ -124,52 +148,89 @@ useEffect(() => {
 - **«Never clear the timer before the work log is written»** and **«Never say "you are working on
   this" from `timerState.status`»** (AGENTS.md) describe code that no longer exists: delete both
   rules, do not rewrite them.
+- **An edit that sends a type destroys minutes.** `buildTaskActivity` pairs by type alone: a `stop`
+  without duration that is saved again as a `note` takes the minutes of its pair out of every total.
 - **«No suite writes through the store, so drive a real write after touching `useTaskStore`»**
   (AGENTS.md). Here: create a note in the browser against the emulators and read it back (C4).
-- **A comment that counts ages silently** (COMMENTS.md). `providers.tsx` says «the timer and the
-  store both read the signed-in user»; `AppShell.tsx` and DESIGN.md say the read-only band sits
-  «above the running-session bar»; grep the comments beside every name removed.
-- **The independent reading must look for who else read the session**: the seed
-  (`scripts/seed-emulator.mjs`, `scripts/seed-demo.mjs`) writes `start`/`stop` logs and may write a
-  running session; a seed that plants one is changed to plant none.
+- **A comment that counts ages silently** (COMMENTS.md). A grep of the removed names does not find
+  these, and each is reworded for what the code does now: `src/app/globals.css:48` («running-timer
+  bar»), `src/hooks/useNow.ts:8-9`, `src/components/AccountBoundary.tsx:18` («the timer»),
+  `src/components/Verdict.tsx:59`, `src/components/AppShell.tsx:2-8` and `:420` («for the same
+  reason the running-session bar is»), `src/lib/verdicts.ts:10-11` and `:292`,
+  `src/hooks/useTaskStore.tsx:325` («the global Stop button») and `:442` («the session stayed
+  running»), `src/lib/insights.ts:7-8` (who wrote the two shapes: an old timer or a note that states
+  its minutes; the `start`/`stop` pairs of old entries).
+- **Neither seed plants a running session**: both write to Firestore, and a session lived in
+  `localStorage`. The `stop` logs of `scripts/seed-emulator.mjs` and the `start` and `stop` logs of
+  `scripts/seed-demo.mjs` stay: they are what C2 protects.
 
 ## 6. Tests
 
 | Suite | Check | Mutation |
 |---|---|---|
-| `test:verdicts` | `readToday` with nothing overdue and something due today reads «Oggi scade una cosa.»; with nothing due, «Oggi non scade niente.» — the rule that used to sit between them is gone and no input can reach it | Re-add a `running` branch |
-| `test:verdicts` | `readTask` on an open task with steps reads «In corso.» / «Non è ancora partito.» as before | — |
-| `test:capture` | Every check about a stopped session (`sessionLogId`, one instant, cleared after its log, what the bar offers) is **deleted with the code it held**; the check that the store's write guard does not call itself stays | — |
+| `test:verdicts` | `readToday`, called with a `running: { taskTitle: "X", elapsedMinutes: 72 }` forced through a cast: something due today reads «Oggi scade una cosa.», nothing due reads «Oggi non scade niente.», and no detail says «Stai lavorando» | Put back the `else if (running)` headline and the «Stai lavorando» sentence |
+| `test:verdicts` | `readTask`, called with a forced `running` on an open task with no deadline: all steps done reads «Tutti gli step sono chiusi.», no steps «È una voce singola.», none done «Non è ancora partito.», some done «In corso.»; no detail says «sessione aperta» | Put back the «Ci stai lavorando adesso.» branch |
+| `test:verdicts` | «il ritardo batte lo slancio» (`:64`) stays without `running` and without its last assertion: the momentum is 72 minutes logged today, the headline is still «Sei in ritardo su 3 cose.» The two checks at `:93` and `:106` are deleted with the sentences they held | Turn the first condition into `overdueCount > 0 && todayMinutes === 0` |
+| `test:verdicts` | `readInsights` with no logs reads the text of A102; `readSlice` with nothing in scope ends «oppure annota che cosa hai fatto.» | Put back either old sentence |
+| `test:dates` | The `formatElapsed` check and its import are deleted: 15 checks become 14. With the import left in, the whole file fails in all four zones and `npm test` stops there | — |
+| `test:capture` | The checks at `:1311` and `:1410` (one id and one instant; what the bar offers) and the `sessionLogId` import are deleted with the code they held. The check that the store's write guard does not call itself stays | — |
+| `test:capture` | «una rilettura fallita non fa risultare fallita la scrittura…» (`:1282`) stays, with its counts: `await rereadAfterWrite();` in the single writes goes from 9 to 10; the assertion on `if (!session) await reread;` is deleted and the comment above it reworded; `getDocsFromServer(` goes from 10 to 9; `getDocFromServer(` stays 3 | Drop the `await` in `createWorkLog`; put `hasSessionLog` back |
+| `test:capture` | In the source of `src/app/tasks/[id]/page.tsx`, the argument of `updateWorkLog(logId, {…})` has no `type` key and that of `createWorkLog({…})` has `type: "note"` | Add `type: "note"` to the edit |
 | `test:insights` | Unchanged and green: paired `start`/`stop` and explicit durations still count (C2) | — |
-| `test:rules` | The flow «a session's log written twice under its own id» is deleted: the suite lists the writes the store performs, and this is no longer one | — |
+| `test:rules` | The three checks on a session's log (`:218`, `:221`, `:224`) go with `SESSION_LOG` and `stopLog`; that bob cannot write over alice's log is still held at `:157`. Two take their place: `createWorkLog` as the store does it (`addDoc`, `type: "note"`), and a `stop` with a duration still accepted from its owner. The suite ends one check shorter than the session found it | Take `'note'`, then `'stop'`, out of `validNewWorkLog` |
 
 ## 7. Verification
 
-**Before**: `/`, `/tasks/preventivo-rossi` with a session started by the real «Avvia» button
-(WORKFLOW.md § 3), in Verdetto light, 1440 and 390; the same two with no session; `/report`,
-`/insights`, `/timeline`; the log dialog.
+**Data**: after `npm run seed`, a throwaway script plants, with decoy words and before the first
+capture: on `migrazione-listino`, yesterday, a `start`/`stop` pair of 90 minutes without duration on
+step `m2` and an orphan `start` with no message on step `m3`; on step `c1` of `contratto-fornitore`,
+a pair 13 hours long; a task with two steps and two logs, to be deleted; the read-only account
+`admin@example.com` with one task that has no logs, written with the rules set aside as the seed
+does; an account with nothing in it. Expected: the pair adds 90 minutes, the orphan and the long pair
+add none.
+
+**Before**, in Verdetto, light and dark, 1440 and 390: every route (`/`, `/tasks`,
+`/tasks/preventivo-rossi`, `/timeline`, `/report`, `/insights`, `/capture`, `/settings`);
+`/tasks/mail-bianchi` (empty log), the same state for the read-only account, `/insights` of the empty
+account, `/timeline` and `/report` with a filter that matches nothing; the log dialog in creation and
+on an old `stop`; the task's delete dialog. Then, with a session started by the real «Avvia» button
+(WORKFLOW.md § 3): `/`, `/tasks/preventivo-rossi` and its delete dialog; the `localStorage` entry is
+kept for C3. The first viewport of `/`, of the task page, of the empty log and of the log dialog also
+in Erg, Fucina and Parsec, light and dark, at 1440.
 
 **After**: the same; the session captures have no counterpart and are shown as «gone».
 
 | Phase | Expected |
 |---|---|
-| A | `/report`, `/insights`, `/timeline` identical, figure by figure (C2). A task is created, a step's status changed, a note added |
+| A | `/report`, `/insights`, `/timeline` identical, figure by figure, compared before anything else is written (C2). Then a task is created, a step's status changed, a note added |
 | B | No object |
 | C | C1, C3, C4 |
 | D | With the client SDK: a `workLogs` document of type `stop` with a duration can still be created by a normal account (rules unchanged) |
 | E | `npm run test:rules` |
-| F | Look: Oggi and the task page in the four worlds, light. Use: the log dialog saves a note; delete a task that has logs (C5). Read: the new empty-state sentence; an agent that has not read this spec is asked what the task page offers to do |
-| G | Emulators and `next dev` stopped by PID |
+| F | Look: the changed screens in full in Verdetto and in their first viewport in the four worlds, light and dark; no empty column in the step rows. Use: the log dialog saves a note, and edits an old `stop` without changing its minutes; delete a task that has logs (C5). Read: the three new sentences (A101, A102, the empty filter); an agent that has not read this spec is asked what the task page offers to do |
+| G | Emulators and `next dev` stopped by PID; the throwaway script and its accounts removed |
 
-Impact on who uses the app: the «Avvia» buttons and the bar disappear. A session open in a tab at
-the moment of the deploy is lost unsaved — the page of the artifact says so, first line.
+Impact on who uses the app, the first lines of the artifact's page:
 
-No step is the owner's.
+- The «Avvia» buttons and the bar disappear. A session still running, or stopped and not yet saved,
+  is lost the first time any tab of that browser loads the new build: the bar also vanishes from a
+  tab left open on the old one. Until then that tab can still save it. A session started in such a tab
+  afterwards is dropped in the same way at the next load of the new build.
+- **Until spec 08 no manual control records minutes**: the timer and the «Inizio»/«Fine» pair are
+  gone and the note has no duration yet. Only Cattura writes them, for the accounts allowed to use
+  it. Insights can therefore say that a month «non tiene il passo» of the one before for this reason
+  alone.
+
+One step is the owner's, **before the merge**: in each browser he uses the app in, open the live site
+and, if the bar is there, press «Ferma e registra» or «Salva la sessione» and wait for the bar to go.
+Reason: the session is in that browser's storage, behind his password. If there is no bar, there is
+nothing to do.
 
 ## 8. Rollout
 
-Merge on «ok, unisci». Before the merge the owner is told, in the artifact: *if a session is
-running on the live site, stop it there first*. After: the live site shows no bar.
+The artifact asks for the owner's step of § 7 beside the «ok»; the merge is made on «ok, unisci»,
+once he has said that no bar is left. No rules to deploy. After the deploy: the published bundle no
+longer carries «Ferma e registra».
 
 ## 9. Documentation
 
@@ -178,18 +239,37 @@ running on the live site, stop it there first*. After: the live site shows no ba
   session» becomes «exactly like any other duration». Positioning is **not** rewritten here: it is
   rewritten by spec 08, which is where the replacement lands — this spec only strikes «the timer
   points at one specific step».
-- **DESIGN.md**: the component «Running Session Bar (signature)», the Chrome-Above Rule, the
-  front-matter component `running-session-bar`, and every mention of the session bar in the
-  Inversion Rule, the Read-Only Band and the Primary colour are removed or reworded.
-  `.impeccable/design.json` follows.
-- **CLAUDE.md**: «The session bar» bullet of «Latest», «Stopping the timer is two steps» under
-  Load-bearing decisions, `useTimer` in Main modules, the eight session entries of Known risks,
-  the `test:capture` and `test:rules` rows.
-- **AGENTS.md**: the two rules of § 5, `useTimer` in Code organization, the triage checklist.
-- **WORKFLOW.md § 3**: the bullet «A running session is started with the real «Avvia» button».
-- **README.md**, **SETUP.md**: any mention of the timer.
+- **DESIGN.md**: the component «Running Session Bar (signature)», the Chrome-Above Rule and the
+  front-matter component `running-session-bar` are removed. Reworded without the session: Ink and
+  Inverse Ground (an inverted surface means «this is the action»), On-Track Green (the pulsing dot),
+  Lead («the running elapsed clock»), the Inversion Rule, the circles in Shapes (the pending
+  spinner alone), the Read-Only Band (directly under the header; in the chrome because it is true of
+  the whole application). `.impeccable/design.json` follows: the component «Running Session Bar»,
+  «The Chrome-Above Rule», the `lead` purpose, «The Inversion Rule».
+- **CLAUDE.md**: «Latest» is rewritten for this session, so its title («a stopped session is saved
+  once»), «The session bar» and the «stops a session there» of «Next» go. «High-level architecture»:
+  `AppShell` loses the running-session bar. «Stopping the timer is two steps» goes from Load-bearing
+  decisions. Main modules: the `useTimer` row, `formatElapsed` in the row of `dates.ts`,
+  `sessionLogId` in that of `readLedger.ts`. Known risks: the eight session entries; the end of the
+  first one stays as an entry of its own: «A capture write that is waiting for the connection lives
+  in the SDK's memory: a reload loses what had not been sent, and no list of what had.» Tests:
+  `test:dates` is 14 checks, `test:rules` one fewer and without «a session's log written twice under
+  its own id included», `test:capture` without the stopped session and the session bar. The file ends
+  shorter than it began.
+- **AGENTS.md**: the two rules of § 5; Code organization (`running session` in `AppShell`,
+  `useTimer`); Tooling traps: the sentence «To exercise a running session, click the real control…»,
+  and in «A page outlives a sign-out» `useTimer`, `clearTimer` and «name the session when clearing the
+  timer».
+- **WORKFLOW.md § 3**: the bullet «A running session is started with the real «Avvia» button» goes.
+- **README.md**: the «global timer» bullet with its picture and the sentence under it; the example of
+  bad news becomes «if you have logged two hours today but three things are overdue»; `AppShell`,
+  `hooks/` and `readLedger.ts` in the tree; the counts of `test:rules` and `test:dates`.
+  `doc/screenshots/dettaglio-task.png` is taken again from the seed, light, 1440 wide at double
+  density: it shows seven «Avvia». **SETUP.md** does not change: its `start`/`stop` sessions are the
+  demo account's logs, which stay.
 - **Draft Release Temp.md**: the bullet «Added a live work-session timer…» is deleted — the timer
-  was added and removed between two releases (it is not in `v.0.1.0`). Under «⚠️ Breaking
+  was added and removed between two releases (it is not in `v.0.1.0`). In the Cattura bullet «exactly
+  like two hours you timed» becomes «exactly like any other duration». Under «⚠️ Breaking
   Changes»: a manual work-log entry is always a note; `start` and `stop` can no longer be chosen.
 
 ## 10. Out of scope

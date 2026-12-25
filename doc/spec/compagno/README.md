@@ -1,8 +1,9 @@
 # Series «compagno» — index
 
-Planned on 2026-12-25 with the owner, at commit `0e5b4a2`. Eighteen specs, one per implementation
-session, each run with `/implementa <path>`. This file holds what the specs share: the owner's
-words, the decisions, the order, the contracts, the state, the rules of the series.
+Planned on 2026-12-25 with the owner, at commit `0e5b4a2`, and re-read the same day against the
+code, before the first implementation. Nineteen specs, one per implementation session, each run
+with `/implementa <path>`. This file holds what the specs share: the owner's words, the
+decisions, the order, the contracts, the state, the rules of the series.
 
 ## The three points, in the owner's words
 
@@ -58,7 +59,7 @@ tempo il progetto o il task con i sottotask come è andato, in quanto si è chiu
 | D31 | A job is «touched» only by work facts: a step closed or started, the job started, set waiting or closed, a work note, a sentence that says he worked on it, an explicit mark. Not by creating it, moving a deadline, editing title, priority or tags | 08 |
 | D32 | One status, «In attesa»: the stored value stays `blocked`; it gains who and since, and reaches the steps | 07 |
 | D33 | One model for everything, the best one in use: it stays `claude-opus-5-6` | 09 |
-| D34 | Up to thirty real calls to the model per AI implementation session, on invented notes, reported in the artifact | 09–14 |
+| D34 | Up to thirty real calls to the model per AI implementation session, on invented notes, reported in the artifact | 09–13, 19 |
 | D35 | Dune: direction 1, «Monumento» (verdict in wide thin capitals, a black slab, a sun out of frame) | 02 |
 | D36 | Fucina: «più spinta» — red and gold beyond the header, more instrument | 03 |
 | D37 | Parsec: «più spinta» — a nebula, orbital geometry, console labels | 04 |
@@ -69,95 +70,143 @@ tempo il progetto o il task con i sottotask come è andato, in quanto si è chiu
 | D42 | The box is called «Cattura», like the page | 10 |
 | D43 | Dictation uses the browser's speech recognition — the audio goes to the browser's maker — with a fixed notice beside the button | 11 |
 
+Asked and answered in the re-reading of the series, 2026-12-25:
+
+| # | Decision | Specs |
+|---|---|---|
+| D44 | The real calls of D34 are made by the session: it restarts `next dev` without the fake key, so that Next reads the key from `.env` and the agent never opens it, and stops it right after; every other phase runs on the fake key. WORKFLOW.md § 3 gains the exception, written by spec 09 | 09–13, 19 |
+| D45 | The header always has two rows: brand and controls above, the navigation on a row of its own, which scrolls sideways when it does not fit | 01, 10, 16 |
+| D46 | A step that leaves «Da fare» gives its task a start date when the task is still «Da fare» and has none; the task's status does not change | 07 |
+| D47 | Every hour figure is read to the quarter hour, stated ones and single entries included (72 minutes read «1h 15m»); a total rounds the sum of its minutes, so rows and total may differ | 08 |
+| D48 | «Mandato»: done when the task was the sending itself; otherwise «In attesa» of whoever received it | 09 |
+| D49 | A project's moved deadline is kept in its history, like a task's | 14, 15 |
+| D50 | Oggi shows a project's deadline among what is due or late | 14 |
+| D51 | The app's word is «task», everywhere: no Italian sentence calls a task «lavoro». «Giorni di lavoro», «giorni lavorativi» and the settings section «Lavoro» stay | every spec that writes Italian |
+| D52 | A recurring task's new occurrence is created even when the one before is still open, and says so | 18 |
+| D53 | The completion cascade never closes a task or a parent step that is «In attesa», and runs only when a step was just set to «Fatto» | 07, 09 |
+| D54 | Today's worked-out hours do not enter Oggi's week sentence until the day is over; the day already counts as a worked day, and the day's close shows them | 08, 17 |
+| D55 | The page of spec 16 is «Nel tempo» in the navigation: Oggi · Task · Nel tempo · Registro · Report · Insights · Cattura | 16 |
+| D56 | Spec 14 is cut in two: 14 keeps the data, every rule, the store, the page, the list, Oggi and the history of a project's deadline; a new spec 19 brings projects into Cattura and into the questions, after 18 | 14, 19 |
+| D57 | A move told to Cattura in days, with no date («slitta di cinque giorni»), is counted in working days; the proposal shows the day that comes out | 09 |
+| D58 | «Punto della situazione» names only what moved in the period: a task still «Da fare», late and untouched, is said by Oggi and «Nel tempo», not by the text he sends | 17 |
+| D59 | A waiting task that has «Risentire il» is chased from that date, also when its deadline has passed; without one, from the first of its due date and the Nth working day of waiting | 07 |
+
 ## Adopted by the planner, reversible
 
 Each is stated in full, with its reason, in § 3 of its spec. Reversing one is the owner's word and
-a line here.
+a line here. A1–A90 were adopted while planning; A91 on, in the re-reading of 2026-12-25, mostly
+where a spec was silent about a case.
 
 | Spec | Choices |
 |---|---|
-| 01 | A1 `data-world` beside `data-theme` · A2 `data-theme` always stamped · A3 Verdetto is the absence of `data-world` · A4 the account wins over the device · A5 the picker on `/settings` · A6 Erg ships first as colours only · A7 the browser chrome colour from the registry |
-| 02 | A8 the person's own words stay Literata, in every world · A9 the sun on Oggi and the sign-in wall only · A10 the direction is pinned: no concept round · A11 costume faces via `next/font`, not preloaded |
-| 03 | A12 the primary action is an armour plate in Fucina · A13 a surface may re-map tokens inside itself · A14 the gauge on Oggi only · A15 a chamfer is a pseudo-element, never a clip on the control · A16 night gold is champagne |
-| 04 | A17 Parsec rounds · A18 section numbers are CSS counters, hidden from assistive technology · A19 the sky everywhere, the orbits on Oggi and the sign-in wall · A20 Parsec's label face stays mono |
-| 05 | A21 `start`/`stop` stay readable · A22 the manual entry is always a note · A23 old timer storage is cleaned at mount · A24 no rules change |
-| 06 | A25 «late» and «today» stay calendar facts · A26 «giorni lavorativi» always written out · A27 a holiday is a working day |
-| 07 | A28 no backfill · A29 the reason attaches to the move · A30 the waiting chip is neutral · A31 the reason is a visible optional field in forms · A32 start and close are editable by hand · A33 a job created already started records that as its first fact |
-| 08 | A34 stated and attributed hours kept apart · A35 a job with stated time gets no share · A36 shares rounded down to the quarter · A37 a job's hours split equally among its steps touched · A38 hours by tag · A39 the `mark` log type · A40 PRODUCT.md principle 4 rewritten · A41 no month-against-month judgement |
-| 09 | A42 the AI never deletes or renames · A43 an unsure change is a question · A44 changes lead the review · A45 «pronto» with nobody named has an empty «chi» · A46 an AI estimate leans on closed jobs and says which |
-| 10 | A47 ⌘K / Ctrl+K · A48 Enter sends in the box · A49 the box loses its state when closed · A50 the search reads titles only · A51 thirty calls an hour stay |
-| 11 | A52 three pictures, 1 MB each · A53 reduction keeps a screenshot legible · A54 no GIF · A55 dictation appends, never sends · A56 no picture and no audio is kept |
-| 12 | A57 «recurring» = seen twice on this device · A58 sixty terms · A59 two offers at most · A60 a guess is never saved by itself |
-| 13 | A61 seven measures · A62 a reply is a proposal or an answer · A63 default periods are stated · A64 an answer is not stored |
-| 14 | A65 no project link in the nav · A66 deleting a project never deletes a job · A67 a project is closed when all its jobs are · A68 no steps, notes or estimate of its own · A69 the AI never moves a job between projects |
-| 15 | A70 the time axis is the calendar · A71 undated closures are a baseline · A72 no chart library · A73 two closures for the line, four dated items for the bars · A74 the chart lives on a job's page |
-| 16 | A75 a window of two weeks back and six ahead · A76 «fermo» = five working days without a trace · A77 five cases before a usual duration · A78 «Timeline» becomes «Registro» · A79 recently closed jobs stay on the line |
-| 17 | A80 the status text speaks of the work, not of him · A81 it starts from Monday · A82 closing the day is never required · A83 hours stated at the close are a note · A84 «first thing tomorrow» is said once |
-| 18 | A85 an occurrence is created when the app is opened · A86 weekly means a working day · A87 a yearly date moves off a weekend · A88 editing a routine changes what is to come · A89 the occurrence's title · A90 Cattura does not touch routines |
+| 01 | A1 `data-world` beside `data-theme` · A2 `data-theme` always stamped · A3 Verdetto is the absence of `data-world` · A4 the account wins over the device, once per successful read · A5 the picker on `/settings` · A6 Erg ships first as colours only · A7 the browser chrome colour from the registry · A91 below 640px «Impostazioni» is an icon · A91a `/settings` says where the theme is kept, in five ways · A92 a save that has waited twenty seconds says so · A93 the device remembers whose world it holds · A94 the person's own words that are mono today stay mono |
+| 02 | A8 the person's own words never take a costume's face or its capitals · A9 the sun on Oggi and the sign-in wall only · A10 the direction is pinned: no concept round · A11 costume faces via `next/font`, not preloaded, without the generated fallback · A95 from 1200px the home verdict is at least 22.5rem tall · A96 a sentence of the app that quotes a word of the person's dresses it like itself · A96a the strong rules reach every ruled list · A96b below 768px the header keeps Verdetto's tracking |
+| 03 | A12 the primary action is an armour plate in Fucina · A13 a surface may re-map tokens inside itself, its own surfaces included · A14 the gauge on Oggi only · A15 a chamfer is a pseudo-element, never a clip on the control · A16 night gold is champagne · A97 the two bare buttons of the unsaved-edits band stay rectangles · A97a from 1100px the home verdict is at least 21rem tall · A97b notes stay square |
+| 04 | A17 Parsec rounds, a control's radius being 1.25rem · A18 section numbers are CSS counters, hidden from assistive technology · A19 the sky everywhere, the orbits on Oggi from 1100px and on the sign-in wall from 1360px · A20 Parsec's label face stays mono · A98 a control drawn outside the shared components carries `data-cs="compact"` · A99 a day of the register is `data-cs="day"`, not a section · A99a the calendar's cells and the picker's cards stay square · A99b from 1100px the home verdict is at least 19rem tall |
+| 05 | A21 `start`/`stop` stay readable · A22 the manual entry is always a note · A23 old timer storage is cleaned at mount, and those lines stay · A24 no rules change · A100 the log list stays as it is · A101 the empty log names the control that fills it · A102 the empty Insights asks for hours, not sessions |
+| 06 | A25 «late» and «today» stay calendar facts · A26 «giorni lavorativi» always written out · A27 a holiday is a working day · A103 «giorni lavorativi» is a distance, «giorni di lavoro» the days he worked · A103a a row's due phrase stays one mono readout · A103b the decision rows of Oggi go side by side from 1024px |
+| 07 | A28 no backfill · A29 the reason attaches to the move · A30 the waiting chip is neutral · A31 the reason is a visible optional field in forms · A32 start and close are editable by hand · A33 creating records status, deadline and estimate as first facts · A104 back to «Da fare» on the day it started clears the start · A105 with no «Risentire il», a waiting task is chased from its due date or after the working days of the setting · A106 a step «In attesa» is not «il prossimo» · A107 «Nuovo task» has the waiting fields and the estimate · A108 «Iniziato il» and «Chiuso il» show even when empty; inverted or future dates are refused · A109 every row of «Storia» can be marked «Era un errore» · A110 what is to be chased has its own five rows on Oggi · A111 changing whom one waits for is the same wait · A111a a step's row says whom it waits for and since when · A111b «Non è ancora partito.» is not said of a task that has a start · A111c «Stima (ore)» is a text field · A111d «in attesa di» contracts with a leading article · A111e a task born «Fatto» has a close and no start · A111f a waiting thing whose deadline has come while he asked not to hear of it yet is said in Oggi's paragraph, not in its headline |
+| 08 | A34 stated and attributed hours kept apart · A35 a job with stated time gets no share · A36 shares rounded down to the quarter · A37 a job's hours split equally among its steps touched · A38 hours by tag, a job with two tags counting in full under each · A39 the `mark` log type · A40 PRODUCT.md principle 4 rewritten: stated hours are his word, shown to the quarter like the rest · A41 no month-against-month judgement · A112 a step set «In attesa» counts as work · A113 a `start` alone is not a fact · A114 the register shows every worked day · A115 the length of the working day applies to the whole history · A116 a duration typed by hand goes from 1 minute to 12 hours · A117 in the six months of Insights the bar is the worked days · A117a the empty Insights asks for a worked day |
+| 09 | A42 the AI never deletes or renames · A43 an unsure change is a question · A44 changes lead the review · A45 «pronto» with nobody named has an empty «chi» · A46 an AI estimate leans on closed jobs and says which · A118 a row is written only over the state it showed · A119 a step set to «Fatto» with open steps below it lists them, ticked · A120 a new task the notes date carries that day · A120a a step is spoken for once · A120b the cascade does not enter a job whose own status the same proposal changes · A120c a change of status is not also a log entry · A120d a step «In attesa» is one of the open steps a closing lists · A120e a move told in days comes back from the model as a number, and the app counts the date |
+| 10 | A47 ⌘K / Ctrl+K · A48 Enter sends in the box · A49 the box loses its state when closed · A50 the search reads titles only · A51 thirty calls an hour stay · A121 on `/capture` the key and the button put the caret in the notes field · A122 the open task is meant only by «questo» or a verb with no object · A123 one line in the box says what is sent · A124 the field is emptied only when everything was written · A124a closing the box while it reads cancels the request · A124b «Scrivi in archivio» ignores a held key and the first half second · A124c «Nessun task con queste parole.» only where the AI is not available · A124d on a phone Enter sends too · A124e below 640px the header's top row breaks once, after «Cattura» |
+| 11 | A52 three pictures, 1 MB each · A53 reduction keeps a screenshot legible · A54 no GIF · A55 dictation appends, never sends · A56 ChronoStep never keeps audio or pictures · A125 with text on the clipboard, only the text is pasted · A126 reading waits for the dictation to stop · A127 pictures stay as long as the text they go with · A128 a strip too long to be read is refused, not shrunk · A129 the two buttons follow the field · A130 of several files, the first that fit are attached · A130a dictated words are never cut · A130b with pictures attached, the timeout sentence names them |
+| 12 | A57 «recurring» = met twice on this device · A58 sixty terms · A59 two offers at most · A60 a guess is never saved by itself · A131 with the settings unread a request leaves without the vocabulary and says so · A132 an abbreviation he explained in an answer is offered at once · A133 a full list refuses and never drops · A134 an abbreviation read only in a picture is not offered · A135 «Come parli» is read-only for the demo account · A136 the offers outlive the proposal · A137 twice means in two different notes · A137a «Chiedimelo di nuovo» acts at once · A137b Enter in an offer's field adds the term · A137c the fallback when the API refuses the grown schema |
+| 13 | A61 seven measures · A62 a reply is a proposal or an answer · A63 default periods are stated; what is due starts from what is already late · A64 an answer is not stored · A138 a duration answers only about tasks the question names · A139 a named task and no period means its whole history · A140 «Un'altra domanda» keeps the text and selects it · A141 what is open or waiting is read today · A141a what nobody recorded is said, not filled in · A141b the archive the model sees says whom a step waits for · A141c what was told and could not be read is not replaced by an answer |
+| 14 | A65 no project link in the nav · A66 deleting a project never deletes a job · A67 a project is closed when it has at least one job and all its jobs are closed · A68 no steps, notes or estimate of its own; the one history it keeps is its deadline's · A142 an empty project's row stays under every filter · A144 on Oggi, a project past its deadline that only waits on others has a sentence of its own · A145 a project's estimate is held only against the hours of the jobs that have one · A147 «Task» is the active nav entry on a project's page · A147a with a project and no task, the list says «Non c'è ancora nessun task.» |
+| 15 | A70 the time axis is the calendar · A71 undated closures are a baseline · A72 no chart library · A73 two dated closures for the line, four started items for the bars · A74 the chart lives on a job's page and on a project's · A148 a closed job without two dated closures has no section · A149 «Andamento» runs the full width, under the description · A150 a bar's title stands above its bar · A151 a wait is hatched · A152 the sentence never repeats the verdict · A153 the dashed line is «in tutto» · A153a only a current deadline has a past · A153b every step at every level is an item · A153c the points are one Tab stop and the bars another · A153d the chart is at most 720px wide |
+| 16 | A75 a window of nine weeks: this one, two before, six after · A76 five working days without a worked day put a job under «Senza tracce» · A77 five cases before a usual duration · A78 «Timeline» becomes «Registro» in the nav, its route unchanged · A79 recently closed jobs stay on the line · A154 a week is crowded from three deadlines · A155 late projects, late steps and jobs to chase have their own rule in the verdict · A156 the drawing's odd cases · A157 the line turns into words below 768px · A158 one Tab stop per row · A158a a usual duration includes the days spent waiting · A158b a job «In corso» with no start is counted in one sentence |
+| 17 | A80 the status text speaks of the work, not of him · A81 it starts from Monday; on a Monday, from the one before · A82 closing the day is never required · A83 hours stated at the close are a note «Chiusura di giornata» · A84 «first thing tomorrow» is repeated until a day has been worked · A159 «uncovered» is a gap he can fill · A160 a close is remembered for ten calendar days · A161 the close page belongs to the day it was opened on · A162 the pasted text explains itself · A163 a closed day is read-only until «Riapri» · A163a a stated duration is added, never replaced · A163b with no task Oggi shows neither button · A163c the status text speaks of jobs, not of steps · A163d a job «In corso» or «In attesa» is in the text even when nothing touched it in the period |
+| 18 | A85 an occurrence is created when the app is opened · A86 weekly means a working day · A87 a yearly date moves off a weekend · A88 editing a routine changes what is to come · A89 the occurrence's title · A90 Cattura does not touch routines · A164 a routine created or resumed on a day of its cadence creates that day's occurrence · A165 three closed occurrences are enough to say what the others took · A166 occurrences stay out of the usual durations by tag · A167 «settimana del» names the Monday · A168 a recurrence told to Cattura becomes one job · A169 a changed cadence counts from the day after · A170 a new routine's dialog opens on «settimana», «lunedì» · A170a what could not be created is also said above «Ricorrenti» |
+| 19 | A69 the AI never moves a job between projects; it can file one that has none · A143 a proposed project left with no job is not written · A146 «che cosa scade» lists projects' deadlines too · A147b a reply that proposes only projects proposes nothing · A147c when a question names both tasks and a project, the tasks win · A147d a question about a project is a question about named tasks |
+| index | A171 the order of every page that several specs add to («Page order», below) · A172 the route of «Nel tempo» is `/over-time`; the modules stay `jobs.ts` and `JobLine` |
 
 ## Order and dependencies
 
 ```
 01 theme system ─► 02 Erg ─► 03 Fucina ─► 04 Parsec          (D29: themes first)
 05 timer removal ─► 06 working days ─► 07 dated facts ─► 08 worked days
-08 ─► 09 Cattura changes ─► 10 the box ─► 11 inputs
-                                  10 ─► 12 vocabulary
-                            09,10 ─► 13 questions
-07,08,09,13 ─► 14 projects ─► 15 progress chart ─► 16 jobs line ─► 17 rituals
-06,07,08 ─► 18 recurring
+06,07,08 ─► 09 Cattura changes ─► 10 the box ─► 11 inputs
+                            01,07,10 ─► 12 vocabulary
+                   06,07,08,09,10,12 ─► 13 questions
+06,07,08 ─► 14 projects ─► 15 progress chart ─► 16 over time ─► 17 rituals
+                                         13 ─► 16      10 ─► 17
+06,07,08,16 ─► 18 recurring
+09,10,12,13,14 ─► 19 projects in Cattura
 ```
 
-Run them in number order. Two orders may be swapped without harm: 11 and 12; 17 and 18.
-The themes (01–04) and the rest (05–18) do not depend on each other, but D29 puts the themes
-first, and rule R4 then applies from 05 on.
+Run them in number order. Two orders may be swapped without harm: 11 and 12; 17 and 18. A spec
+that names its «before» says «on the merge of the spec implemented before this one», never a
+number, so that a swap does not make it false.
+The themes (01–04) and the rest (05–19) do not depend on each other in their logic, but D29 puts
+the themes first: the two-row header of D45 is built by 01, the settings store of K4 too, and
+rule R4 then applies from 05 on.
+
+`npm test` at the end of the series, in this order: `test:dates` (with `workdays`) →
+`test:insights` → `test:verdicts` → `test:themes` → `test:facts` → `test:worked` → `test:search`
+→ `test:ask` → `test:projects` → `test:progress` → `test:jobs` → `test:status` → `test:routines`
+→ `test:capture` → `test:rules`. A spec that adds a suite places it by this list.
 
 ## Shared contracts
 
-A contract is named here once; a spec that uses it writes the same name, signature and file.
+A contract is named here once; a spec that uses it writes the same name, signature and file. The
+full signature, with its types, is in § 4 of the spec that introduces it.
 
 | # | Contract | File | Introduced | Used by |
 |---|---|---|---|---|
-| K1 | `WORLDS`, `WorldId`, `DEFAULT_WORLD`, `WORLD_META`, `readWorld(value): WorldId`, `APPEARANCE_BOOTSTRAP` | `src/lib/worlds.ts` | 01 | 02, 03, 04 |
-| K2 | The token names every world defines in both modes: `--ground --panel --sunken --line --line-strong --ink --ink-muted --good --good-field --warn --warn-field --bad --bad-field --inverse-ground --inverse-ink --focus --accent --shadow-panel`. World-private tokens (`--armour*`, `--gold`, `--radius-*`) are declared only by their world | `src/app/globals.css` | 01 (private: 03, 04) | every spec that draws |
-| K3 | Component classes `cs-verdict`, `cs-label`, `cs-control`, `cs-ornament`; hooks `data-cs="header|wordmark|nav|verdict|dateline|section|rows|marker|auth|dialog|title|button|field|note"`, `data-size`, `data-variant`, `data-ornament`. **A label is never `font-mono`; a figure always is** | `globals.css`, components | 01 (ornament: 03) | every spec that draws |
-| K4 | `UserSettings { userId; world?; remindAfterDays?; workdayMinutes?; vocabulary?; mutedTerms?; updatedAt }`; `useSettings(): SettingsStore`; collection `userSettings/{uid}` | `src/lib/types.ts`, `src/hooks/useSettings.tsx` | 01 | 07, 08, 12 |
-| K5 | `Course { startedOn?; closedOn?; waitingFor?; waitingSince?; remindOn?; estimateMinutes?; estimateBy? }` on `Task` and `Step`; `StepStatus` gains `blocked`; the label of `blocked` is «In attesa» | `src/lib/types.ts` | 07 | 08, 09, 13–18 |
-| K6 | `Change { id; userId; taskId; stepId?; field; from; to; at; day; reason?; correction?; via }`; collection `changes`; only `correction` may be updated | `src/lib/types.ts`, `firestore.rules` | 07 | 08, 09, 13, 15, 17 |
-| K7 | `deriveFacts(before, patch, context): FactEffects`; `readHistory(course, changes, today): HistoryReading`; `isDueToChase(course, today, remindAfterDays)`; in the store, `writeWithFacts(db, userId, target, patch, other, context)` — **the only way a status, a deadline or an estimate is written** | `src/lib/facts.ts`, `src/hooks/useTaskStore.tsx` | 07 | 09, 13, 15, 18 |
-| K8 | `WorkFact`; `collectWorkFacts(workLogs, changes)` | `src/lib/worked.ts` | 08 | 13, 16, 17 |
-| K9 | `Hours { stated; attributed }`; `Worked { byDay; byTask; byStep; uncovered }`; `buildWorked(facts, workLogs, logDurations, workdayMinutes)`; `workedInScope(worked, inScope)`; `formatHours(hours)`; `useWorked()` — **no page computes an hour total another way** | `src/lib/worked.ts`, `src/hooks/useWorked.ts` | 08 | 09, 13, 14, 16, 17, 18 |
-| K10 | `isWorkday`, `workdaysBetween(from, to)`, `workdaysSpan(from, to)`, `addWorkdays(day, n)`, `workdayOnOrAfter`, `workdayOnOrBefore`, `readDue(due, today): DueReading`, `describeDue(due, today)` | `src/lib/workdays.ts` | 06 | 07, 08, 13–18 |
-| K11 | `TaskStoreSnapshot` grows by one member per spec that adds a collection: `changes` (07), `projects` (14), `lastClose` (17), `routines` (18). Every member is read from the server and belongs to the account it was read for | `src/hooks/useTaskStore.tsx` | 07 | 14, 17, 18 |
-| K12 | `CapturePlan { summary; changes; tasks; additions; logs; unclear }` (+ `projects` in 14); `CaptureChangeDraft`; `normalizeCapturePlan(raw, context, today)`; `CaptureContextPayload` (+ `closed` 09, `focusTaskId` 10, `vocabulary` 12); `buildCapturePayload(tasks, steps, workLogs, worked, …)`; the reply's extra members `terms` (12), `query` (13) | `src/lib/aiCapture.ts`, `src/lib/aiPrompt.ts` | 09 | 10–14 |
+| K1 | `WORLDS`, `WorldId`, `DEFAULT_WORLD`, `WORLD_META`, `readWorld(value): WorldId`, `APPEARANCE_BOOTSTRAP`, `worldAfterRead(input): WorldId`, `whereWorldIsKept(input): WorldKept` | `src/lib/worlds.ts` | 01 | 02, 03, 04 |
+| K2 | The token names every world defines in both modes: `--ground --panel --sunken --line --line-strong --ink --ink-muted --good --good-field --warn --warn-field --bad --bad-field --inverse-ground --inverse-ink --focus --accent --shadow-panel`. World-private tokens are declared only by their world: Fucina `--armour --armour-ink --armour-muted --armour-line --armour-sunken --gold --chamfer --notch`; Parsec `--radius-control --radius-field --radius-panel --ring-gap` | `src/app/globals.css` | 01 (private: 03, 04) | every spec that draws |
+| K3 | Component classes `cs-verdict`, `cs-label`, `cs-control`, `cs-ornament` (03); hooks `data-cs="header|wordmark|nav|verdict|dateline|section|rows|marker|auth|dialog|title|button|field|note"`, `compact` and `day` (04), `data-size`, `data-variant`, `data-ornament`, `data-part`; `WorldOrnament` (03), whose rules name the place as well as the drawing. **A label is never `font-mono`; a figure always is.** Words over a list take `cs-label`; hints and keys take `cs-control`; a sentence takes `font-prose`; only the figure or the date inside them is `font-mono`. The person's own words never take a costume's face or its capitals (A8, A94) | `globals.css`, components | 01 (ornament: 03; `compact`, `day`: 04) | every spec that draws |
+| K4 | `UserSettings { userId; world?; remindAfterDays?; workdayMinutes?; vocabulary?; mutedTerms?; updatedAt }`; `useSettings(): SettingsStore` — `settings`, `isLoaded`, `loadError`, `canSave`, `retry()`, `save(patch)`, which takes the patch into `settings` when it succeeds, `addToList(field, entry)`, and from 12 `revise(change)`; collection `userSettings/{uid}`. A list is changed with `addToList` or `revise`, never with `save` | `src/lib/types.ts`, `src/hooks/useSettings.tsx` | 01 (`revise`: 12) | 07, 08, 12, 16, 17 |
+| K5 | `Course { startedOn?; closedOn?; waitingFor?; waitingSince?; remindOn?; estimateMinutes?; estimateBy? }` on `Task` and `Step`; `StepStatus` gains `blocked`; the label of `blocked` is «In attesa» | `src/lib/types.ts` | 07 | 08, 09, 13–19 |
+| K6 | `Change { id; userId; taskId; stepId?; field; from; to; at; day; reason?; correction?; via: "hand" \| "capture" \| "routine"; cause?: "created" \| "cascade" }`; from 14 `taskId?` and `projectId?`, exactly one of the two; collection `changes`; only `correction` may be updated | `src/lib/types.ts`, `firestore.rules` | 07 (projects: 14) | 08, 09, 13, 14, 15, 17, 18 |
+| K7 | `deriveFacts(before, patch, context): FactEffects`; `creationRecords(userId, taskId, stepId, patch, context)`; `dueMoves(changes): DueMove[]`; `waitingStretches(changes, today): WaitingStretch[]`; `readHistory(course, changes, today): HistoryReading`; `isDueToChase(course, today, remindAfterDays)`; `ofWhom(who)`; `parseEstimate(typed)`. In the store: `writeWithFacts(db, userId, target, patch, other, context)`, `createWithFacts(db, userId, kind, data, patch, context): Promise<string>`, `startTaskFromStep`, `completeAncestorSteps`, `completeTask`, `settleAboveStep`, `flagChange(id, correction)` — **the only way a status, a deadline or an estimate is written**; from 14 the target may be a project. `ChangeHistory`, the «Storia» of a task and of a project | `src/lib/facts.ts`, `src/hooks/useTaskStore.tsx`, `src/components/ChangeHistory.tsx` | 07 | 08, 09, 13, 14, 15, 17, 18, 19 |
+| K8 | `WorkFact`; `collectWorkFacts(workLogs, changes)` | `src/lib/worked.ts` | 08 | only through K9 |
+| K9 | `Hours { stated; attributed }`; `WorkedTotal`; `Worked { byDay; byTask; byStep; uncovered }`; `buildWorked(facts, workLogs, logDurations, workdayMinutes)`; `WorkedScope = (day, taskId) => boolean`; `workedInScope(worked, inScope)`; `totalInScope(worked, inScope)`; `tagsOfDay(tasks, workLogs)`; `workedByTag(worked, tagsOf, inScope?)`; `estimateOf(task, steps)`; `formatHours(hours?)`; `useWorked(): Worked & { workdayUnread }` — **no page computes an hour total another way** | `src/lib/worked.ts`, `src/hooks/useWorked.ts` | 08 | 09, 13–19 |
+| K10 | `isWorkday`, `workdaysBetween(from, to)`, `workdaysSpan(from, to)`, `addWorkdays(day, n)`, which only goes forward, `shiftDay(day, days)`, `workdayOnOrAfter`, `workdayOnOrBefore`, `readDue(due, today): DueReading`, `describeDue(due, today)`. In `dates.ts`: `beforeDay(preposition, day)` for the word before a date set as a figure, `withArticle(preposition, date)` for a whole string, `parseHours(typed): number \| null \| undefined`, whose bounds are the caller's (07); `logTimestamp(dayKey, now)` (moved there by 08) | `src/lib/workdays.ts`, `src/lib/dates.ts` | 06 (`dates.ts`: 07, 08) | 07–09, 13–19 |
+| K11 | `TaskStoreSnapshot` grows by one member per spec that adds a collection: `changes` (07), `projects` (14), `lastClose` (17, from the collection `days`), `routines` (18). Every member is read from the server, in the one `Promise.all` of the archive, and belongs to the account it was read for | `src/hooks/useTaskStore.tsx` | 07 | 14, 17, 18 |
+| K12 | `CapturePlan { summary; changes; tasks; additions; logs; unclear }` (+ `projects` in 19); `CaptureChangeDraft`; `normalizeCapturePlan(raw, context, today)`; `changePatch`, `closingSteps`, `stillAsShown`, `unwritableCount`, `closedByCascade`; `CaptureContextPayload` (+ `closed` 09, `focusTaskId` 10, `vocabulary` 12, `projects` 19); `buildCapturePayload(tasks, steps, workLogs, worked, focusTaskId?, vocabulary?, projects?)`, its arguments added in this order by 10, 12 and 19, cut to the `MAX_CONTEXT_*` limits before sending; the reply's extra members `terms` (12) and `query` (13). Prompt rules: 13 changes, 14 what the words mean, 15 a moved deadline, 16 the estimate (09); 17 the vocabulary (12); 18 questions (13); 19 projects (19); the rules on asking always come last and are renumbered by whoever adds one | `src/lib/aiCapture.ts`, `src/lib/aiPrompt.ts` | 09 | 10–13, 19 |
+| K13 | `CaptureFlow`; `useCapture(options?: CaptureOptions)`; `captureWrites`; `CaptureBox({ onClose, focusTaskId })`; `useCaptureBox()`; `OpenCaptureButton`; `searchJobs(query, tasks, steps, limit = 6): SearchHit[]`; `Dialog`'s `initialFocusRef`; `Button`'s `compact`. `CaptureFlow` gains `images` and `dictation` (11), `termOffers` (12), `answer` (13) | `src/hooks/useCapture.ts`, `src/lib/capturePending.ts`, `src/components/CaptureBox.tsx`, `src/components/AppShell.tsx`, `src/lib/search.ts` | 10 | 11, 12, 13, 17, 19 |
+| K14 | `Query`; `readQuery(raw, owned: OwnedIds, today): Query \| "unsupported" \| null`; `tasksInScope(query, tasks)`; `dueItems(tasks, steps, from, to): DueItem[]`; `computeAnswer(query, data)`; `readQuestion(raw, unclear, data)`; `describeScope(query, tasks, today)`; `proposesWriting(raw)`; the component `DiaryAnswer` | `src/lib/ask.ts`, `src/lib/aiInterview.ts` | 13 | 16 (`dueItems`), 19 |
+| K15 | `Project`; `ProjectCourse`; `readProjectCourse(project, tasks, steps, worked, today)`; `waitsOnly(course)`; `OpenProject`; `openProjects(projects, tasks, steps, worked, today)` | `src/lib/types.ts`, `src/lib/projects.ts` | 14 | 15, 16, 17, 19 |
+| K16 | `weekStart(day)`; `typicalDurations(tasks)` | `src/lib/jobs.ts` | 16 | 17, 18 |
 
 Rules shared by more than one spec: `taskOwnedAfter(taskId)` (07; steps use it from 18),
-`projectOwnedAfter(projectId)` (14), `validSettings(data)` (01; extended by 07, 08, 12).
+`projectOwnedAfter(projectId)` (14), `validSettings(data)` (01; extended by 07, 08, 12),
+`validNewChange(data)` (07; a project as its target from 14). `Verdict.tsx` exports `Runs` for a
+`Run[]` outside a verdict (07; used by 15 and 16).
 
 ## State
 
-| Spec | Size | Model · effort | Status | Production step that remains after the merge |
-|---|---|---|---|---|
-| [01 theme system](./01-theme-system.md) | L | Opus · medium | to do | Owner: `firebase deploy --only firestore:rules` **before** the merge |
-| [02 Erg](./02-erg.md) | M | Fable · medium | to do | — |
-| [03 Fucina](./03-fucina.md) | M | Fable · medium | to do | — |
-| [04 Parsec](./04-parsec.md) | M | Fable · medium | to do | — |
-| [05 timer removal](./05-timer-removal.md) | M | Opus · medium | to do | Owner: stop any session running on the live site before the merge |
-| [06 working days](./06-working-days.md) | M | Opus · medium | to do | — |
-| [07 dated facts](./07-facts.md) | L | Opus · medium | to do | Owner: rules **before** the merge |
-| [08 worked days](./08-worked-days.md) | L | Opus · medium | to do | Owner: rules before the merge |
-| [09 Cattura changes](./09-capture-changes.md) | L | Opus · high | to do | Owner: the first real sentence on the live site |
-| [10 the box](./10-capture-box.md) | L | Opus · medium | to do | — |
-| [11 inputs](./11-capture-inputs.md) | M | Opus · medium | to do | Owner, **in the session**: one sentence dictated with a real microphone |
-| [12 vocabulary](./12-vocabulary.md) | M | Opus · medium | to do | Owner: rules before the merge |
-| [13 questions](./13-ask.md) | L | Opus · medium | to do | — |
-| [14 projects](./14-projects.md) | L | Opus · medium | to do | Owner: rules before the merge |
-| [15 progress chart](./15-progress-chart.md) | L | Fable · medium | to do | — |
-| [16 jobs line](./16-jobs-line.md) | L | Fable · medium | to do | — |
-| [17 rituals](./17-rituals.md) | L | Opus · medium | to do | Owner: rules before the merge |
-| [18 recurring](./18-recurring.md) | L | Opus · medium | to do | Owner: rules before the merge |
+Every spec was re-read on 2026-12-25 against the code of that day: one reader per spec and one
+across them, every finding checked on the code before it was taken, every doubt asked. The
+column says how many findings were taken and how many choices the spec gained.
 
-When a spec is implemented its row leaves this table in the same commit; a production step that
-is still to do stays here, alone, until it is done.
+| Spec | Size | Model · effort | Status | The owner's steps, and when |
+|---|---|---|---|---|
+| [01 theme system](./01-theme-system.md) | L | Opus · medium | to do · re-read: 15 findings, 5 choices | **Before** the merge: `firebase deploy --only firestore:rules`. After it: choose Erg on the live site, reload, open a second device |
+| [02 Erg](./02-erg.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
+| [03 Fucina](./03-fucina.md) | M | Fable · medium | to do · re-read: 19 findings, 3 choices | — |
+| [04 Parsec](./04-parsec.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
+| [05 timer removal](./05-timer-removal.md) | M | Opus · medium | to do · re-read: 28 findings, 3 choices | **Before** the merge: stop or save any session on the live site, in each browser he uses |
+| [06 working days](./06-working-days.md) | M | Opus · medium | to do · re-read: 18 findings, 3 choices | — |
+| [07 dated facts](./07-facts.md) | L | Opus · medium | to do · re-read: 29 findings, 14 choices | **Before** the merge: the rules. After it: move one deadline on the live site and read «Storia» |
+| [08 worked days](./08-worked-days.md) | L | Opus · medium | to do · re-read: 24 findings, 7 choices | **Before** the merge: the rules. After it: mark a task on the live site and set the length of his day |
+| [09 Cattura changes](./09-capture-changes.md) | L | Opus · high | to do · re-read: 26 findings, 8 choices | After the merge: the first real sentence on the live site |
+| [10 the box](./10-capture-box.md) | L | Opus · medium | to do · re-read: 22 findings, 9 choices | — |
+| [11 inputs](./11-capture-inputs.md) | M | Opus · medium | to do · re-read: 22 findings, 8 choices | **In the session**: one sentence dictated with a real microphone. After the merge: one real screenshot pasted on the live site |
+| [12 vocabulary](./12-vocabulary.md) | M | Opus · medium | to do · re-read: 21 findings, 10 choices | **Before** the merge: the rules |
+| [13 questions](./13-ask.md) | L | Opus · medium | to do · re-read: 30 findings, 7 choices | — |
+| [14 projects](./14-projects.md) | L | Opus · medium | to do · re-read: 31 findings and 10 choices, shared with 19 | **Before** the merge, and only in that order: the rules |
+| [15 progress chart](./15-progress-chart.md) | L | Fable · medium | to do · re-read: 26 findings, 10 choices | — |
+| [16 over time](./16-jobs-line.md) | L | Fable · medium | to do · re-read: 23 findings, 7 choices | — |
+| [17 rituals](./17-rituals.md) | L | Opus · medium | to do · re-read: 28 findings, 9 choices | **Before** the merge: the rules. After it: close a day on the live site and read Oggi the next working morning |
+| [18 recurring](./18-recurring.md) | L | Opus · medium | to do · re-read: 30 findings, 8 choices | **Before** the merge: the rules. After it: create a weekly routine for today on the live site |
+| [19 projects in Cattura](./19-projects-capture.md) | M | Opus · medium | to do · cut from 14 in the re-reading (D56) | — |
+
+When a spec is implemented its row leaves this table in the same commit; an owner's step that is
+still to do stays here, alone, until it is done. Wherever a rules change is deployed before a
+merge it is not a courtesy: every collection is read in the one `Promise.all` of the archive, so
+with the old rules the new code cannot load any screen.
 
 ## Rules of the series
 
@@ -171,7 +220,9 @@ is still to do stays here, alone, until it is done.
   session stops and asks the owner, and the answer is written here as a decision before the code.
 - **R4 · Every screen a spec adds or changes is captured in every world that exists when it is
   implemented**, light and dark — at least its first viewport in each, and in full in Verdetto.
-  A world that the change breaks blocks the commit like any anomaly.
+  A world that the change breaks blocks the commit like any anomaly. New headers, lists, fields
+  and notes carry the `data-cs` hook of K3: without it no costume dresses them; a control drawn
+  outside `Button` and `controls.tsx` carries `data-cs="compact"`.
 - **R5 · Every spec that draws runs with the `impeccable` skill**: the craft floor before the
   first UI edit, the detector once on the changed files, the finish reviewer with the captures,
   the documenter for DESIGN.md told **merge**. Specs 02–04 pin their direction; the others extend
@@ -182,11 +233,51 @@ is still to do stays here, alone, until it is done.
   order does not matter, and is verified on the live project with a harmless `update`, repeated
   until the answer is stable — never with a delete (AGENTS.md → Tooling traps).
 - **R8 · The assets of this folder are temporary.** `assets/worlds-mock.html` is deleted by spec
-  04, `assets/progress-sketches.svg` by spec 15.
+  04, `assets/progress-sketches.svg` by spec 15; each rewrites this rule for what is left.
 - **R9 · The session that implements the last spec left deletes this index and the folder**, and
-  says in CLAUDE.md that the series is complete.
+  says in CLAUDE.md that the series is complete. Specs 17, 18 and 19 all carry the instruction,
+  because any of them may be the last.
+- **R10 · A spec that sends the model something new** (a field of the archive, a picture, the
+  vocabulary, the projects) updates in the same commit the sentence under the notes field of
+  Cattura and the list of SETUP.md § 6.4, which promise «this and nothing else».
+- **R11 · CLAUDE.md does not grow with the series.** «Latest» holds the current spec only: the
+  session moves the entry before it into a guide or deletes it. CLAUDE.md ends each session no
+  longer than it began, except for «Main modules» and «Tests».
+- **R12 · Lists that name every suite, route or component are updated by whoever adds one.** A
+  new suite: WORKFLOW.md § 3, AGENTS.md → Commands, README.md and CLAUDE.md → Tests. A new
+  route: `scripts/screenshots.mjs` and the page list of WORKFLOW.md § 3. A new data shape:
+  README.md. A new component: the documenter refreshes `.impeccable/design.json`.
 
-## Read before the first implementation
+- **R13 · The real-call server is one** (D34, D44). Every phase of a verification runs on the
+  server of WORKFLOW.md § 3, started with the fake key and with `AI_ALLOWED_EMAILS` naming the
+  seed's account, so that `.env` does not decide who is let in:
+  `ANTHROPIC_API_KEY=sk-ant-fake AI_ALLOWED_EMAILS=demo@chronostep.local NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev`.
+  For the real calls alone the session stops it and starts the same command without
+  `ANTHROPIC_API_KEY=…`: Next reads the key from `.env`, which the session never opens. It stops
+  that server right after the last call, writes down the seconds of each call, and reports their
+  number in the artifact — thirty at most per session, on invented notes. Specs 09–13 and 19 make
+  real calls; no other spec does.
 
-`/pianifica rileggi doc/spec/compagno` in a new session: whoever wrote these specs cannot refute
-them with fresh eyes.
+## Page order
+
+Several specs add to the same page; none of them owns its order. This is the order at the end
+of the series, and a spec places what it adds by it.
+
+| Page | Top to bottom |
+|---|---|
+| Header (D45) | Row 1: brand · «Cattura» with its key (10) · mode · «Impostazioni» · e-mail · «Esci»; below 640px, from spec 10 on, it breaks once after «Cattura». Row 2: Oggi · Task · Nel tempo (16) · Registro · Report · Insights · Cattura |
+| Oggi | Errors (the read, the recurring tasks) · the verdict with [Scrivi che cosa è successo (10), Chiudi la giornata (17), Punto della situazione (17)] · the decisions · the rest |
+| A task | Title · one line «in *progetto* · ricorrente: …» (14, 18) · the verdict with [Ci ho lavorato oggi (08), Modifica, Punto della situazione (17), Elimina] · description · «Andamento», full width (15) · Step beside Work log · «Storia», full width (07) |
+| A project (14) | Title · the verdict with [Aggiungi un task, Modifica, Punto della situazione (17), Elimina] · description · «Andamento» (15) · its tasks · «Storia» |
+| Task list | Projects by title (14) · «Senza progetto» (14) · «Ricorrenti» (18), which no filter touches |
+| Impostazioni | Modalità · Tema (01) · Lavoro (07, 08) · Come parli (12) |
+| A proposal of Cattura | «Cambia» (09) · «Progetti nuovi» (19) · the new tasks · the additions · the log · «Da sapere» · the buttons · «Parole nuove» (12) |
+| An answer of Cattura (13) | The verdict, which is the answer · its rows · the sentence that says what was counted · «Un'altra domanda» · «Parole nuove» (12) |
+
+## Re-read on 2026-12-25
+
+`/pianifica rileggi doc/spec/compagno` was run in a new session, on the code at `d385b49`:
+eighteen readers, one per spec, and one across them; every finding checked on the code before it
+was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
+is re-read again only if it changes shape — a spec rewritten or added. The next step is
+`/implementa doc/spec/compagno/01-theme-system.md`.
