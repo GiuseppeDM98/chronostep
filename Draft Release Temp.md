@@ -16,7 +16,7 @@
 
 ## ✨ New Features
 
-- Added **Cattura**, a new section that turns written notes into work. Paste anything — a mail, a list, two lines scribbled in a hurry — and it comes back as tasks with their fields filled in, steps broken out and nested under them, steps attached to a task you already have, and entries for the work log. "Yesterday, two hours on the catalogue review" creates the task *and* files the two hours against it. Nothing is saved until you say so: every proposed line arrives ticked, editable in place, and can be dropped — dropping a step drops what is nested under it. Durations get called out separately, because a note claiming two hours counts in the monthly report exactly like two hours you timed. Needs an Anthropic API key to be configured; without one, or on an account that is not on the allowed list, the section says so plainly and offers nothing to click. The rest of the app is unaffected either way.
+- Added **Cattura**, a new section that turns written notes into work. Paste anything — a mail, a list, two lines scribbled in a hurry — and it comes back as tasks with their fields filled in, steps broken out and nested under them, steps attached to a task you already have, and entries for the work log. "Yesterday, two hours on the catalogue review" creates the task *and* files the two hours against it. Nothing is saved until you say so: every proposed line arrives ticked, editable in place, and can be dropped — dropping a step drops what is nested under it. Durations get called out separately, because a note claiming two hours counts in the monthly report exactly like two hours you timed. Needs an Anthropic API key to be configured; without one, or on an account that is not on the allowed list, the section says so plainly and offers nothing to click. When the Anthropic account is the problem — no credit left, a billing issue, the monthly spend cap reached — the section says so instead of showing a bare error number. The rest of the app is unaffected either way.
 - Added an opening verdict to every screen: a sentence stating how things actually stand, with the figures inside it, in place of a grid of counters. It is computed from your data and will tell you when things are going badly.
 - Added a "what to pick up next" list on the home screen, showing only what is live — overdue first, then due today — each with the time already spent on it.
 - Added a live work-session timer with an HH:MM:SS readout. It starts from any step, follows you across the app, and can be stopped from any page.
@@ -68,7 +68,7 @@
 - Fixed a flaw that let any signed-in user take over or delete another user's tasks, steps and work logs if they knew a document id — and document ids appear in shared URLs.
 - Blocked injecting steps and work logs into another user's task.
 - Sign-in errors no longer reveal whether an email address has an account.
-- Removed 21 dependency vulnerabilities, 3 of them critical, by dropping the unused `firebase-admin` package and upgrading Next.js from 14.1.0 to 16.3.3.
+- Removed 21 dependency vulnerabilities, 3 of them critical, by dropping the unused `firebase-admin` package and upgrading Next.js from 14.1.0. This release ships Next.js 16.4.6 and Firebase 13, with no known advisories.
 
 ## 📚 Documentation
 

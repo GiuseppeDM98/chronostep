@@ -29,6 +29,7 @@ import {
   buildCaptureUserMessage,
   type CaptureContextPayload,
 } from "../../../../lib/aiPrompt";
+import { DeadlineError, describeRejection, readPlanReply, withDeadline, type PlanReading } from "../../../../lib/aiReply";
 
 export const runtime = "nodejs";
 
@@ -41,19 +42,41 @@ export const runtime = "nodejs";
  */
 export const maxDuration = 60;
 
-const MODEL = "claude-opus-5";
+/**
+ * How long this route waits for Claude, retries included, in milliseconds — below `maxDuration` on
+ * purpose.
+ *
+ * Left to the SDK (ten minutes per attempt), the wait never ended before Vercel killed the
+ * function: the user got a sentence about nothing in particular and the log got no line at all.
+ * Giving up ourselves a few seconds early turns that into an error this route describes and logs.
+ * It is one clock around the whole call (`withDeadline`), so the SDK's retries stay on: a refusal
+ * that comes back in a second can be tried again when the pause it asks for fits, and a slow answer
+ * cannot.
+ */
+const CLAUDE_TIMEOUT_MS = 50_000;
+
+const MODEL = "claude-opus-5-6";
 
 /**
- * `medium` rather than the default `high`.
+ * `medium`, stated rather than left to the default.
  *
  * Turning notes into tasks is extraction with a little judgement, not a hard reasoning problem, and
  * the difference the top of the range makes here is small while the latency it costs is spent
- * inside a sixty-second window that also has to hold the network round trip.
+ * inside a sixty-second window that also has to hold the network round trip. It is written out
+ * because the default is not the same on every model, and a change of model should not quietly
+ * change how long a request takes.
  */
 const EFFORT = "medium";
 
-/** Enough for twenty tasks with their outlines; the schema keeps the response from sprawling. */
-const MAX_TOKENS = 8000;
+/**
+ * Room for twenty tasks with their outlines, twice over.
+ *
+ * The model's thinking counts toward this limit even though it is never returned, and so can
+ * output that was generated and then discarded while fitting the schema. A limit sized to the
+ * visible answer alone cuts long proposals off; the schema, not this number, is what keeps the
+ * response from sprawling.
+ */
+const MAX_TOKENS = 16000;
 
 // ─── Access ──────────────────────────────────────────────────────────────────
 
@@ -167,49 +190,33 @@ const readRequest = (body: unknown): CaptureRequest | string => {
 /**
  * Ask Claude for a plan.
  *
- * The response format is pinned by a JSON schema, so the first text block is guaranteed to be valid
- * JSON — but "guaranteed" is only true when the model got to finish, which is why `stop_reason` is
- * read before the text is.
+ * The response format is pinned by a JSON schema; what a reply is worth once it is back —
+ * including the replies that did not get to finish — is decided by `readPlanReply`.
  *
  * @returns The parsed response, or a message explaining why there isn't one.
  */
 const askForPlan = async (
   client: Anthropic,
   request: CaptureRequest,
-): Promise<{ plan: unknown } | { error: string; status: number }> => {
-  const response = await client.messages.create({
-    model: MODEL,
-    max_tokens: MAX_TOKENS,
-    system: buildCaptureSystemPrompt(request.today),
-    output_config: {
-      effort: EFFORT,
-      format: { type: "json_schema", schema: CAPTURE_JSON_SCHEMA },
+  signal: AbortSignal,
+): Promise<PlanReading> => {
+  const response = await client.messages.create(
+    {
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      system: buildCaptureSystemPrompt(request.today),
+      output_config: {
+        effort: EFFORT,
+        format: { type: "json_schema", schema: CAPTURE_JSON_SCHEMA },
+      },
+      messages: [
+        { role: "user", content: buildCaptureUserMessage(request.notes, request.context) },
+      ],
     },
-    messages: [
-      { role: "user", content: buildCaptureUserMessage(request.notes, request.context) },
-    ],
-  });
+    { signal },
+  );
 
-  if (response.stop_reason === "max_tokens") {
-    return {
-      status: 502,
-      error: "Le note producevano più di quanto ci stia in una risposta. Provane un pezzo per volta.",
-    };
-  }
-  if (response.stop_reason === "refusal") {
-    return { status: 502, error: "Claude si è rifiutato di leggere queste note." };
-  }
-
-  const textBlock = response.content.find((block) => block.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    return { status: 502, error: "Claude ha risposto senza testo." };
-  }
-
-  try {
-    return { plan: JSON.parse(textBlock.text) };
-  } catch {
-    return { status: 502, error: "La risposta di Claude non era leggibile." };
-  }
+  return readPlanReply(response);
 };
 
 /** Turn an SDK failure into a status and a sentence the user can act on. */
@@ -217,14 +224,32 @@ const describeApiError = (error: unknown): { status: number; message: string } =
   if (error instanceof Anthropic.AuthenticationError) {
     return { status: 500, message: "La chiave della Claude API non è valida." };
   }
-  if (error instanceof Anthropic.RateLimitError) {
-    return { status: 429, message: "Claude è sotto pressione. Riprova fra un minuto." };
+  // Our own clock, or the SDK's. Before the connection branch, because the SDK's timeout is a kind
+  // of connection error. The sentence offers both remedies because the clock cannot tell a long
+  // answer from retries that ran out of time (a 429 asking to wait longer than we can).
+  if (error instanceof DeadlineError || error instanceof Anthropic.APIConnectionTimeoutError) {
+    return {
+      status: 504,
+      message: "Claude non ha risposto in tempo. Riprova; se succede ancora, prova con meno note per volta.",
+    };
   }
   if (error instanceof Anthropic.APIConnectionError) {
-    return { status: 502, message: "Non sono riuscito a raggiungere Claude." };
+    return { status: 502, message: "Non sono riuscito a raggiungere Claude. Riprova fra poco." };
   }
   if (error instanceof Anthropic.APIError) {
-    return { status: 502, message: `Claude ha risposto con un errore (${error.status}).` };
+    // `error.error` is the response body as the API sent it; the SDK types it loosely because the
+    // set of error codes grows.
+    const body = error.error as { error?: { details?: { error_code?: unknown } } } | undefined;
+    const code = body?.error?.details?.error_code;
+    return {
+      status: error.status === 429 ? 429 : 502,
+      message: describeRejection({
+        status: error.status,
+        type: error.type,
+        code: typeof code === "string" ? code : null,
+        message: error.message,
+      }),
+    };
   }
   return { status: 500, message: "Qualcosa è andato storto mentre leggevo le note." };
 };
@@ -289,7 +314,11 @@ export async function POST(request: Request) {
   if (typeof parsed === "string") return fail(400, parsed);
 
   try {
-    const result = await askForPlan(new Anthropic({ apiKey }), parsed);
+    const client = new Anthropic({ apiKey });
+    const result = await withDeadline(
+      (signal) => askForPlan(client, parsed, signal),
+      CLAUDE_TIMEOUT_MS,
+    );
     if ("error" in result) return fail(result.status, result.error);
     // Returned raw on purpose: the ownership checks belong on the client, where the account's real
     // task and step ids are. See normalizeCapturePlan in src/lib/aiCapture.ts.

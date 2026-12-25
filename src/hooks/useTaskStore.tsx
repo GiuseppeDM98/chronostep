@@ -288,7 +288,7 @@ export type TaskStore = TaskStoreState & {
   createWorkLog: (input: CreateWorkLogInput) => Promise<void>;
   updateWorkLog: (id: string, input: UpdateWorkLogInput) => Promise<void>;
   deleteWorkLog: (id: string) => Promise<void>;
-  /** Write a whole reviewed capture plan. Never throws: it reports what landed and what did not. */
+  /** Write a whole reviewed capture plan. Once writing has begun it reports what landed and what did not, rather than rejecting. */
   applyCapturePlan: (plan: CapturePlan) => Promise<CaptureWriteResult>;
   refresh: () => Promise<void>;
 };
@@ -338,7 +338,7 @@ const useTaskStoreState = (): TaskStore => {
    * this adds is a sentence the user can read instead of a permission error from a database.
    */
   const ensureCanWrite = useCallback(() => {
-    const uid = ensureCanWrite();
+    const uid = ensureUserId();
     if (isDemoAccount(user?.email)) {
       throw new Error(READ_ONLY_MESSAGE);
     }
@@ -696,7 +696,7 @@ const useTaskStoreState = (): TaskStore => {
    * Two things separate this from calling `createTask` and `createStep` in a loop, and both are the
    * reason it exists. It refreshes ONCE at the end — every individual create re-reads the whole
    * account, so a plan of three tasks and twelve steps would have cost fifteen full re-reads. And
-   * it never throws: a plan is many independent writes with no transaction around them, so the
+   * once writing has begun it never rejects: a plan is many independent writes with no transaction around them, so the
    * honest report is which ones landed, not a single rejection that leaves the user guessing how
    * far it got.
    */

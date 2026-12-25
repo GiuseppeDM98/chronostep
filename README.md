@@ -3,8 +3,8 @@
 **An operational diary: tasks, nested steps, and the time you actually spent.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Next.js](https://img.shields.io/badge/Next.js-16.3.3-black)](https://nextjs.org/)
-[![Firebase](https://img.shields.io/badge/Firebase-11-orange)](https://firebase.google.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black)](https://nextjs.org/)
+[![Firebase](https://img.shields.io/badge/Firebase-13-orange)](https://firebase.google.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
 
 ![Oggi](docs/screenshots/oggi-chiaro.png)
@@ -79,7 +79,7 @@ log. The home screen opens on something overdue, which is the point.
 
 ## Quick start
 
-You need Node.js 20+ and a Firebase project ([free plan](https://firebase.google.com/pricing)).
+You need Node.js 24.12+ and a Firebase project ([free plan](https://firebase.google.com/pricing)).
 
 ```bash
 git clone https://github.com/GiuseppeDM98/chronostep.git
@@ -119,7 +119,7 @@ npm run test:rules    # 47 checks on the rules, in the emulator
 npm run test:dates    # 15 checks × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news
-npm run test:capture  # what gets rejected out of what the AI answers, and how the outline resolves
+npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence
 ```
 
 `test:rules` tries the attacks (a second account attempting to read, hijack or delete the first
@@ -207,6 +207,7 @@ chronostep/
 │       ├── insights.ts         # aggregation and session pairing
 │       ├── aiCapture.ts        # plan shape, normalisation, outline
 │       ├── aiPrompt.ts         # JSON schema and system prompt
+│       ├── aiReply.ts          # reading Claude's answer, naming its refusals
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
 ├── tests/                      # rules, dates, aggregation, verdicts, capture

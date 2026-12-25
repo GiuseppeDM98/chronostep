@@ -3,9 +3,9 @@
  *
  * The output is pinned by a JSON schema rather than asked for in prose, which is what makes this
  * endpoint narrow: it cannot be talked into being a general-purpose chatbot, because the only shape
- * it can answer in is a capture plan. That matters more than it looks — the notes pasted in are
- * arbitrary text, sometimes copied from an email somebody else wrote, and an instruction hidden in
- * them is a real thing to think about. Three walls stand in the way, and none of them is the
+ * the route accepts back is a capture plan (`readPlanReply` discards an answer that did not fit).
+ * That matters more than it looks — the notes pasted in are arbitrary text, sometimes copied from
+ * an email somebody else wrote, and an instruction hidden in them is a real thing to think about. Three walls stand in the way, and none of them is the
  * prompt: the schema bounds the shape, `normalizeCapturePlan` re-checks every id against what the
  * caller owns, and nothing is written until the user has read the proposal and pressed the button.
  *
