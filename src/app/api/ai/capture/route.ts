@@ -216,7 +216,16 @@ const askForPlan = async (
     { signal },
   );
 
-  return readPlanReply(response);
+  const reading = readPlanReply(response);
+  if ("error" in reading) {
+    // The screen gets the sentence; the stop reason goes here, or a reply discarded in production
+    // leaves nothing to diagnose it by. The content is not logged: it is the user's notes, reworded.
+    console.error("[ai/capture] reply discarded", {
+      stop_reason: response.stop_reason,
+      reason: reading.error,
+    });
+  }
+  return reading;
 };
 
 /** Turn an SDK failure into a status and a sentence the user can act on. */

@@ -705,13 +705,18 @@ check("una risposta che non ha rispettato lo schema non viene letta, anche se è
   const reading = readPlanReply(textReply("schema_enforcement_failed", '{"summary":"a metà"}'));
   assert.ok("error" in reading, "un piano a metà non deve arrivare alla schermata");
   assert.equal(reading.status, 502);
-  assert.match(reading.error, /Riprova/);
+  assert.match(reading.error, /forma attesa/);
 });
 
 check("una risposta tagliata o rifiutata non viene letta", () => {
-  for (const stop of ["max_tokens", "refusal"]) {
+  const sentences: Record<string, RegExp> = {
+    max_tokens: /un pezzo per volta/,
+    refusal: /rifiutato/,
+  };
+  for (const [stop, sentence] of Object.entries(sentences)) {
     const reading = readPlanReply(textReply(stop, '{"summary":"a metà"}'));
     assert.ok("error" in reading, `${stop} non deve produrre un piano`);
+    assert.match(reading.error, sentence, `${stop} deve dire la sua frase`);
   }
 });
 
@@ -815,13 +820,26 @@ const deadlineOutcome = await (async () => {
   const failing = await withDeadline(async () => {
     throw new Error("ornitorinco");
   }, 1000).catch((error: unknown) => error);
-  return { slow, aborted, elapsed, quick, failing };
+  // A `work` that rejects from inside the abort listener: the hardest case for the race. The
+  // deadline has to be what the caller sees.
+  const cancelled = await withDeadline(
+    (signal) =>
+      new Promise<string>((_, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("annullata")));
+      }),
+    40,
+  ).catch((error: unknown) => error);
+  return { slow, aborted, elapsed, quick, failing, cancelled };
 })();
 
 check("un lavoro più lento della scadenza viene lasciato, e la richiesta annullata", () => {
   assert.ok(deadlineOutcome.slow instanceof DeadlineError);
   assert.equal(deadlineOutcome.aborted, true);
   assert.ok(deadlineOutcome.elapsed < 300, `ha aspettato ${deadlineOutcome.elapsed} ms`);
+});
+
+check("alla scadenza si vede la scadenza, non l'errore della richiesta annullata", () => {
+  assert.ok(deadlineOutcome.cancelled instanceof DeadlineError);
 });
 
 check("un lavoro che finisce in tempo passa com'è, risultato o errore", () => {

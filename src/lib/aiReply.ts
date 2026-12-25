@@ -129,8 +129,9 @@ export class DeadlineError extends Error {
  *
  * The SDK's own timeout is not this: it is per attempt, it stops counting once the response
  * headers arrive, and the pause between its retries ignores it. A function with a hard limit needs
- * one clock around everything — attempts, pauses and the reading of the body — so that the caller
- * always answers before the platform kills it. The signal is handed to `work` so the request is
+ * one clock around the whole of `work` — attempts, pauses and the reading of the body — so that
+ * the wait for it ends when the caller says. What the caller does before starting the clock is
+ * outside it. The signal is handed to `work` so the request is
  * actually cancelled, not merely abandoned; the race is what guarantees the time.
  *
  * @throws {DeadlineError} when `ms` elapse first. Whatever `work` rejects with is passed through.
