@@ -333,6 +333,15 @@ stylesheet by family.
   in capitals in Julius Sans One with its file loaded, the sun, no sideways scroll; and the same
   wall in Verdetto as it was. Not seen there: any page behind the sign-in — the owner's to look
   at: choose Erg, reload, and see the verdict in capitals.
+- **Fucina**: since 2026-12-30 (merge `98e500c`); no rules to deploy. On the live site the
+  session saw, without signing in, the sign-in wall with Fucina chosen on the device, in the dark:
+  `data-world="fucina"` on the page, the heading in Saira with Saira and Saira Condensed loaded,
+  «Entra» as a plate with two corners cut, the grid of dots, the browser's colour `#0a0f13`. Not
+  seen there: the light mode, a browser other than Chromium, and any page behind the sign-in,
+  the public demo account's included: the session did not sign in. The owner's to look at, as
+  that account or his own:
+  choose Fucina, reload, press Tab into the header (the ring is gold) and, as the demo account,
+  see that the words of the read-only band are clear of the plate.
 
 ## Known limits
 

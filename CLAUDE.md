@@ -14,8 +14,10 @@ that have already caught someone. Keep it concise and actionable.
 ## Current status
 
 **Latest — 2026-12-30. Fucina, the third theme: an armoured header in red and gold, the main
-buttons as plates with two corners cut, a dial beside the home verdict.** Not in production yet:
-it goes with the merge into `main`. Verified against the emulators, light and dark, 360 to 1920px.
+buttons as plates with two corners cut, a dial beside the home verdict.** In production since
+2026-12-30 (`doc/guide/temi.md`, «In production»): on the live site the session saw the sign-in
+wall only, the pages behind it are the owner's to look at. Verified against the emulators, light
+and dark, 360 to 1920px.
 
 - **What is new for a costume**: tokens of a world's own, a surface that re-maps the shared tokens
   inside itself, a drawn ornament (`WorldOrnament`), a cut corner on a pseudo-element:
@@ -27,8 +29,8 @@ it goes with the merge into `main`. Verified against the emulators, light and da
   form opens with the caret in its first field (a confirmation opens on its close button), and
   closing one gives the focus back to the button that opened it, when that is still on the page
   and the close was not a click on the backdrop (AGENTS.md, «Tooling traps»).
-- **Before this**: Erg as a costume and the themes themselves, in production since 2026-12-30
-  (same guide, «In production»), the pages behind the sign-in still the owner's to look at there;
+- **Before this**: the themes themselves and Erg as a costume, in production since 2026-12-30
+  (same guide, «In production»), Erg's pages behind the sign-in still the owner's to look at there;
   and, since 2026-12-25, Cattura asking before it proposes (`doc/guide/cattura-e-sessione.md`),
   whose first use in production by the owner is still to be heard of.
 - **Next**: the series `doc/spec/compagno/` — sixteen specs left, one session each, in the order
