@@ -275,7 +275,7 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   `/insights`, `/capture`, `/settings`. `/today` only redirects to `/`. The Insights drilldown has its own
   address: `?tag=`, `?priorita=`.
 - **Light and dark**: the choice sits in `localStorage` under `chronostep.theme` (`light`, `dark`).
-- **The themes**: `chronostep.world` in `localStorage` (`erg`; absent is Verdetto), as long as the
+- **The themes**: `chronostep.world` in `localStorage` (`erg`, `fucina`; absent is Verdetto), as long as the
   account has chosen none: its own choice wins as soon as it is read, so seed again first. A change that touches colour
   is captured in light and dark of every theme. Locale `it-IT`, zone `Europe/Rome`, as in
   `scripts/screenshots.mjs`. Capture a theme at device scale 1 as well as on a phone: Erg thickens

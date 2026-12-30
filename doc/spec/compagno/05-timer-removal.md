@@ -80,7 +80,8 @@ written here says «lavoro» for one.
 
 - `src/hooks/useTimer.tsx`.
 - In `src/components/AppShell.tsx`: `RunningSessionBar`, `SLOW_SAVE_MS`, `lookedAgain`, their
-  imports, and `<RunningSessionBar />` in the shell.
+  imports, and `<RunningSessionBar />` in the shell. With the bar goes the check of `test:themes`
+  on the link of the inverted bar («un link sulla barra invertita…»), which looks for it there.
 - In `src/lib/readLedger.ts`: `sessionLogId` with its comment. The file keeps `settleRead`, and its
   header as it is.
 - In `src/lib/dates.ts`: `formatElapsed`, and `formatInstantDate`, which only the bar used.

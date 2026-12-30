@@ -12,6 +12,7 @@
  */
 import type { ReactNode } from "react";
 import type { Run, Sentiment, Verdict as VerdictModel } from "../lib/verdicts";
+import WorldOrnament from "./WorldOrnament";
 
 const STOP_TONE: Record<Sentiment, string> = {
   good: "text-good",
@@ -82,6 +83,8 @@ const Verdict = ({
 
   return (
     <section data-cs="verdict" data-size={size} className="border-b border-line pb-8">
+      {/* Only where a person lands: a world's drawing shows itself by naming this place. */}
+      {size === "large" ? <WorldOrnament /> : null}
       {dateline ? <div data-cs="dateline" className="cs-control text-tiny text-ink-muted">{dateline}</div> : null}
 
       <Heading

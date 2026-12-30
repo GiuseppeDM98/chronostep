@@ -6,7 +6,7 @@
  */
 import "./globals.css";
 import type { Metadata } from "next";
-import { Literata, JetBrains_Mono, Julius_Sans_One } from "next/font/google";
+import { Literata, JetBrains_Mono, Julius_Sans_One, Saira, Saira_Condensed } from "next/font/google";
 import { ReactNode } from "react";
 import { APPEARANCE_BOOTSTRAP } from "../lib/worlds";
 import Providers from "./providers";
@@ -35,7 +35,7 @@ const jetbrainsMono = JetBrains_Mono({
 // The stylesheet names it "Julius Sans One", the family next/font declares, and does not read the
 // variable: Turbopack puts an Arial-based fallback in it even with `adjustFontFallback: false`
 // (seen 2026-12-30), and it would stand in for the face ahead of Literata. The variable is on
-// <html> all the same, so that the face is used by the layout like the other two: the dev server
+// <html> all the same, so that the face is used by the layout like Literata and JetBrains Mono: the dev server
 // serves its rules without that too, a production build was not tried without it.
 const ergDisplay = Julius_Sans_One({
   subsets: ["latin", "latin-ext"],
@@ -44,6 +44,28 @@ const ergDisplay = Julius_Sans_One({
   preload: false,
   adjustFontFallback: false,
   variable: "--font-erg",
+});
+
+// Fucina's two faces: a squared technical one for the verdict, its condensed cut for labels and
+// controls. Loaded like Erg's and for the same reasons: not preloaded, so the files are fetched only
+// with that world on screen, and named in the stylesheet by family ("Saira", "Saira Condensed"),
+// never through these variables, which carry the fallback next/font generates.
+const fucinaDisplay = Saira({
+  subsets: ["latin", "latin-ext"],
+  weight: ["600"],
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-fucina",
+});
+
+const fucinaLabel = Saira_Condensed({
+  subsets: ["latin", "latin-ext"],
+  weight: ["500", "600"],
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-fucina-label",
 });
 
 export const metadata: Metadata = {
@@ -81,7 +103,7 @@ verdict, DESIGN.md, and every shipping raster carrying its provenance
 -->`;
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable} ${ergDisplay.variable}`} suppressHydrationWarning>
+  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable} ${ergDisplay.variable} ${fucinaDisplay.variable} ${fucinaLabel.variable}`} suppressHydrationWarning>
     <head>
       {/*
         Blocking on purpose: reading the stored choice from an effect would paint the default first

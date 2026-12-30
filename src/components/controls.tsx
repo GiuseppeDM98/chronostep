@@ -106,7 +106,9 @@ type ButtonProps = {
 
 const VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
   // The primary action is ink, never a hue: colour in this interface means judgement, and spending
-  // it on a button would make every green thing ambiguous.
+  // it on a button would make every green thing ambiguous. One world bends it: Fucina dresses the
+  // primary as an armour plate (globals.css), a red that sits only on surfaces and that the theme
+  // suite keeps apart from the red of judgement, which is only ever a word, a hairline or a marker.
   primary: "bg-inverse-ground text-inverse-ink hover:opacity-90",
   secondary: "border border-line-strong text-ink hover:bg-sunken",
   quiet: "text-ink-muted hover:text-ink",

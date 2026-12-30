@@ -225,7 +225,11 @@ const RunningSessionBar = () => {
           {taskIsGone ? (
             <span>Il task di questa sessione non esiste più.</span>
           ) : (
-            <Link href={`/tasks/${timerState.taskId}`} className="underline decoration-1">
+            <Link
+              href={`/tasks/${timerState.taskId}`}
+              // A link is `ink` by default, which is this bar's own ground: it takes the bar's text colour.
+              className="text-inherit underline decoration-1"
+            >
               {timerState.taskTitle}
               {timerState.stepTitle ? (
                 <span className="opacity-80"> · {timerState.stepTitle}</span>

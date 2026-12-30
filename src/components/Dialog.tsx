@@ -63,14 +63,26 @@ const Dialog = ({
 
   // Remember who opened the dialog, and give that element the focus back on close. Without this a
   // keyboard user lands back at the top of the document every time they dismiss one.
+  // The opener is read here, while rendering, on the render that opens the dialog: by the time an effect
+  // runs, a field with `autoFocus` inside the dialog already holds the focus, and what was
+  // remembered was that field, which is gone at close.
+  const wasOpenRef = useRef(false);
+  if (open && !wasOpenRef.current && typeof document !== "undefined") {
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
+  }
+  wasOpenRef.current = open;
+
   useEffect(() => {
     if (!open) return;
-    restoreFocusRef.current = document.activeElement as HTMLElement | null;
     setConfirmingDiscard(false);
 
+    // A field that asked for the focus with `autoFocus` already holds it: it keeps it. Otherwise
+    // the first control takes it, which is the cross that closes the dialog.
     const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    (firstFocusable ?? panel)?.focus();
+    if (!panel?.contains(document.activeElement)) {
+      const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
+      (firstFocusable ?? panel)?.focus();
+    }
 
     return () => {
       restoreFocusRef.current?.focus?.();
@@ -95,6 +107,14 @@ const Dialog = ({
       if (event.key === "Escape") {
         event.preventDefault();
         requestClose();
+        return;
+      }
+
+      // A key held down counts once. The dialog opens with the focus in a field of its form, so
+      // the repeats of the Enter that opened it would submit that form untouched: «Modifica»
+      // saved by itself. A textarea keeps them: there they are new lines.
+      if (event.key === "Enter") {
+        if (event.repeat && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
         return;
       }
 
@@ -123,6 +143,25 @@ const Dialog = ({
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open, requestClose]);
+
+  // The same held Enter outlives the dialog it closed: the focus is back on the opener, and the
+  // next repeat would open the dialog again. Repeats are swallowed until the key comes up.
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      const swallow = (event: KeyboardEvent) => {
+        if (event.key !== "Enter") return;
+        if (event.repeat) event.preventDefault();
+        else release();
+      };
+      const release = () => {
+        document.removeEventListener("keydown", swallow, true);
+        document.removeEventListener("keyup", release, true);
+      };
+      document.addEventListener("keydown", swallow, true);
+      document.addEventListener("keyup", release, true);
+    };
+  }, [open]);
 
   if (!open) return null;
 

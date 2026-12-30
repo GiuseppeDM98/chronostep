@@ -270,17 +270,25 @@ check("il costume di Erg cambia i caratteri una volta sola, e mai con la modalit
   assert.deepEqual(inDark, [], "un blocco scuro definisce un token dei caratteri");
 });
 
-check("il carattere che il costume di Erg nomina è quello che il layout carica", () => {
+/** The face a costume names for each token, and the variable of the import that loads it. */
+const COSTUME_FACES: Array<{ world: WorldId; token: string; variable: string; family: string }> = [
+  { world: "erg", token: "--font-display", variable: "--font-erg", family: "Julius Sans One" },
+  { world: "erg", token: "--font-label", variable: "--font-erg", family: "Julius Sans One" },
+  { world: "fucina", token: "--font-display", variable: "--font-fucina", family: "Saira" },
+  { world: "fucina", token: "--font-label", variable: "--font-fucina-label", family: "Saira Condensed" },
+];
+
+check("il carattere che un costume nomina è quello che il layout carica", () => {
   const layout = readFileSync(join(repoRoot, "src/app/layout.tsx"), "utf8");
-  // next/font/google declares the family under Google's own name: the import with spaces for underscores.
-  const loaded = [...layout.matchAll(/=\s*([A-Z]\w+)\(\{[^}]*variable:\s*"--font-erg"/g)].map(([, name]) => name.replace(/_/g, " "));
-  assert.deepEqual(loaded, ["Julius Sans One"]);
-  const erg = rules.find((rule) => rule.media === "" && rule.selectors.includes('[data-world="erg"]') && rule.declarations.has("--font-display"));
-  for (const token of ["--font-display", "--font-label"]) {
-    const value = erg?.declarations.get(token) ?? "";
-    assert.ok(value.startsWith(`"${loaded[0]}", var(--font-`), `${token} è ${value}`);
+  for (const { world, token, variable, family } of COSTUME_FACES) {
+    // next/font/google declares the family under Google's own name: the import with spaces for underscores.
+    const loaded = [...layout.matchAll(new RegExp(`=\\s*([A-Z]\\w+)\\(\\{[^}]*variable:\\s*"${variable}"`, "g"))].map(([, name]) => name.replace(/_/g, " "));
+    assert.deepEqual(loaded, [family], `${world}: ${variable}`);
+    const block = rules.find((rule) => rule.media === "" && rule.selectors.includes(`[data-world="${world}"]`) && rule.declarations.has(token));
+    const value = block?.declarations.get(token) ?? "";
+    assert.ok(value.startsWith(`"${family}", var(--font-`), `${world}: ${token} è ${value}`);
     // The variable carries a fallback that next/font generates; it would come before the faces named here.
-    assert.doesNotMatch(value, /var\(--font-erg\)/);
+    assert.doesNotMatch(value, new RegExp(`var\\(${variable}\\)`), `${world}: ${token} legge ${variable}`);
   }
 });
 
@@ -369,6 +377,149 @@ check("il verdetto di Erg non diventa un contesto a sé: il sole coprirebbe la p
   assert.deepEqual(strangers, []);
 });
 
+// ── I token privati di un mondo ──────────────────────────────────────────────
+
+/**
+ * What a world's own tokens must hold, beside the world's entry: a contrast for a text or a mark on
+ * a surface, a distance (OKLab×100) for two colours a reader must tell apart. Read in both modes.
+ */
+const PRIVATE_PAIRS: Partial<Record<WorldId, Array<[string, string, "contrast" | "distance", number]>>> = {
+  fucina: [
+    ["armour-ink", "armour", "contrast", 4.5],
+    ["armour-muted", "armour", "contrast", 4.5],
+    ["armour-ink", "armour-sunken", "contrast", 4.5],
+    ["armour-muted", "armour-sunken", "contrast", 4.5],
+    // The primary plate under the pointer.
+    ["armour-ink", "armour-line", "contrast", 4.5],
+    // The seam, the edge of a plate, the focus ring inside the header.
+    ["gold", "armour", "contrast", 3],
+    // The armour is a surface and the judgement red is a word: nobody may take one for the other.
+    ["armour", "bad", "distance", 12],
+    ["gold", "warn", "distance", 8],
+  ],
+};
+
+check("i token privati di un tema tengono i loro contrasti e le loro distanze", () => {
+  let held = 0;
+  for (const world of WORLDS) {
+    for (const [a, b, kind, least] of PRIVATE_PAIRS[world] ?? []) {
+      for (const mode of MODES) {
+        const first = colorOf(world, mode, a);
+        const second = colorOf(world, mode, b);
+        const measure = kind === "contrast" ? contrastRatio(first, second) : okDistance(first, second);
+        assert.ok(measure >= least, `${world} ${mode}: ${a} e ${b}, ${kind} ${measure.toFixed(2)}, serve ${least}`);
+        held += 1;
+      }
+    }
+  }
+  assert.ok(held >= 16, `ho misurato solo ${held} coppie`);
+});
+
+/**
+ * The names a world declares for itself alone, shapes included: `PRIVATE_PAIRS` holds only what can
+ * be measured. Written by hand: a new private name is added here. The check reads the stylesheet
+ * only, and only `var(--name)` with nothing after the name.
+ */
+const PRIVATE_TOKENS: Partial<Record<WorldId, string[]>> = {
+  fucina: ["armour", "armour-ink", "armour-muted", "armour-line", "armour-sunken", "gold", "chamfer", "notch", "edge"],
+};
+
+/** A rule's selectors as written: `readRules` splits the list on every comma, also those inside `:is()`. */
+const wholeSelectors = (rule: Rule): string[] => {
+  const whole: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of rule.selectors.join(", ")) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (char === "," && depth === 0) {
+      whole.push(current.trim());
+      current = "";
+    } else current += char;
+  }
+  return [...whole, current.trim()];
+};
+
+check("i token privati di un tema sono suoi soltanto: nessun altro li definisce, nessun altro li legge", () => {
+  for (const world of WORLDS) {
+    const names = PRIVATE_TOKENS[world] ?? [];
+    const measured = (PRIVATE_PAIRS[world] ?? []).flatMap(([a, b]) => [a, b]).filter((name) => !TOKENS.includes(name));
+    assert.deepEqual(measured.filter((name) => !names.includes(name)), [], `${world}: una coppia misura un token che l'elenco non ha`);
+    if (names.length === 0) continue;
+    const own = `[data-world="${world}"]`;
+    const defined = rules.filter((rule) => names.some((name) => rule.declarations.has(`--${name}`)));
+    assert.ok(defined.length >= 2, `${world}: non trovo dove definisce i suoi token`);
+    const reads = new RegExp(`var\\(--(?:${names.join("|")})\\)`);
+    const read = rules.filter((rule) => [...rule.declarations.values()].some((value) => reads.test(value)));
+    assert.ok(read.length >= 5, `${world}: ho trovato solo ${read.length} regole che leggono i suoi token`);
+    const strangers = [...defined, ...read]
+      .flatMap((rule) => wholeSelectors(rule))
+      .filter((selector) => !selector.startsWith(own));
+    assert.deepEqual([...new Set(strangers)], [], `i token di ${world} fuori dalle sue regole`);
+  }
+});
+
+// On the property's name, not on a substring: `background-color: var(--armour)` is the armour's job.
+check("la corazza non è mai il colore di una parola, il rosso del giudizio mai un fondo", () => {
+  assert.ok(rules.some((rule) => rule.declarations.get("background-color") === "var(--armour)"), "non trovo la corazza nel foglio");
+  const wrong = rules.flatMap((rule) =>
+    [...rule.declarations]
+      .filter(([property, value]) => (property === "color" && /var\(--armour\)/.test(value)) || (property === "background-color" && /var\(--bad\)/.test(value)))
+      .map(([property, value]) => `${rule.selectors.join(", ")} { ${property}: ${value} }`),
+  );
+  assert.deepEqual(wrong, []);
+});
+
+/** The last compound of a selector: what the rule's declarations land on. */
+const lastCompound = (selector: string) => selector.split(/[\s>+~]+/).at(-1) ?? "";
+
+// A clip on a control clips its focus ring: a cut corner is drawn by a pseudo-element.
+check("nessun bottone è ritagliato: lo smusso sta su uno pseudo-elemento", () => {
+  const onButton = rules.filter((rule) => rule.selectors.some((selector) => lastCompound(selector).includes('[data-cs="button"]')));
+  assert.ok(onButton.length >= 8, `ho trovato solo ${onButton.length} regole sui bottoni`);
+  assert.ok(onButton.some((rule) => rule.declarations.has("clip-path")), "non trovo lo smusso: la prova non guarda niente");
+  const wrong = onButton
+    .filter((rule) => rule.declarations.has("clip-path"))
+    .flatMap((rule) => rule.selectors.filter((selector) => lastCompound(selector).includes('[data-cs="button"]') && !/::(?:before|after)$/.test(selector)));
+  assert.deepEqual(wrong, []);
+});
+
+// A drawing is in the markup wherever WorldOrnament is rendered: its rules say where it may show.
+check("lo strumento di Fucina si mostra solo nel verdetto di Oggi", () => {
+  const naming = rules.flatMap((rule) => rule.selectors).filter((selector) => selector.includes('[data-ornament="gauge"]'));
+  assert.ok(naming.length >= 2, `ho trovato solo ${naming.length} selettori dello strumento`);
+  assert.deepEqual(naming.filter((selector) => !selector.includes('[data-cs="verdict"][data-size="large"]')), []);
+  const hidden = rules.find((rule) => rule.selectors.includes(".cs-ornament"));
+  assert.equal(hidden?.declarations.get("display"), "none", "manca la regola che nasconde ogni ornamento");
+  // A rule that shows an ornament without naming which one would show them all, wherever they are.
+  const showing = rules
+    .filter((rule) => rule.declarations.has("display") && rule.declarations.get("display") !== "none")
+    .flatMap((rule) => rule.selectors)
+    .filter((selector) => /\.cs-ornament|\[data-ornament/.test(selector));
+  assert.deepEqual(showing.filter((selector) => !/\[data-ornament="[a-z-]+"\]/.test(selector)), []);
+});
+
+// A surface that re-maps `--ink` changes what selected text is drawn in, and not the field under it.
+check("nella testata di Fucina il testo selezionato ha un fondo suo, su cui si legge", () => {
+  const rule = rules.find((candidate) => candidate.selectors.includes('[data-world="fucina"] [data-cs="header"] ::selection'));
+  assert.ok(rule, "manca la regola");
+  const token = (property: string) => /^var\(--([\w-]+)\)$/.exec(rule.declarations.get(property) ?? "")?.[1] ?? "";
+  for (const mode of MODES) {
+    const ratio = contrastRatio(colorOf("fucina", mode, token("color")), colorOf("fucina", mode, token("background-color")));
+    assert.ok(ratio >= 4.5, `${mode}: ${token("color")} su ${token("background-color")} è ${ratio.toFixed(2)}`);
+  }
+});
+
+// A link is `ink` by default, and an inverted bar is `ink` too: in every world its words had the colour of their ground.
+// The check goes with the running-session bar, the day that bar is removed.
+check("un link sulla barra invertita prende il colore della barra, non quello dei link", () => {
+  const shell = readFileSync(join(repoRoot, "src/components/AppShell.tsx"), "utf8");
+  const bar = shell.slice(shell.indexOf('className="bg-inverse-ground'), shell.indexOf("// ─── Muro di autenticazione"));
+  const links = [...bar.matchAll(/<Link\b[^>]*>/g)].map(([tag]) => tag);
+  assert.ok(links.length >= 1, "non trovo il link della barra");
+  assert.deepEqual(links.filter((tag) => !/\btext-(?:inherit|inverse-ink)\b/.test(tag)), []);
+});
+
 // ── Prima del primo disegno ──────────────────────────────────────────────────
 
 type Boot = { stored?: Record<string, string>; osDark?: boolean; blocked?: boolean };
@@ -407,6 +558,7 @@ const BOOTS: Array<{ name: string; given: Boot; mode: Mode; world?: WorldId }> =
   { name: "chiaro scelto e sistema scuro → chiaro", given: { stored: { "chronostep.theme": "light" }, osDark: true }, mode: "light" },
   { name: "Erg scelto → Erg", given: { stored: { "chronostep.world": "erg" } }, mode: "light", world: "erg" },
   { name: "Erg scelto, in scuro → Erg", given: { stored: { "chronostep.world": "erg" }, osDark: true }, mode: "dark", world: "erg" },
+  { name: "Fucina scelto → Fucina", given: { stored: { "chronostep.world": "fucina" } }, mode: "light", world: "fucina" },
   { name: "un tema sconosciuto → nessun attributo", given: { stored: { "chronostep.world": "nope" } }, mode: "light" },
   { name: "dati dei siti bloccati → chiaro, senza errori", given: { blocked: true }, mode: "light" },
 ];
@@ -425,6 +577,7 @@ for (const { name, given, mode, world } of BOOTS) {
 check("un tema che l'app non conosce è il tema di sempre", () => {
   for (const value of ["nope", null, undefined, 7, "", "toString"]) assert.equal(readWorld(value), "verdetto");
   assert.equal(readWorld("erg"), "erg");
+  assert.equal(readWorld("fucina"), "fucina");
 });
 
 check("letto l'account: vince il suo tema, e quello di un altro non resta", () => {

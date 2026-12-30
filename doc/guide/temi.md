@@ -8,7 +8,7 @@ light or dark there. The interface says «Tema» for the world and «Modalità»
 
 | | Mode | World |
 |---|---|---|
-| Values | light, dark, or the system's | `verdetto` (the default), `erg` (a costume, below) |
+| Values | light, dark, or the system's | `verdetto` (the default), `erg` and `fucina` (costumes, below) |
 | On `<html>` | `data-theme`, always there, already resolved to light or dark | `data-world`, absent for the default |
 | Kept | on the device, `chronostep.theme`; nothing stored means the system's | on the account, `userSettings/<uid>`; the device holds a copy (`chronostep.world`) and whose it is (`chronostep.world.owner`) |
 | Changed from | the header and `/settings` | `/settings` |
@@ -41,7 +41,9 @@ light or dark there. The interface says «Tema» for the world and «Modalità»
 3. `npm run test:themes`. It reads the blocks from the stylesheet and holds: every token present;
    contrast of every text on every surface it can sit on; the distance of the judgement hues from
    each other, from ink and from the accent. It accepts only the two selector shapes above and
-   `:root`, so a block written another way is reported as missing. For Erg's costume it also holds
+   `:root`, so a block written another way is reported as missing. A world's own tokens (below,
+   «World-private tokens») are held by a table beside the world's name in the suite,
+   `PRIVATE_PAIRS`. For Erg's costume it also holds
    which type tokens each of its four blocks defines (outside any query, from 640px, below 640px,
    the header below 768px) and that no other rule of Erg's defines one, and, of the rules
    of «A costume» below, those it names there; it compares names, and of the values only the two
@@ -54,8 +56,9 @@ The type and shape tokens (`--font-display`, `--font-label`, `--verdict-*`, `--l
 
 ## A costume
 
-A world that changes more than colour is a **costume**. Erg is the first; its rules sit in
-`globals.css` after the colour blocks, under a comment that names the world.
+A world that changes more than colour is a **costume**. Erg was the first and Fucina is the
+second; a costume's rules sit in `globals.css` after the colour blocks, under a comment that names
+the world.
 
 **What a costume may set**
 - The type and shape tokens, in a block whose selector is the world's own (`[data-world="erg"]`):
@@ -63,14 +66,19 @@ A world that changes more than colour is a **costume**. Erg is the first; its ru
   does not change with the mode: no dark block defines a type token.
 - Rules scoped to the `data-cs` hooks (`header`, `wordmark`, `nav`, `verdict`, `dateline`, `rows`,
   `marker`, `title`, `auth`, …) and to `data-part="stop"`, the verdict's full stop. Never a Tailwind
-  utility as a selector; the register classes `cs-label`, `cs-control`, `font-prose`, `font-mono`
-  and `[data-numeric]` are the vocabulary of the type system and may be named.
-- Ornaments drawn as pseudo-elements, in `line-strong` and `sunken`, which are not hues.
+  utility as a selector; the register classes `cs-verdict`, `cs-label`, `cs-control`, `font-prose`,
+  `font-mono` and `[data-numeric]` are the vocabulary of the type system and may be named, and so
+  may `.sr-only` inside a `:not()`, to leave out what is not on screen.
+- Ornaments drawn as pseudo-elements, in `line-strong` and `sunken`, which are not hues, or in a
+  colour of the world's own that is no judgement hue (Fucina's gold). One too intricate for two
+  pseudo-elements is a drawing of `WorldOrnament` (below).
+- Tokens of its own, and a surface that re-maps the shared ones inside itself (both below).
 
 **What it may not**
 - Colour a word: `--accent` marks, and no costume rule sets `color` to it. Erg sets no text colour
-  at all, and `test:themes` holds that for Erg alone: a world that re-maps tokens inside a surface
-  of its own (Fucina's header) gets its own check when it is built.
+  at all, and `test:themes` holds that for Erg alone. Fucina re-maps tokens inside its header and
+  gives its primary plate a text colour of its own, so it is held by other checks: its private
+  pairs (below, «World-private tokens») and the two source checks named under «Fucina».
 - Change the face of a figure, or dress the person's own words. Titles, descriptions and notes stay
   in Literata; tags and titles set as data stay in JetBrains Mono, as typed and untracked, also
   inside a label or a control: the two `:where(.cs-label, .cs-control)` rules in the components
@@ -90,6 +98,46 @@ puts an Arial-based fallback in the variable even with `adjustFontFallback: fals
 with the variable a verdict whose file had not arrived was set in Arial, not in Literata.
 `test:themes` holds the name in the stylesheet to the import in the layout. Whether the family keeps
 that name in a production build is checked on the built CSS, not by the suite.
+
+**World-private tokens.** A world may declare names no other world has: Fucina's `--armour`,
+`--armour-ink`, `--armour-muted`, `--armour-line`, `--armour-sunken` and `--gold` in its two colour
+blocks, and the shapes `--chamfer` and `--notch` beside its type tokens. They are not among the
+names every world defines, and only that world's rules define and read them: the suite holds
+both in the stylesheet, from a hand-kept list of the names beside the world's (`PRIVATE_TOKENS`,
+shapes included; a utility class in the markup is not read). What the
+colours among them must hold is a second table (`PRIVATE_PAIRS`): a contrast for a text or a mark
+on a surface, a distance for two colours a reader must tell apart, in both modes. A later world
+declares private names of its own and adds its rows to both.
+
+**A re-mapped surface.** A surface may set the shared tokens again for its own subtree, so that
+every neutral class inside it keeps working: Fucina's header declares `--ground`, `--panel`,
+`--sunken`, `--ink`, `--ink-muted`, `--line`, `--line-strong`, `--accent`, `--focus` and the
+inverse pair from its armour tokens. The focus ring follows, because the global `:focus-visible`
+rule reads `--focus` where the element is. The judgement hues and their fields are not re-mapped,
+so nothing inside such a surface may be coloured by one — and selected text, which the global
+`::selection` rule sets in `ink` on `good-field`, needs a rule of its own there: cream on the
+page's pale green measured 1.22:1 by day, so inside the header a selection is `armour-ink` on
+`armour-line`, and the suite holds that pair. **A dialog is not portalled**: rendered inside the
+`<header>` it would turn to armour, so it is rendered outside it. No other surface re-maps its
+surfaces and its text; the session bar sets `--focus` alone.
+
+**`WorldOrnament`** (`src/components/WorldOrnament.tsx`, no props) holds the drawings that two
+pseudo-elements cannot make: one `<svg class="cs-ornament">` per drawing, named by `data-ornament`
+(`gauge`). It renders every world's drawing, all hidden by
+`.cs-ornament { display: none }`, and the stylesheet shows the one whose world is on `<html>`: so
+the right one is there on the first paint, and nothing waits for a hook that knows the world only
+after mount. **A rule that shows a drawing names the place as well as the drawing**
+(`[data-cs="verdict"][data-size="large"] [data-ornament="gauge"]`), so that rendering the component
+somewhere else shows nothing of the worlds that did not ask for it there; `test:themes` holds it
+for the gauge. `Verdict` renders it only when `size === "large"`. Reach for it when the ornament
+needs more than two boxes or a path; a slab, a ring, a bracket stay pseudo-elements.
+
+**A cut corner is drawn by a pseudo-element, never by clipping the control.** `clip-path` clips
+outlines, so on a button it cuts the focus ring. Fucina's plates carry the fill, the edge and the
+cut on `::before`, behind the label (`z-index: -1` inside the button's own `isolation`); the
+suite refuses `clip-path` on any rule that lands on `[data-cs="button"]` itself. What cannot take
+focus may be clipped: a row's marker, the tick before a label, the plate under the header. A
+native `<select>` cannot have a pseudo-element, and stays a rectangle.
 
 **Lists.** The stronger rules reach a list through `data-cs="rows"`: a list that has no rule of its
 own at the top carries the hook too (the step tree, the work log, a day of Timeline, the body of
@@ -139,6 +187,28 @@ Report's table, «Nelle prossime tre settimane»). A new ruled list without it s
   `scripts/screenshots.mjs` shoots at device scale 2, so its captures never show the stroke.
   `-webkit-text-stroke` does nothing to SVG text.
 
+**Traps of a plate**
+- **Tailwind writes its `hover:` variants after everything in `globals.css`.** At equal weight the
+  utility wins: a costume rule that must beat one needs a heavier selector, not a later place.
+  Fucina's `[data-cs="button"]:hover` rules win that way over `hover:bg-sunken` and
+  `hover:opacity-90`, which would fill the whole rectangle around the cut plate, or fade it.
+- **Forced colours** drop `box-shadow`, repaint fills and paint a transparent border in the
+  system's colour: a plate keeps `border-color: transparent`, never `border-width: 0`, so the
+  buttons that have a border in Verdetto have one there too (seen 2026-12-30 with
+  `forcedColors: "active"` on a task's page: nine bordered controls in each world).
+- **A pseudo-element wider than the window scrolls the page sideways.** The header's plate is
+  15rem and absent below 640px; made wider than the window it added its overhang to every page.
+- **`inset: 0` on the pseudo-element stops inside the control's border.** The secondary and danger
+  buttons keep a 1px border, the primary has none: their plates were drawn 38px tall beside the
+  primary's 40. Those two take `inset: -1px`.
+- **A clipped inset shadow is open where the clip cuts.** An unfilled plate read as a border that
+  had failed to draw (the mock had it so). The two cut corners are closed by two diagonal
+  hairlines, background images of the same `::before`, 10px like the cut; forced colours drop them
+  with the shadow, and the button's own border is what is left there.
+- **Forced colours drop what a costume draws as a background.** Fucina's verdict closes with a
+  background and its labels are indented by a tick: under `forced-colors: active` the verdict gets
+  a real bottom border back and the tick's box is removed.
+
 ## Erg
 
 Sand by day with a haze from the top (`panel` into `ground`, 26rem), night blue in the dark. The
@@ -174,6 +244,60 @@ title is 1.125rem in capitals.
 - **Its direction contract** is the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
   never in source: the comment in `layout.tsx` is the default world's.
 - In production since 2026-12-30: see «In production» below.
+
+## Fucina
+
+Armour, gold and one dial. Brushed aluminium by day (a 115° hairline texture on `<body>`),
+graphite by night with a 22px grid of faint dots. The verdict in Saira 600 at Verdetto's sizes on
+a measure of 30em; labels and controls in Saira Condensed 600, labels at 0.78rem with 0.16em of
+tracking, controls in capitals at 0.12em. The faces are loaded like Erg's and named in the
+stylesheet by family.
+
+- **The armour is a surface, never a word.** `--armour` is darker and duller than `--bad`, the red
+  of judgement, which is only ever a word, a hairline or a row marker (and one of the three
+  swatches of a theme's preview in the picker, which is `aria-hidden`). `test:themes` holds the two
+  at least 12 apart (OKLab×100) in both modes, refuses `color: var(--armour)` and
+  `background-color: var(--bad)` as declarations of the stylesheet — it does not read the utility
+  classes of the markup, where the marker and the swatch get their colour — and holds the
+  contrasts of the text that sits on armour. This is what lets Fucina alone bend «the primary action is ink»: its
+  primary `Button` is an armour plate with a gold edge.
+- **The header** is the re-mapped surface: armour ground, a 2px gold seam under it (88px in all,
+  one more than Verdetto's), and from 640px a 15rem plate hanging 9px below its centre. The plate covers the top 9px of what follows and no
+  word: the read-only band takes 0.75rem of padding at its top from 640px, the session bar already
+  has it. Inside the header the active mark and the focus ring are gold, and the selected mode
+  segment is cream with an armour icon. Below 640px the nav links stand 0.75rem apart at 0.06em
+  of tracking, so that the last one shows whole at 390 (it ended 46px past the row's room, also
+  when it was the open page: nothing tells a person that the row scrolls); at 360 it scrolls, as
+  in Verdetto.
+- **Plates.** Every `Button` has two opposite corners cut by 10px. Primary: armour fill, gold edge,
+  `armour-ink` label, `armour-line` under the pointer. Secondary: a `line-strong` edge. Danger: a
+  `bad` edge and label. Quiet: no edge. Under the pointer a plate fills `sunken`. The edge runs
+  along the two cuts as well (see «Traps of a plate»). The two bare buttons of the «modifiche non salvate»
+  band, the session bar's own buttons, native selects, inputs, notes and dialogs stay rectangles:
+  a note would lose the corners of its border, a dialog its shadow.
+- **The verdict block** is indented 1.5rem under a gold bracket at its top left corner and closes
+  with a hairline and five gold ticks instead of the rule. It is a stacking context on purpose
+  (`isolation: isolate`), the opposite of Erg's: the gauge lives inside it.
+- **The gauge** is on Oggi's verdict block only, from 1100px: 19rem, at the block's right, beside
+  the words and never under one (it is painted below them all the same), in one colour,
+  `aria-hidden`, still. It is rings, graduations and cross-hairs: no thick arc and no hand, nothing that
+  points at a value (it had two thick arcs, one gold, and they read as a measurement of the day). The home verdict is capped at 15.5em beside it
+  and the block is at least 21rem tall, so the gauge always ends inside it: an account with one
+  open task has a verdict of one line, and without the floor the rows below ran under the dial.
+- **Ticks and markers.** A section's visible `h2` or `h3` label takes a gold notched tick before
+  it (a heading that is `sr-only` takes none); a row's marker is a 10px notched square in its own
+  colour. The top rule of a `rows` list is `line-strong`.
+- **Its own limits.** The dateline is 0.875rem at weight 500, and on a task's page it holds more
+  than a date: the «← Task» link grows with it, while the due date set there as data is held at
+  0.75rem, beside the tags, which have that size of their own. Every other label and control is
+  weight 600, so the active nav item is told by `ink` and its gold mark, not by weight. With a
+  session running the plate hangs over the session bar's top edge, in the bar's padding. The home
+  verdict is taller than Verdetto's (the gauge's floor), so at 1440×800 «Il resto, senza fretta»
+  starts below the fold. A long tag in a verdict breaks, as in Erg. The picker's preview of a
+  theme shows its ground, its ink, a `line-strong` rule and the three judgement hues, so Fucina's shows
+  neither armour nor gold. In forced colours the primary plate has no edge, as the primary has none in Verdetto.
+- **Its direction contract** is in the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
+  beside Erg's.
 
 ## Traps
 

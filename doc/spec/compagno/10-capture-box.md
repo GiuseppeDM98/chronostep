@@ -37,7 +37,7 @@ proposal as on the page.
 | C7 | An account that cannot use the AI still gets the box, with the search and a sentence in place of the send | Script as the demo account and as an account outside the allow list |
 | C8 | A write started in the box and still running is known to the page and to a box opened again: neither offers to read or write meanwhile, and the outcome is shown there | Browser script with the write held (§ 7): start in the box, close it, open `/capture`; the same, reopening the box on Oggi; and on `/capture`, with a write going, the key opens no box |
 | C9 | The box is usable at 390px and from the keyboard alone | Capture at 390; script that completes C2 and C5 without a pointer |
-| C10 | From 640px up the header keeps its two rows and its 87px. Below 640px its top row breaks once and the header is 129px tall. The page never scrolls sideways | Script at 320, 360, 390, 640, 768, 1024 and 1440, in every world (Erg's slab adds 3px to both heights): the header's height; below 640px «ChronoStep» and «Cattura» share a line and the mode, «Impostazioni» and «Esci» the next; `document.documentElement.scrollWidth` equals `clientWidth` |
+| C10 | From 640px up the header keeps its two rows and its 87px. Below 640px its top row breaks once and the header is 129px tall. The page never scrolls sideways | Script at 320, 360, 390, 640, 768, 1024 and 1440, in every world (Erg's slab adds 3px to both heights, Fucina's seam 1px): the header's height; below 640px «ChronoStep» and «Cattura» share a line and the mode, «Impostazioni» and «Esci» the next; `document.documentElement.scrollWidth` equals `clientWidth` |
 
 What the owner must see in the artifact: the box closed (the header with its button), open and
 empty, with search results, with questions, with a proposal, after a write — on Oggi and on a
@@ -319,8 +319,8 @@ which does not scroll: they are in view however long the proposal is.
 
 `Dialog` gains `initialFocusRef?: RefObject<HTMLElement>`: on open the focus goes there instead of
 to the first focusable, which is the «Chiudi» cross; the opener is still read first, so the restore
-holds. The box passes its field and does not use `autoFocus`, which would run before the opener is
-read. `TextArea` and `Button` in `controls.tsx` become `forwardRef` components, because React 18
+holds. The box passes its field and does not use `autoFocus` (since 03 the effect of `Dialog` that runs on open
+leaves the focus on a field that took it with `autoFocus`, and moves it to the first focusable otherwise; the opener is read while rendering, before either). `TextArea` and `Button` in `controls.tsx` become `forwardRef` components, because React 18
 does not hand a `ref` to a plain one.
 
 - **Field**: `Field` with `labelHidden` and the label «Che cosa è successo, o che cosa cerchi»,
@@ -531,7 +531,7 @@ in Erg, Fucina and Parsec, light and dark at 1440.
 
 | Phase | Expected |
 |---|---|
-| A | C6; every route opens; the task dialog opens and closes as before, its focus on the first focusable |
+| A | C6; every route opens; the task dialog opens and closes as before, its focus on its «Titolo» field |
 | B | No object |
 | C | C1 to C5, C8. Closing during a first reading asks nothing, and no proposal appears when the box is opened again. A write with one planted failure: the list names it and the line is still in the field; with none, the field is empty. A write held for over twenty seconds: the sentence appears in the footer, and closing asks nothing. An empty proposal: the focus is on «Torna alla frase». A planted change with an estimate edited to 0,1 hours: «Scrivi in archivio» is off and the footer says why; one that closes a task's last open step: the review names the task before the confirmation. Back with the box open: the page before, no box |
 | D | The route called directly with `context.focusTaskId` of 400 characters, a number, an id of another account: accepted as text or dropped, never an error, and never trusted — the client normalises the reply against its own ids as before |
@@ -556,7 +556,7 @@ Merge on «ok, unisci»; no rules change. On the live site: ⌘K on Oggi, find a
 - **DESIGN.md**: a component «Cattura box» (field, listbox, verdict, the actions in the footer,
   where the focus goes at each step); Navigation gains the header button, its key, and the
   header's two heights (87px from 640px up, 129 below); Buttons gain the compact size; Dialog:
-  focus moves «to the first focusable on open, or to the element the caller names».
+  on open the focus goes «to the element the caller names; otherwise it stays on a field that took it with `autoFocus`; otherwise it goes to the first focusable».
   `.impeccable/design.json` gains the same component, through the documenter.
 - **PRODUCT.md** → Cattura: «it is reachable from every screen»; Operating Context: short visits
   now include a line typed from wherever he is.
