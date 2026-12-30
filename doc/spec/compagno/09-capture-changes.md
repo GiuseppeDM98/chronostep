@@ -23,7 +23,7 @@ finito, che un task è stato spostato». Cattura cannot hear any of that:
   no waiting, and nothing about jobs already closed.
 - **A reply that only changed things would be thrown away.** `readCaptureOutcome` calls a reply a
   proposal when `tasks`, `additions` or `logs` is filled (`src/lib/aiInterview.ts:144`), and
-  `readCapture` calls a plan empty on the same three counts (`src/lib/verdicts.ts:856`).
+  `readCapture` calls a plan empty on the same three counts (`src/lib/verdicts.ts:859-861`).
 
 ## 2. Goal and criteria
 

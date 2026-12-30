@@ -12,7 +12,7 @@ Every distance in days the app states is in calendar days, through `daysUntilDue
 `daysBetweenKeys` (`src/lib/dates.ts:100-108`):
 
 - Oggi: «in ritardo di N giorni» on a row (`dueLabel`, `src/app/page.tsx:32-37`) and «la più
-  vecchia da N giorni» in the paragraph (`src/lib/verdicts.ts:224-229`);
+  vecchia da N giorni» in the paragraph (`src/lib/verdicts.ts:227-236`);
 - a task's page: «In ritardo di N giorni.», «La scadenza è passata da N giorni», «Mancano N giorni
   alla scadenza», which with one day reads «Manca 1 giorno alla scadenza» (`readTask` in
   `src/lib/verdicts.ts`);

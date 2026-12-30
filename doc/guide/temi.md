@@ -42,8 +42,10 @@ light or dark there. The interface says «Tema» for the world and «Modalità»
    contrast of every text on every surface it can sit on; the distance of the judgement hues from
    each other, from ink and from the accent. It accepts only the two selector shapes above and
    `:root`, so a block written another way is reported as missing. For Erg's costume it also holds
-   which type tokens the block defines outside any query and from 640px (what it sets again below
-   640px and in the header below 768px is not checked), and the rules of «A costume» below.
+   which type tokens each of its four blocks defines (outside any query, from 640px, below 640px,
+   the header below 768px) and that no other rule of Erg's defines one, and, of the rules
+   of «A costume» below, those it names there; it compares names, and of the values only the two
+   capitals.
 4. Look at every screen in the new world, light and dark (WORKFLOW.md § 3).
 
 A world's blocks come after every `:root` block, or they change nothing; the suite holds that too.
@@ -66,7 +68,9 @@ A world that changes more than colour is a **costume**. Erg is the first; its ru
 - Ornaments drawn as pseudo-elements, in `line-strong` and `sunken`, which are not hues.
 
 **What it may not**
-- Colour a word: `--accent` marks, and no costume rule sets `color` to it.
+- Colour a word: `--accent` marks, and no costume rule sets `color` to it. Erg sets no text colour
+  at all, and `test:themes` holds that for Erg alone: a world that re-maps tokens inside a surface
+  of its own (Fucina's header) gets its own check when it is built.
 - Change the face of a figure, or dress the person's own words. Titles, descriptions and notes stay
   in Literata; tags and titles set as data stay in JetBrains Mono, as typed and untracked, also
   inside a label or a control: the two `:where(.cs-label, .cs-control)` rules in the components
@@ -94,9 +98,12 @@ Report's table, «Nelle prossime tre settimane»). A new ruled list without it s
 **Traps of an ornament that leaves its column**
 - **The block that holds it must not become a stacking context** (`isolation`, `transform`,
   `clip-path`, a `z-index`): Erg's sun is at `z-index: -1` so that it paints behind the whole page,
-  and inside a stacking context it would cover the header and the rows. `test:themes` refuses the
-  properties that make one on every rule of Erg's that selects through the verdict block; it does
-  not see a rule on an ancestor, nor a class in the markup. On the sign-in wall the root's own `isolate` is what keeps it behind the form.
+  and inside a stacking context it would cover the header and the rows. `test:themes` refuses a
+  list of properties that make one (the common ones, `position: sticky` and `fixed`, masks and
+  animations included) on every rule of Erg's that selects through the verdict block, and lets
+  the block's own `className` carry border and spacing only; it does not see a rule on an
+  ancestor, a property outside its list, nor an inline style.
+  On the sign-in wall the root's own `isolate` is what keeps it behind the form.
 - **Cut it with `overflow-x: clip` on the app's root (`body > div`), never on `<html>` and `<body>`.**
   With a value on `<html>`, the `overflow: hidden` that `Dialog` puts on `<body>` is no longer handed
   to the viewport, and the page scrolled behind every dialog (found 2026-12-30, before the commit).

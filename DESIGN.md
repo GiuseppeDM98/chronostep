@@ -245,8 +245,8 @@ headings set like one, `cs-label` for a word that names a thing, `cs-control` fo
 an action or a place. A costume's own rules may read them too, as Erg's dialog title reads the
 display face.
 
-**What a world may not change:** the colour of a word — a costume sets no text colour, and `accent`
-stays on marks; the face of a figure set as data (JetBrains Mono) and the face of prose and of the person's own
+**What a world may not change:** the colour of a word — `accent` stays on marks, and Erg sets no text colour at all
+(a world that re-maps tokens inside a surface of its own says so in its own section); the face of a figure set as data (JetBrains Mono) and the face of prose and of the person's own
 words (Literata; see the Own Words Rule); what is under a word — an ornament sits behind the page
 and never beneath text; what green, amber and red mean; the contrast floors — 4.5:1 for text on
 every surface it sits on, 3:1 for the focus ring on `ground` and `panel` — and the distance that
@@ -254,11 +254,16 @@ keeps the judgement hues apart from one another, from `ink` and from the accent;
 a screen is made of, their order and their words.
 
 `npm run test:themes` reads the stylesheet and holds the tokens, the contrasts and the distances.
-Of a costume it holds: which type tokens Erg's block defines, and that only the verdict's size and
-leading are set again from 640px; that no dark block defines a type token; that no costume rule
-colours a word with the accent; that no rule of Erg's that selects through the verdict block
-declares a property that makes a stacking context; and that the face the stylesheet names is the
-one the layout loads.
+Of a costume it holds: which type tokens each of Erg's four blocks defines (always, from 640px,
+below 640px, and the header below 768px), that no other rule of Erg's defines one, and that the
+verdict and the controls are in capitals; that no dark block defines a type token; that no
+costume rule sets `color` to the accent, and that no rule of Erg's gives a word a colour — by
+`color`, by a colour token set again on a piece, or by a stroke that is not `currentColor`; that
+the two rules which keep the person's own words and the figures inside a label or a control as
+typed are there, that no costume rule names those registers to dress them, and that a stroke on
+labels is taken back from them; that no rule of Erg's that selects through the verdict block
+declares what makes a stacking context, from a list, and that the block's own classes are border
+and spacing only; and that the face the stylesheet names is the one the layout loads.
 
 ### Erg
 

@@ -16,9 +16,9 @@ Evidence read on 2026-12-25 at commit `0e5b4a2`.
   (`useTaskStore.tsx:536`). «Di quanto è slittato» cannot be answered.
 - **«Ready» has no state.** The owner: «pronto» and «finito» are two moments (D5) — ready means
   *my part is done and I am waiting for someone*. The only stuck state is `blocked`, labelled
-  «Fermo» (`src/components/controls.tsx:152`), on tasks only (`StepStatus` has three values,
+  «Fermo» (`src/components/controls.tsx:160`), on tasks only (`StepStatus` has three values,
   `types.ts:21`), with no «who» and no «since». `readToday` treats a blocked task past its due
-  date as his own lateness (`src/lib/verdicts.ts:169`).
+  date as his own lateness (`src/lib/verdicts.ts:175`).
 - **There is no estimate** to compare anything with (D11).
 
 ## 2. Goal and criteria
@@ -1028,7 +1028,7 @@ New suite `npm run test:facts` → `tests/facts.test.mts` (with `register-hooks`
 | `readChange`: «scadenza dal 15 al 20 gennaio», «scadenza dall'11 gennaio all'8 febbraio», «scadenza dal 28 dicembre 2025 al 7 gennaio 2026», «scadenza fissata all'8 gennaio», «scadenza tolta», «da «In corso» a «In attesa»», «creato «In corso»», «stima da 8h a 12h», «stima fissata a 8h», «stima tolta» | Never print the year |
 | `readTaskList`: a waiting task past its date is not «già scaduto»; «1 è in attesa.» with no `bad` | Keep `blocked` in `overdue` |
 
-The check «un task bloccato è cattiva notizia, non neutra» (`tests/verdicts.test.mts:284`) is
+The check «un task bloccato è cattiva notizia, non neutra» (`tests/verdicts.test.mts:352`) is
 replaced by the `readTask` one above.
 
 `test:rules`, each refusal beside the same write accepted:
