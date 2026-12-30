@@ -231,6 +231,8 @@ chronostep/
 │       ├── aiInterview.ts      # questions before a proposal, and their answers
 │       ├── aiAccess.ts         # "no" versus "could not ask"
 │       ├── readLedger.ts       # which read of the archive wins; a session's one log
+│       ├── formState.ts        # whether a form still holds what its dialog opened with
+│       ├── lostSaves.ts        # saves that failed after their dialog was gone
 │       ├── worlds.ts           # the themes and the script that applies one before paint
 │       ├── colorMath.ts        # contrast and distance of OKLCH colours
 │       ├── demoAccount.ts     # the read-only demo account

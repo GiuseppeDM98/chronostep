@@ -37,9 +37,9 @@ verification every change goes through.
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useSettings`, `useRadioGroup`,
-  `useAsyncAction`, `useNow`, `useAiAccess`
+  `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
 - `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
-  `aiAccess`, `readLedger`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
+  `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
 - `tests/` — rules, dates, insights, verdicts, themes, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
@@ -308,8 +308,17 @@ Each of these cost an hour to diagnose and gives no useful error.
   With the focus in a form's field, the repeats of a held Enter would submit it: `Dialog` swallows
   them outside a textarea, and after it closes until the key comes up. At close the focus goes
   to `<body>` when the opener is gone with its row (a delete, a save that filters the row out)
-  and when the dialog is dismissed by a click on the backdrop (measured). The repeats of the
-  Enter that opens a work-log dialog land in its textarea as empty lines, trimmed at the save.
+  and when the dialog is dismissed by a click on the backdrop (measured). The repeats of
+  the Enter that opened a dialog are swallowed in a textarea too, until the key comes up.
+  A form's «Annulla» sits in the caller's footer: it must call the `requestClose` the footer is
+  given, or it discards without asking (`test:capture` reads the two pages for it). A form's save goes
+  through `useFormDialogSave`, never a bare `run`: a save that lands after its dialog was
+  dismissed must not close, or blame, the one opened meanwhile. To see it, delay the requests to
+  `google.firestore` with a Playwright route, save, press Escape and open the next dialog.
+  While a form is sent its fields are disabled, so the focus falls to `<body>`: `Dialog` gives it
+  back to the field it left when the fields come back, and the Tab trap takes it from wherever
+  it is meanwhile. A failure with no dialog left goes to `lostSaves` (`src/lib/lostSaves.ts`),
+  shown by `AppShell`: keyed by account, because the note carries a title that account typed.
 - **A width class passed to a control from `controls.tsx` does not reliably apply**: the controls
   carry `w-full`, and which of two same-specificity utilities wins is Tailwind's emission order.
   Size the box around the control instead (2026-12-25, the step rows of the capture review).

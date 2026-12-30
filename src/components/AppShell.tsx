@@ -11,9 +11,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { formatElapsed, formatInstantDate, formatInstantTime } from "../lib/dates";
 import { DEMO_EMAIL, READ_ONLY_MESSAGE } from "../lib/demoAccount";
+import { lostSaves, lostSavesOf } from "../lib/lostSaves";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { useAuth } from "../hooks/useAuth";
 import { useTaskStore } from "../hooks/useTaskStore";
@@ -41,6 +42,30 @@ const SLOW_SAVE_MS = 20_000;
  * of the archive at every page. Keyed by the session's start, which no two accounts share.
  */
 const lookedAgain: { startedAt: string | null } = { startedAt: null };
+
+/**
+ * Saves that failed after their dialog was gone: see `lostSaves`. It sticks to the top of the
+ * window, so it is in view wherever the page was scrolled to and on whichever page the person is
+ * by then; an open dialog covers it, and it is there when the dialog closes.
+ */
+const NO_LOST_SAVES: ReturnType<typeof lostSaves.all> = [];
+const LostSaveNotes = ({ uid }: { uid: string }) => {
+  const all = useSyncExternalStore(lostSaves.subscribe, lostSaves.all, () => NO_LOST_SAVES);
+  const mine = lostSavesOf(all, uid);
+  if (mine.length === 0) return null;
+  return (
+    <div className="sticky top-0 z-40 bg-ground">
+      {/* Never taller than part of the window: several notes scroll inside it. */}
+      <div className="mx-auto flex max-h-[40vh] w-full max-w-6xl flex-col gap-3 overflow-y-auto px-6 py-3">
+        {mine.map((note) => (
+          <ErrorNote key={note.id} onDismiss={() => lostSaves.dismiss(note.id)}>
+            {note.text} La sua finestra era già chiusa: controlla che cosa è stato scritto.
+          </ErrorNote>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const RunningSessionBar = () => {
   const {
@@ -553,6 +578,7 @@ const AppShell = ({ children }: { children: ReactNode }) => {
 
       <ReadOnlyBand />
       <RunningSessionBar />
+      <LostSaveNotes uid={user.uid} />
 
       <div className="flex-1">{children}</div>
     </div>

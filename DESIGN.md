@@ -813,13 +813,21 @@ Fucina, capped at `calc(100dvh - 3rem)` with an
 internally scrolling body so a long form stays reachable on a short viewport. Focus is trapped on
 Tab. On open it stays on the field that asked for it with `autoFocus`, and goes to the first
 focusable, the close button, in a dialog with no such field; on close it goes back to the opener,
-when that is still on the page and the dialog was not dismissed by a click on the backdrop. A held Enter counts once, except in a textarea. The page behind is
+when that is still on the page and the dialog was not dismissed by a click on the backdrop. A held Enter counts once; a textarea keeps its repeats as new lines, but not those of the Enter
+that opened the dialog. The page behind is
 scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it visible: ink at 40% in the
 light, black at 60% in the dark, where ink is a light colour. Header, body and footer are
-separated by 1px rules. When the caller says the form holds unsaved edits, a dismissal by Escape, backdrop or
-close button routes through the same amber confirmation band, offering both answers explicitly
-("Scarta le modifiche" / "Continua a modificare"). The callers count a typed text, not every field,
-and a form's own «Annulla» closes at once (CLAUDE.md, «Known risks»).
+separated by 1px rules. When the form holds unsaved edits, every dismissal — Escape, backdrop, close
+button and the form's own «Annulla» — routes through the same amber confirmation band, offering
+both answers explicitly ("Scarta le modifiche" / "Continua a modificare"). Every field counts: the
+form is compared whole with what it held when the dialog opened. Untouched, it closes at once;
+so it does while its own save is on its way, when its fields are disabled, and the band is
+withdrawn when the field is put back as it was. While the band asks, Enter in a one-line field
+does nothing. When the fields come back after a save that failed, and after «Continua a modificare», the
+focus goes back to the last field that held it. A save that fails after its dialog was dismissed
+is said in an error note stuck to the top of the window, never taller than 40vh, on whichever
+page the person is by then: what it was about, the sentence of the failure with its reason when
+the database gave one, and «Ho capito». The note lives in memory: a reload takes it away too.
 
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label

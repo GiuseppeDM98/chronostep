@@ -209,9 +209,18 @@ export const StatusChip = ({ status }: { status: TaskStatus }) => (
  * There is no server tier behind this app: a write that fails and says nothing is simply lost, and
  * the user finds out later, or never. Every write path in the UI renders one of these.
  */
-export const ErrorNote = ({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) => (
+export const ErrorNote = ({
+  children,
+  onRetry,
+  onDismiss,
+}: {
+  children: ReactNode;
+  onRetry?: () => void;
+  /** For a note about something that is over: it stays until the person has read it. */
+  onDismiss?: () => void;
+}) => (
   <div role="alert" data-cs="note" className="border border-bad bg-bad-field px-4 py-3">
-    <p className="font-prose text-base text-ink">{children}</p>
+    <p className="break-words font-prose text-base text-ink">{children}</p>
     {onRetry ? (
       <button
         type="button"
@@ -219,6 +228,18 @@ export const ErrorNote = ({ children, onRetry }: { children: ReactNode; onRetry?
         className="mt-2 cs-control text-tiny font-medium text-ink underline underline-offset-4"
       >
         Riprova
+      </button>
+    ) : null}
+    {onDismiss ? (
+      <button
+        type="button"
+        // A second click of a double click would land on the note that slid into this one's place.
+        onClick={(event) => {
+          if (event.detail <= 1) onDismiss();
+        }}
+        className="mt-2 cs-control text-tiny font-medium text-ink underline underline-offset-4"
+      >
+        Ho capito
       </button>
     ) : null}
   </div>
