@@ -193,6 +193,8 @@ const TodayPage = () => {
                               {decision.context}
                             </span>
                           ) : null}
+                          {/* Two, as in the list below: the title is what gives way when the row runs out of room. */}
+                          {decision.tags?.length ? <TagList tags={decision.tags} limit={2} /> : null}
                           {/*
                             What it has cost so far belongs on THIS list — the one the user is being
                             told to act from — not on the quiet list below, which is where it used

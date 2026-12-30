@@ -90,7 +90,7 @@ const Verdict = ({
       >
         {body}
         {endsWithStop ? (
-          <span aria-hidden="true" className={STOP_TONE[verdict.sentiment]}>
+          <span aria-hidden="true" data-part="stop" className={STOP_TONE[verdict.sentiment]}>
             .
           </span>
         ) : null}

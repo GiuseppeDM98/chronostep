@@ -123,7 +123,7 @@ npm run test:rules    # 58 checks on the rules, in the emulator
 npm run test:dates    # 15 checks × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news
-npm run test:themes   # every theme, light and dark: tokens, contrast, the choice before the first paint
+npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
 npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
@@ -250,9 +250,10 @@ OKLCH tokens · Firebase Auth + Firestore, client SDK only. Data never passes th
 project's only server route, `/api/ai/capture`, talks to the Claude API and, to verify a sign-in
 token, to Google.
 
-Typography: **Literata** for the human voice (verdicts, prose, notes) and **JetBrains Mono** for the
-instrument (durations, counts, dates, times); labels take the theme's own face. The alternation between the two is
-the identity: strip out all the content and the product is still recognisable.
+Typography: **Literata** for the human voice (prose, notes, your own words) and **JetBrains Mono**
+for the instrument (the durations, counts, dates and times set as data); the verdict and the
+labels take the theme's own faces, which in the default theme are those two. The alternation between the two is the
+identity: strip out all the content and the product is still recognisable.
 
 ---
 

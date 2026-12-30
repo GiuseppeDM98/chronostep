@@ -278,7 +278,9 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 - **The themes**: `chronostep.world` in `localStorage` (`erg`; absent is Verdetto), as long as the
   account has chosen none: its own choice wins as soon as it is read, so seed again first. A change that touches colour
   is captured in light and dark of every theme. Locale `it-IT`, zone `Europe/Rome`, as in
-  `scripts/screenshots.mjs`.
+  `scripts/screenshots.mjs`. Capture a theme at device scale 1 as well as on a phone: Erg thickens
+  its small labels only on a screen of ordinary density, and `scripts/screenshots.mjs` shoots at
+  scale 2, where that rule does not apply (`doc/guide/temi.md`, «A costume»).
 - **A running session** is started with the real «Avvia» button, never by writing
   `chronostep.timer.v1`: Auth persists to IndexedDB, so a forged entry has no uid and is dropped.
 - **No `intera: true`**: it uses Playwright's `fullPage`, whose stitching paints body fragments into

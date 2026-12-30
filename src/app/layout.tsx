@@ -1,12 +1,12 @@
 /**
  * RootLayout — document shell.
  *
- * Holds the two typefaces, the pre-paint appearance (world and mode, src/lib/worlds.ts), and the direction contract that every
+ * Holds the typefaces, the pre-paint appearance (world and mode, src/lib/worlds.ts), and the direction contract that every
  * later edit is audited against.
  */
 import "./globals.css";
 import type { Metadata } from "next";
-import { Literata, JetBrains_Mono } from "next/font/google";
+import { Literata, JetBrains_Mono, Julius_Sans_One } from "next/font/google";
 import { ReactNode } from "react";
 import { APPEARANCE_BOOTSTRAP } from "../lib/worlds";
 import Providers from "./providers";
@@ -21,13 +21,29 @@ const literata = Literata({
   variable: "--font-prose",
 });
 
-// The instrument. Every duration, count, date and time is set in this face, which is what keeps
-// columns of figures comparable down the page. Labels take the world's own face (globals.css).
+// The instrument. Every duration, count, date and time set as data is in this face, which is what
+// keeps columns of figures comparable down the page. Labels take the world's own face (globals.css).
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   display: "swap",
   weight: ["400", "500", "600", "700"],
   variable: "--font-mono",
+});
+
+// Erg's inscription face: thin, wide capitals. Not preloaded: the browser fetches the file only
+// when a rule that names the face applies, which is when that world is on screen.
+// The stylesheet names it "Julius Sans One", the family next/font declares, and does not read the
+// variable: Turbopack puts an Arial-based fallback in it even with `adjustFontFallback: false`
+// (seen 2026-12-30), and it would stand in for the face ahead of Literata. The variable is on
+// <html> all the same, so that the face is used by the layout like the other two: the dev server
+// serves its rules without that too, a production build was not tried without it.
+const ergDisplay = Julius_Sans_One({
+  subsets: ["latin", "latin-ext"],
+  weight: "400",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-erg",
 });
 
 export const metadata: Metadata = {
@@ -65,7 +81,7 @@ verdict, DESIGN.md, and every shipping raster carrying its provenance
 -->`;
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable} ${ergDisplay.variable}`} suppressHydrationWarning>
     <head>
       {/*
         Blocking on purpose: reading the stored choice from an effect would paint the default first

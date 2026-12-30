@@ -26,11 +26,11 @@ gauge).
 | C3 | The armour red and the judgement red cannot be mistaken: the first is never the colour of a word, the second is only ever a word, a hairline or a row marker, and they are at least 12 apart in OKLab×100 | `test:themes`; script, on every route: no element with text of its own computes `color` equal to `--armour` (the selected segment of the mode toggle, an icon on `armour-ink`, holds no text), and none computes `background-color` equal to `--bad` except `[data-cs="marker"]` and the picker's `aria-hidden` swatches |
 | C4 | Text on the armour clears AA and the focus ring is visible there | `test:themes`: `armour-ink` and `armour-muted` on `armour` and on `armour-sunken` ≥ 4.5:1, `armour-ink` on `armour-line` (the plate under the pointer) ≥ 4.5:1, `gold` on `armour` ≥ 3:1; script: Tab into the header, the ring's colour is `--gold` |
 | C5 | A plate keeps its shape under the pointer and its focus ring is whole | Script: focus the primary button; a screenshot of its box grown by 6px shows the 2px outline on all four sides. Hover each variant, enabled and disabled, and wait for its transition to end: the `<button>` computes a transparent `background-color`; the enabled ones compute `opacity: 1` |
-| C6 | No ornament sits under a word, 360 to 1920 | As spec 02 C3, for the gauge and the header plate, at its widths plus 1100 and 1150; measured on the seeded account, on an account with one open task, nothing due and no access to Cattura, and on the empty one |
-| C7 | Figures stay mono, the person's own words stay Literata | As spec 02 C4 and C5 |
+| C6 | No ornament sits under a word, 360 to 1920 | Script: at 360, 390, 640, 768, 1024, 1100, 1150, 1200, 1440 and 1920 the bounding box of the gauge and of the header plate intersects no text node's box, outside the header, the chrome bands between it and the page and the read-error note, whose own ground covers an ornament; measured on the seeded account, on an account with one open task, nothing due and no access to Cattura, and on the empty one |
+| C7 | Figures stay mono, the person's own words stay Literata | Script: every `[data-numeric]` and every `<time>` on every route computes a `font-family` that starts with the mono face; the task title `<h1>` on `/tasks/preventivo-rossi`, row titles, notes and descriptions compute Literata and `text-transform: none`; every `#tag` that has an element of its own (the heading of the Insights drilldown included) and every «su *step*» computes JetBrains Mono, `text-transform: none` and no letter-spacing. Not checked: the two quotations (the button «Avvia su «*step*»», the tag in the verdict of Timeline and Report). The tags under a decision on Oggi have elements of their own since 2026-12-30 and are checked with the rest |
 | C8 | The faces load only in Fucina | Network log on `/`: in Verdetto and Erg no request for a Saira file; in Fucina only files of its two faces beside Literata and JetBrains Mono |
 | C9 | The page's texture does not cost legibility: `ink-muted` on it still measures ≥ 4.5:1 against the worst pixel, the lightest by night and the darkest by day | Script: sample the composited background under a paragraph in both modes, take the worst pixel |
-| C10 | No verdict runs past four lines at 1440, nor past six at 390, and no page scrolls sideways | As spec 02 C6 and C9 |
+| C10 | No verdict runs past four lines at 1440, nor past six at 390, and no page scrolls sideways | Script: line count of `.cs-verdict` on every route, on the seeded and on the empty account; `document.documentElement.scrollWidth === clientWidth` on `/` and on the sign-in wall at 360, 390, 640, 768, 1024, 1200, 1440 and 1920, and at 360 and 390 on every route, the task page included |
 | C11 | The header is two rows at every width, and the plate hangs from the second | Script at 390, 640, 768, 1024 and 1440: the wordmark, the account controls and «Esci» share one row, the `nav` sits below them; the plate's box is centred on the header from 640px and absent under it |
 
 What the owner must see in the artifact: Oggi, the task list, one task, Cattura, Insights, Settings
@@ -100,8 +100,11 @@ fucina: {
 `src/app/layout.tsx`: `Saira({ weight: ["600"], variable: "--font-fucina" })` and
 `Saira_Condensed({ weight: ["500", "600"], variable: "--font-fucina-label" })`, both
 `subsets: ["latin", "latin-ext"]`, `display: "swap"`, `preload: false`,
-`adjustFontFallback: false` (without it `next/font` puts a system sans before Literata and the
-mono in the fallback chain). Both `.variable` classes join the list on `<html>`.
+`adjustFontFallback: false`. Both `.variable` classes join the list on `<html>`, but **the
+stylesheet names the families, `"Saira"` and `"Saira Condensed"`, and does not read the
+variables**: Turbopack puts an Arial-based fallback in the variable even with
+`adjustFontFallback: false` (seen with Erg, 2026-12-30), and it would stand in for the face ahead
+of Literata and of the mono (`doc/guide/temi.md`, «A costume»).
 
 ### 4.3 Tokens (verified 2026-12-25 with the checker that became `test:themes`)
 
@@ -180,8 +183,8 @@ only Fucina's costume rules may read them. A later world declares private names 
  * "behind" is --bad, brighter, and only ever text or a row marker. test:themes holds the two apart.
  */
 [data-world="fucina"] {
-  --font-display: var(--font-fucina), var(--font-prose), Georgia, serif;
-  --font-label: var(--font-fucina-label), var(--font-mono), ui-monospace, monospace;
+  --font-display: "Saira", var(--font-prose), Georgia, serif;
+  --font-label: "Saira Condensed", var(--font-mono), ui-monospace, monospace;
   --verdict-size: 2.125rem;
   --verdict-leading: 2.45rem;
   --verdict-tracking: -0.015em;
@@ -402,7 +405,9 @@ export default WorldOrnament;
 
 The contract spec 04 builds on: `WorldOrnament`, default export of
 `src/components/WorldOrnament.tsx`, no props; one `<svg class="cs-ornament">` per drawing, named by
-`data-ornament` (`gauge` here), its parts by `data-part` (`hot` here). A world's rule shows its own
+`data-ornament` (`gauge` here), its parts by `data-part` (`hot` here; outside an ornament the
+attribute already names the verdict's full stop, `data-part="stop"` in `Verdict.tsx`, which Erg
+thickens: an ornament's rules reach its parts through `data-ornament`). A world's rule shows its own
 drawing **by naming the place as well as the drawing**, so that rendering the component somewhere
 else shows nothing of the worlds that did not ask for it.
 
@@ -413,7 +418,7 @@ else shows nothing of the worlds that did not ask for it.
 | Oggi | The mock's first viewport, both modes | — |
 | Task list, task detail | Every `Button` variant as a plate: primary red with a gold edge, secondary with a hairline, danger with a `bad` edge, quiet with none; `pending` spinner visible on the red plate | The spinner takes `currentColor`: it is `armour-ink` on the plate |
 | Task detail | The primary button quotes a step's title («Avvia su «…»») and dresses it as its own words, in capitals: a sentence of the app that quotes the person speaks in the app's voice. The button goes with spec 05 | — |
-| Task detail | The step tree's status menu (a native `<select>`) is not chamfered and keeps its border; «Avvia» stays inside its 3rem column and «Modifica», «Elimina» on one line in their 9.5rem | Do not add a pseudo-element to a `<select>`: it cannot have one. A label that leaves its column: `--label-tracking: 0.1em` |
+| Task detail | The step tree's status menu (a native `<select>`) is not chamfered and keeps its border; «Avvia» stays inside its 3rem column and, from 640px, «Modifica», «Elimina» on one line in their 9.5rem, clear of «Avvia» when the row is hovered (below 640px they have no box, are always shown and may sit on a line of their own) | Do not add a pseudo-element to a `<select>`: it cannot have one. A label that leaves its column: give the label buttons of a `rows` list less tracking, as Erg does (`[data-cs="rows"] button:where(.cs-label)`, `doc/guide/temi.md`, «A costume»). Do not turn the boxes into minimum widths: a wider cluster pushes the step's title under its status menu around 1024px |
 | Cattura | «Scrivi in archivio» is a red plate; the review's checkboxes keep `accent-ink` | — |
 | Insights | Bars `ink` on `sunken`; no gold, no red in a chart | Remove it |
 | Dialog | Title in the display face; the dialog panel is square, not chamfered; «Scarta le modifiche» and «Continua a modificare» stay rectangles, the second in ink | The dialog scrolls inside: `clip-path` on it would clip the shadow |
@@ -444,7 +449,7 @@ else shows nothing of the worlds that did not ask for it.
   flex item keeps its baseline, and a heading that is `sr-only` gets no tick.
 - **Saira Condensed at 0.78rem with 0.16em tracking** is wider than the mono it replaces in a few
   chips. The `w-16` columns hold figures and are unaffected; the step tree's action columns
-  (`w-12`, `w-[9.5rem]`) hold labels and are looked at (§ 4.6).
+  (`w-12`, and `w-[9.5rem]` from 640px) hold labels and are looked at (§ 4.6).
 - **The texture is a `background-image` on `body`**, so any surface with a fill of its own (the
   header, a dialog, an input, a hovered row) covers it.
 - **Forced colours** remove `box-shadow` and repaint fills, and paint a transparent border in the
@@ -456,11 +461,13 @@ else shows nothing of the worlds that did not ask for it.
 | Level | Check | Mutation |
 |---|---|---|
 | `test:themes` | The K2 checks, now over three worlds | — |
+| `test:themes` | The check that the face a costume names is the one the layout loads, extended from Erg to Fucina's two: the import behind `--font-fucina` is `Saira` and `--font-display` starts with `"Saira", var(--font-`; the same for `--font-fucina-label`, `Saira_Condensed` and `--font-label`; neither token reads its variable | Write `var(--font-fucina)` in `--font-display` |
+| `test:themes` | The check that keeps Erg's verdict block from becoming a stacking context stays Erg's alone: Fucina's block is `isolation: isolate` on purpose (§ 5) | — |
 | `test:themes` | World-private pairs, read from a table beside the world's entry in the suite: Fucina — `armour-ink` and `armour-muted` on `armour` and on `armour-sunken` ≥ 4.5, `armour-ink`/`armour-line` ≥ 4.5, `gold`/`armour` ≥ 3 (contrast); `armour`~`bad` ≥ 12, `gold`~`warn` ≥ 8 (distance), in both modes | One at a time: dark `--gold` to `oklch(0.80 0.12 85)`; light `--gold` to `oklch(0.55 0.10 85)`; light `--armour-muted` to `oklch(0.60 0.04 60)`; light `--armour-line` to `oklch(0.60 0.12 28)`; light `--armour` to `oklch(0.46 0.17 26)` |
 | `test:themes` | Source check over `globals.css`, on the property name and not on a substring (`background-color: var(--armour)` is allowed): no declaration whose property is `color` and value `var(--armour)`; none whose property is `background-color` and value `var(--bad)` | Add each |
 | `test:themes` | Source check: no rule whose last compound contains `[data-cs="button"]` and no pseudo-element declares `clip-path` | Move the chamfer onto `[data-cs="button"][data-variant="primary"]` |
 | `test:themes` | Source check: every selector that names `[data-ornament="gauge"]` also names `[data-cs="verdict"][data-size="large"]` | Drop it from the `display: block` rule |
-| Browser script | C3 to C11 | Each seen red once. C3: `color: var(--armour)` on the dateline. C4: drop `--focus` from the header. C5: drop the two `:hover` rules; put the chamfer on the button. C6: the gauge's `right` to `30rem`; drop the `min-height` (red on the account with one open task). C7: as spec 02. C8: `var(--font-fucina)` in a rule of Verdetto. C9: the night dot's alpha to `0.9`. C10: `--verdict-measure: 6em`; the plate's `width` to `120rem`. C11: the plate's `left` to `20%` |
+| Browser script | C3 to C11 | Each seen red once. C3: `color: var(--armour)` on the dateline. C4: drop `--focus` from the header. C5: drop the two `:hover` rules; put the chamfer on the button. C6: the gauge's `right` to `30rem`; drop the `min-height` (red on the account with one open task). C7: replace `font-mono` with `cs-control` on a `data-numeric`; delete the `:where(.cs-label, .cs-control)` rule that sets `text-transform`. C8: `"Saira"` in a rule of Verdetto. C9: the night dot's alpha to `0.9`. C10: `--verdict-measure: 6em`; the plate's `width` to `120rem`. C11: the plate's `left` to `20%` |
 
 ## 7. Verification
 

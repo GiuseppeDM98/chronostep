@@ -15,7 +15,7 @@ andato, in quanto si è chiuso».
 Since spec 07 the data exists — each step's `closedOn`, each deadline move, each stretch spent
 waiting (`src/lib/facts.ts`) — and it is shown only as sentences and as the list «Storia» on the
 task page. Nothing draws it. The app draws four things, all on Insights, all bars: the calendar's
-days, the priorities, the tags, the months (`src/app/insights/page.tsx:335, 427, 472, 628`).
+days, the priorities, the tags, the months (`src/app/insights/page.tsx:335, 427, 472, 634`).
 
 He chose the form from three sketches, kept in
 [`assets/progress-sketches.svg`](./assets/progress-sketches.svg) (D17): a stepped line of the steps closed over time, with
@@ -484,7 +484,11 @@ carry a 3px `ground` outline (`paint-order: stroke`), because a deadline to come
 them.
 
 Words take `var(--font-label)`, `ink-muted` («scadenza» its rule's colour), no capitals and no
-added tracking; dates and counts take the class `font-mono`, in the same colour as their word.
+added tracking. In Erg that face is a hairline, and the stroke that thickens small labels on a
+screen of ordinary density reaches only `cs-label` and `cs-control` and is a `-webkit-text-stroke`,
+which does nothing to SVG text: look at the chart's words in Erg at device scale 1 and, if they
+fade, give them an SVG `stroke` in their own colour inside the same `max-resolution: 1.5dppx`
+query (`doc/guide/temi.md`, «A costume»); dates and counts take the class `font-mono`, in the same colour as their word.
 A date is `formatDayKey(day, { day: "numeric", month: "short" })`; the first and the last day gain
 the year when their years differ.
 

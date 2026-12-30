@@ -103,9 +103,10 @@ parsec: {
 
 `layout.tsx`: `Unbounded({ weight: ["300", "400"], subsets: ["latin", "latin-ext"], display:
 "swap", preload: false, adjustFontFallback: false, variable: "--font-parsec" })`, and its variable
-joins the class list on `<html>`. Without `adjustFontFallback: false`, `next/font` puts an
-Arial-based face inside the variable, before Literata: with it, a verdict whose file has not arrived
-is set in Literata.
+joins the class list on `<html>`. **The stylesheet names the family, `"Unbounded"`, and does not
+read the variable**: Turbopack puts an Arial-based face inside the variable, before Literata, even
+with `adjustFontFallback: false` (seen with Erg, 2026-12-30). Named by its family, a verdict whose
+file has not arrived is set in Literata (`doc/guide/temi.md`, «A costume»).
 
 ### 4.3 Tokens (verified 2026-12-25)
 
@@ -165,7 +166,7 @@ is set in Literata.
  * controls. Nothing here glows or moves: every shadow has no blur, and there is no animation.
  */
 [data-world="parsec"] {
-  --font-display: var(--font-parsec), var(--font-prose), Georgia, serif;
+  --font-display: "Unbounded", var(--font-prose), Georgia, serif;
   --verdict-size: 1.55rem;
   --verdict-leading: 2.15rem;
   --verdict-tracking: -0.02em;
@@ -315,10 +316,10 @@ is set in Literata.
 [data-world="parsec"] [data-ornament="orbit"] [data-part="lit"] { stroke: var(--accent); }
 [data-world="parsec"] [data-ornament="orbit"] [data-part="body"] { fill: var(--accent); stroke: none; }
 @media (min-width: 68.75rem) {
-  /* Orbits and horizon run past the window. Both elements: a clip on <body> alone is handed to the
-     viewport, and the page keeps the drawing's width. */
-  :root[data-world="parsec"],
-  [data-world="parsec"] body { overflow-x: clip; }
+  /* Orbits and horizon run past the window, and the app's own root, as wide as the window, cuts
+     them there. Not <html> and <body>: with a value on <html> the `overflow: hidden` a dialog
+     puts on <body> is no longer handed to the viewport, and the page scrolls behind it. */
+  [data-world="parsec"] body > div { overflow-x: clip; }
   [data-world="parsec"] [data-cs="verdict"]::after { left: -12%; right: -12%; }
   [data-world="parsec"] [data-cs="verdict"][data-size="large"] { min-height: 19rem; }
   [data-world="parsec"] [data-cs="verdict"][data-size="large"] .cs-verdict { max-width: 19em; }
@@ -445,11 +446,13 @@ rule shows it only inside a large verdict).
 | Level | Check | Mutation |
 |---|---|---|
 | `test:themes` | K2 checks over four worlds; `themeColor` equals each `--ground` | Delete `--accent` from Parsec dark |
+| `test:themes` | The check that the face a costume names is the one the layout loads, extended to Parsec: the import behind `--font-parsec` is `Unbounded`, `--font-display` starts with `"Unbounded", var(--font-` and does not read the variable | Write `var(--font-parsec)` in `--font-display` |
+| `test:themes` | The check that keeps a verdict block from becoming a stacking context, Erg's today, extended to Parsec (§ 5), not to Fucina, whose block is isolated on purpose | Add `isolation: isolate` to Parsec's large verdict |
 | `test:themes` | Source checks over Parsec's declarations, comments stripped (C3): no `blur(`, no `drop-shadow(`, no `animation`, no `transition`; every `box-shadow` value is made of `0 0 0 <n>px <colour>` layers | Add `box-shadow: 0 0 12px var(--accent)` |
 | `test:themes` | The section number is on `h2` alone, with a plain `content` in the rule and the `/ ""` form inside `@supports` | Delete the `@supports` block; put `:is(h2, h3)` in the selector |
 | `test:themes` | `data-cs="compact"` is read only by selectors that start with `[data-world="parsec"]` | Add `[data-world="fucina"] [data-cs="compact"] { color: inherit; }` |
 | `test:themes` | `src/app/timeline/page.tsx` holds `data-cs="day"` and no `data-cs="section"`; Fucina's tick selector names both hooks | Take `[data-cs="day"]` out of Fucina's selector |
-| Browser script (collaudo, kept in the scratchpad) | C4, C5, C6, C7, C8, C9, C11, C12 | One each, seen red: C4 a flat layer of `oklch(0.55 0.03 280)` in the dark sky · C5 delete the `@supports` block · C6 the orbits' `right` to `6rem`, then the horizon's `bottom: auto; top: 3rem` · C7 `cs-verdict` on a row title · C8 `var(--font-parsec)` first in Verdetto's `--font-display` · C9 `outline-offset: 2px` on the focused primary, then `clip-path: inset(0)` on `button` · C11 remove `overflow-x: clip` from both elements · C12 `--verdict-measure: 6em` |
+| Browser script (collaudo, kept in the scratchpad) | C4, C5, C6, C7, C8, C9, C11, C12 | One each, seen red: C4 a flat layer of `oklch(0.55 0.03 280)` in the dark sky · C5 delete the `@supports` block · C6 the orbits' `right` to `6rem`, then the horizon's `bottom: auto; top: 3rem` · C7 `cs-verdict` on a row title · C8 `"Unbounded"` first in Verdetto's `--font-display` · C9 `outline-offset: 2px` on the focused primary, then `clip-path: inset(0)` on `button` · C11 remove the `overflow-x: clip` rule · C12 `--verdict-measure: 6em` |
 
 ## 7. Verification
 
@@ -467,7 +470,7 @@ empty account and on one with a single open task and nothing due, `/insights?tag
 |---|---|
 | A | The three worlds' pairs identical, the picker aside; the sign-in wall in Fucina shows no gauge. In Parsec: create a task, change a step's status, open the delete dialog and dismiss it |
 | B | `<html data-world="parsec">`; the verdict computes Unbounded once fonts are ready; with the font file blocked it is set in Literata and nothing overlaps. After `npm run build`, the CSS under `.next/static` holds both `content` declarations of the section number, the one with `/ ""` inside `@supports`; a missing one blocks the commit |
-| C | C2 to C9, C11, C12. In C11, should `scrollWidth` exceed `clientWidth` from 1100px up, the two `overflow-x` selectors become `[data-world="parsec"] body > div`, the root of `AppShell`. In C6 at 1100px the orbits are expected to clear the verdict paragraph by 12px or more; if they do not, the `68.75rem` of the block becomes `72rem` (1152px, where the column reaches its full width and gives them 52px more), and A19's «1100px» becomes «1152px» wherever a document says it |
+| C | C2 to C9, C11, C12. In C11 also: at 1440×700 with a dialog open, a wheel turn over the veil leaves `window.scrollY` at 0, as in Verdetto (with the clip on `<html>` and `<body>` the page scrolled behind Erg's dialogs). In C6 at 1100px the orbits are expected to clear the verdict paragraph by 12px or more; if they do not, the `68.75rem` of the block becomes `72rem` (1152px, where the column reaches its full width and gives them 52px more), and A19's «1100px» becomes «1152px» wherever a document says it |
 | D, E | No object |
 | F | Look: all pairs, the mock beside Oggi, the four-world strip, the states above. Use: Tab through Oggi, a dialog and Cattura; resize the textarea. Read: the accessibility tree of Oggi, over CDP, lists «Da qui si riparte» without «01 /». Finish reviewer with the contract and the mock |
 | G | Emulators and `next dev` stopped by PID; the extra accounts removed; `doc/spec/compagno/assets/worlds-mock.html` removed (C10) |

@@ -5,8 +5,9 @@
  *
  * A world is easy to get wrong where nobody looks: one mode of one world, one surface, one hue
  * that a colour-blind reader cannot tell from the next. So the figures here are computed from
- * `globals.css` as it ships. The suite also holds the pre-paint script, the reading of a stored
- * choice, and the rule that a label and a figure are never the same class.
+ * `globals.css` as it ships. The suite also holds what a costume may and may not set, the
+ * pre-paint script, the reading of a stored choice, and the rule that a label and a figure are
+ * never the same class.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -162,6 +163,123 @@ check("la matematica dei colori: nero su bianco è 21, il bianco è #ffffff", ()
   const ratio = contrastRatio({ l: 0, c: 0, h: 0 }, { l: 1, c: 0, h: 0 });
   assert.ok(Math.abs(ratio - 21) <= 0.01, `nero su bianco è ${ratio}`);
   assert.equal(toHex({ l: 1, c: 0, h: 0 }), "#ffffff");
+});
+
+// ── Il costume ───────────────────────────────────────────────────────────────
+
+type Rule = { selectors: string[]; media: string; declarations: Map<string, string> };
+
+/**
+ * Every style rule of the sheet with the `@media` it sits in ("" outside any). `readBlocks` above
+ * flattens the queries away, which is right for colours and wrong for a token that may only be
+ * set at one width.
+ */
+const readRules = (css: string): Rule[] => {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: Rule[] = [];
+  const open: string[] = [];
+  let prelude = "";
+  for (let index = 0; index < bare.length; index += 1) {
+    const char = bare[index];
+    if (char === "{") {
+      const head = prelude.trim();
+      prelude = "";
+      if (head.startsWith("@")) {
+        open.push(head);
+        continue;
+      }
+      const end = bare.indexOf("}", index);
+      const declarations = new Map<string, string>();
+      // Split on the semicolon: the last declaration of a rule may come without one.
+      for (const declaration of bare.slice(index + 1, end).split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon > 0) declarations.set(declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim());
+      }
+      rules.push({
+        selectors: head.split(",").map((selector) => selector.trim().replace(/\s+/g, " ")),
+        media: open.filter((rule) => rule.startsWith("@media")).join(" and "),
+        declarations,
+      });
+      index = end;
+    } else if (char === "}") {
+      open.pop();
+      prelude = "";
+    } else if (char === ";") {
+      prelude = "";
+    } else {
+      prelude += char;
+    }
+  }
+  return rules;
+};
+
+const rules = readRules(readFileSync(join(repoRoot, "src/app/globals.css"), "utf8"));
+const TYPE_TOKEN = /^(font-display|font-label|verdict-[\w-]+|label-[\w-]+|control-[\w-]+)$/;
+const typeTokensOf = (selector: string, media: string) =>
+  rules
+    .filter((rule) => rule.media === media && rule.selectors.includes(selector))
+    .flatMap((rule) => [...rule.declarations.keys()])
+    .filter((name) => name.startsWith("--") && TYPE_TOKEN.test(name.slice(2)))
+    .map((name) => name.slice(2))
+    .sort();
+/** The rules a costume adds: every rule of a world that is not the default one. */
+const costumeRules = rules.filter((rule) =>
+  rule.selectors.some((selector) => /\[data-world="(?!verdetto)[a-z]+"\]/.test(selector)),
+);
+
+check("il costume di Erg cambia i caratteri una volta sola, e mai con la modalità", () => {
+  assert.ok(rules.length > 40, `ho letto solo ${rules.length} regole`);
+  assert.deepEqual(typeTokensOf('[data-world="erg"]', ""), [
+    "control-tracking", "control-transform", "font-display", "font-label", "label-size", "label-tracking",
+    "verdict-leading", "verdict-leading-lg", "verdict-measure", "verdict-size", "verdict-size-lg",
+    "verdict-tracking", "verdict-tracking-lg", "verdict-transform", "verdict-weight",
+  ]);
+  assert.deepEqual(typeTokensOf('[data-world="erg"]', "@media (min-width: 640px)"), [
+    "verdict-leading", "verdict-size",
+  ]);
+  const inDark = rules
+    .filter((rule) => rule.selectors.some((selector) => selector.includes('[data-theme="dark"]')))
+    .flatMap((rule) => [...rule.declarations.keys()])
+    .filter((name) => name.startsWith("--") && TYPE_TOKEN.test(name.slice(2)));
+  assert.deepEqual(inDark, [], "un blocco scuro definisce un token dei caratteri");
+});
+
+check("il carattere che il costume di Erg nomina è quello che il layout carica", () => {
+  const layout = readFileSync(join(repoRoot, "src/app/layout.tsx"), "utf8");
+  // next/font/google declares the family under Google's own name: the import with spaces for underscores.
+  const loaded = [...layout.matchAll(/=\s*([A-Z]\w+)\(\{[^}]*variable:\s*"--font-erg"/g)].map(([, name]) => name.replace(/_/g, " "));
+  assert.deepEqual(loaded, ["Julius Sans One"]);
+  const erg = rules.find((rule) => rule.media === "" && rule.selectors.includes('[data-world="erg"]') && rule.declarations.has("--font-display"));
+  for (const token of ["--font-display", "--font-label"]) {
+    const value = erg?.declarations.get(token) ?? "";
+    assert.ok(value.startsWith(`"${loaded[0]}", var(--font-`), `${token} è ${value}`);
+    // The variable carries a fallback that next/font generates; it would come before the faces named here.
+    assert.doesNotMatch(value, /var\(--font-erg\)/);
+  }
+});
+
+check("nessuna regola di un costume colora una parola con l'identità", () => {
+  assert.ok(costumeRules.length > 10, `ho trovato solo ${costumeRules.length} regole di costume`);
+  const wrong = costumeRules.filter((rule) => /var\(--accent\)/.test(rule.declarations.get("color") ?? ""));
+  assert.deepEqual(wrong.map((rule) => rule.selectors.join(", ")), []);
+});
+
+// Erg's alone: its sun is painted behind the whole page. A world that keeps its ornament inside
+// the verdict block wants the opposite, and isolates it.
+check("il verdetto di Erg non diventa un contesto a sé: il sole coprirebbe la pagina", () => {
+  const onVerdict = costumeRules.filter((rule) =>
+    rule.selectors.some(
+      // The block itself and whatever is selected through it (`main:has(> …)`), not its pseudo-elements.
+      (selector) => /^\[data-world="erg"\].*\[data-cs="verdict"\]/.test(selector) && !/::(?:before|after)$/.test(selector),
+    ),
+  );
+  assert.ok(onVerdict.length >= 3, `ho trovato solo ${onVerdict.length} regole sul verdetto`);
+  const wrong = onVerdict.flatMap((rule) =>
+    ["isolation", "transform", "translate", "scale", "rotate", "perspective", "clip-path", "mask", "z-index", "filter", "backdrop-filter", "opacity", "contain", "will-change", "mix-blend-mode"]
+      .filter((property) => rule.declarations.has(property))
+      .map((property) => `${rule.selectors.join(", ")} { ${property} }`),
+  );
+  assert.deepEqual(wrong, []);
 });
 
 // ── Prima del primo disegno ──────────────────────────────────────────────────

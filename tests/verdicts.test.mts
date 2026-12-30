@@ -8,7 +8,7 @@
  * several others check that the engine refuses to judge when the data cannot support a judgement.
  */
 import assert from "node:assert/strict";
-import { readInsights, readSettings, readTask, readToday } from "../src/lib/verdicts.ts";
+import { nextDecisions, readInsights, readSettings, readTask, readTaskList, readToday } from "../src/lib/verdicts.ts";
 import type { Step, Task, WorkLog } from "../src/lib/types.ts";
 
 const NOW = new Date(2026, 7, 27, 11, 0, 0); // giovedì 27 agosto 2026, ora locale
@@ -124,6 +124,74 @@ check("scadenze di oggi senza ritardi danno attenzione, non allarme", () => {
   });
   assert.equal(reading.verdict.sentiment, "warn");
   assert.match(reading.verdict.headline, /scadono 2 cose/);
+});
+
+check("davanti a un solo elemento il verbo è al singolare, come nel titolo", () => {
+  const quiet = readToday({ tasks: [task({ dueDate: "2026-09-30" })], steps: [], workLogs: [], now: NOW });
+  assert.match(proseOf(quiet.verdict.detail), /^Resta 1 task aperto senza fretta\./);
+  const two = readToday({
+    tasks: [task({ dueDate: "2026-09-30" }), task({ dueDate: "2026-10-30" })],
+    steps: [],
+    workLogs: [],
+    now: NOW,
+  });
+  assert.match(proseOf(two.verdict.detail), /^Restano 2 task aperti senza fretta\./);
+
+  const dueToday = readToday({ tasks: [task({ dueDate: "2026-08-27" })], steps: [], workLogs: [], now: NOW });
+  assert.match(proseOf(dueToday.verdict.detail), /Oggi scade 1 task\./);
+  // Two subjects joined by «e» keep the plural, whatever each one counts.
+  const withStep = readToday({
+    tasks: [task({ dueDate: "2026-08-27" })],
+    steps: [step({ dueDate: "2026-08-27" })],
+    workLogs: [],
+    now: NOW,
+  });
+  assert.match(proseOf(withStep.verdict.detail), /Oggi scadono 1 task e 1 step\./);
+  // What is not due is not counted: no «0 task» before the steps.
+  const stepOnly = (count: number) =>
+    readToday({
+      tasks: [task({ dueDate: "2026-09-30" })],
+      steps: Array.from({ length: count }, () => step({ dueDate: "2026-08-27" })),
+      workLogs: [],
+      now: NOW,
+    });
+  assert.match(proseOf(stepOnly(1).verdict.detail), /Oggi scade 1 step\./);
+  assert.match(proseOf(stepOnly(3).verdict.detail), /Oggi scadono 3 step\./);
+
+  const tomorrow = readTask({ task: task({ dueDate: "2026-08-28" }), steps: [], workLogs: [], now: NOW });
+  assert.match(proseOf(tomorrow.verdict.detail), /Manca 1 giorno alla scadenza\./);
+  const later = readTask({ task: task({ dueDate: "2026-08-30" }), steps: [], workLogs: [], now: NOW });
+  assert.match(proseOf(later.verdict.detail), /Mancano 3 giorni alla scadenza\./);
+
+  const one = task();
+  assert.match(proseOf(readTaskList([], [one], NOW).detail), /^C'è 1 task in archivio,/);
+  assert.match(proseOf(readTaskList([], [one, task()], NOW).detail), /^Ci sono 2 task in archivio,/);
+});
+
+check("una decisione porta i tag come dati e il posto di uno step come frase", () => {
+  const tagged = task({ title: "Listino", dueDate: "2026-08-27", tags: ["interno", "Listino 2026"] });
+  const plain = task({ title: "Senza tag", dueDate: "2026-08-27" });
+  const parent = step({ taskId: tagged.id, title: "Preparare la base" });
+  const child = step({ taskId: tagged.id, parentStepId: parent.id, title: "Raccogliere", dueDate: "2026-08-27" });
+  const reading = readToday({ tasks: [tagged, plain], steps: [parent, child], workLogs: [], now: NOW });
+  const decisions = nextDecisions(
+    reading,
+    {
+      stepsById: new Map([parent, child].map((item) => [item.id, item])),
+      tasksById: new Map([tagged, plain].map((item) => [item.id, item])),
+      minutesByTask: new Map(),
+      minutesByStep: new Map(),
+    },
+    NOW,
+  );
+  const of = (label: string) => decisions.find((decision) => decision.label === label);
+  // I tag arrivano uno per uno, com'erano scritti, e non dentro la frase di contesto.
+  assert.deepEqual(of("Listino")?.tags, ["interno", "Listino 2026"]);
+  assert.equal(of("Listino")?.context, undefined);
+  assert.equal(of("Senza tag")?.tags, undefined);
+  // Il posto di uno step resta una frase, senza tag.
+  assert.equal(of("Raccogliere")?.context, "sotto Preparare la base · Listino");
+  assert.equal(of("Raccogliere")?.tags, undefined);
 });
 
 check("una giornata tranquilla non viene drammatizzata", () => {

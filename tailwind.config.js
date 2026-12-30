@@ -40,9 +40,10 @@ module.exports = {
         DEFAULT: "var(--line)",
       },
       fontFamily: {
-        // The human voice: verdicts, prose, notes, descriptions.
+        // The human voice: prose, notes, descriptions. The verdict sentence takes the world's
+        // display face (`cs-verdict` in globals.css), which in the default world is this one.
         prose: ["var(--font-prose)", "Georgia", "Times New Roman", "serif"],
-        // The instrument: every duration, count, date and time.
+        // The instrument: every duration, count, date and time set as data.
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       fontSize: {

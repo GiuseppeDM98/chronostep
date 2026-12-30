@@ -229,8 +229,9 @@ export const TagList = ({ tags, limit }: { tags: string[]; limit?: number }) => 
   if (tags.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      {shown.map((tag) => (
-        <span key={tag} className="font-mono text-tiny text-ink-muted">
+      {/* The index is in the key: a tag typed twice by hand is saved twice. */}
+      {shown.map((tag, index) => (
+        <span key={`${tag}-${index}`} className="font-mono text-tiny text-ink-muted">
           #{tag}
         </span>
       ))}

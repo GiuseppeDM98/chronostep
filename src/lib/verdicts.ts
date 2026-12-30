@@ -61,7 +61,10 @@ export type Verdict = {
 export type NextDecision = {
   id: string;
   label: string;
+  /** Where a step sits: a sentence about the work, drawn as prose. */
   context?: string;
+  /** A task's tags, as typed. Not folded into `context`: a tag is set as data, a sentence is not. */
+  tags?: string[];
   /** Minutes already spent on it, when any. */
   minutesSpent?: number;
   dueInDays?: number;
@@ -233,10 +236,14 @@ export const readToday = (input: TodayInput): TodayReading => {
   }
 
   if (dueCount > 0) {
-    detail.push(text("Oggi scadono "));
-    detail.push(...countRuns(dueTodayTasks.length, "task", "task", "warn"));
+    // Only what is due is named: «0 task» says nothing. One thing alone takes the singular, as
+    // the headline does; anything more, of one kind or of both, the plural.
+    detail.push(text(dueCount === 1 ? "Oggi scade " : "Oggi scadono "));
+    if (dueTodayTasks.length > 0) {
+      detail.push(...countRuns(dueTodayTasks.length, "task", "task", "warn"));
+    }
     if (dueTodaySteps.length > 0) {
-      detail.push(text(" e "));
+      if (dueTodayTasks.length > 0) detail.push(text(" e "));
       detail.push(...countRuns(dueTodaySteps.length, "step", "step", "warn"));
     }
     detail.push(text(". "));
@@ -279,7 +286,7 @@ export const readToday = (input: TodayInput): TodayReading => {
     headline = "Oggi non scade niente.";
     sentiment = "good";
     detail.unshift(
-      text("Restano "),
+      text(activeTasks.length === 1 ? "Resta " : "Restano "),
       ...countRuns(activeTasks.length, "task aperto", "task aperti"),
       text(" senza fretta. "),
     );
@@ -315,7 +322,7 @@ export const nextDecisions = (
     decisions.push({
       id: `task-${task.id}`,
       label: task.title,
-      context: task.tags?.length ? task.tags.map((tag) => `#${tag}`).join(" ") : undefined,
+      tags: task.tags?.length ? task.tags : undefined,
       minutesSpent: minutesByTask.get(task.id) ?? 0,
       dueInDays: task.dueDate ? daysUntilDue(task.dueDate, now) : undefined,
       sentiment,
@@ -450,7 +457,7 @@ export const readTask = (input: TaskInput): TaskReading => {
       detail.push(emphasis("oggi", "warn"));
       detail.push(text(". "));
     } else {
-      detail.push(text("Mancano "));
+      detail.push(text(dueInDays === 1 ? "Manca " : "Mancano "));
       detail.push(...countRuns(dueInDays, "giorno", "giorni"));
       detail.push(text(" alla scadenza. "));
     }
@@ -679,7 +686,7 @@ export const readTaskList = (shown: Task[], all: Task[], now: Date): Verdict => 
       sentiment: "neutral",
       isSparse: true,
       detail: [
-        text("Ci sono "),
+        text(all.length === 1 ? "C'è " : "Ci sono "),
         ...countRuns(all.length, "task", "task"),
         text(" in archivio, ma nessuno corrisponde a quello che hai chiesto."),
       ],

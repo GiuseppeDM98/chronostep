@@ -202,7 +202,7 @@ const TimelinePage = () => {
                     ) : null}
                   </div>
 
-                  <ol>
+                  <ol data-cs="rows">
                     {group.logs.map((log) => {
                       const minutes = logDurations.get(log.id);
                       return (

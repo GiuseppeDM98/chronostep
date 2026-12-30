@@ -190,7 +190,7 @@ const ReportPage = () => {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-cs="rows">
                   {entries.map((entry) => {
                     const summary = tagSummary.get(entry.taskId);
                     return (

@@ -494,7 +494,8 @@ const readFirstThing = (
 
   When there is one, the detail opens with «*Ieri* avevi lasciato per prima cosa *titolo*.», or
   «*Ieri* avevi lasciato per prima cosa «*riga*».» for a line of text. It is put in front after the
-  headline is chosen, so it also precedes «Restano *n* task aperti senza fretta.» The day is
+  headline is chosen, so it also precedes «Restano *n* task aperti senza fretta.» («Resta 1 task aperto senza fretta.»
+  with one) The day is
   «Ieri» when it was yesterday, the weekday with a capital («Venerdì») up to six days back, and
   the weekday with its date («Giovedì 8 gennaio») from seven.
   From 16:00, when there is a job worked today, `isReadOnly` is false and today is not closed

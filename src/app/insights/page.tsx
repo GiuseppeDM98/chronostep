@@ -490,7 +490,13 @@ const InsightsPageContent = () => {
                         id="titolo-dettaglio"
                         className="cs-label text-ink-muted"
                       >
-                        Dettaglio · {focusResult.label}
+                        Dettaglio ·{" "}
+                        {/* A tag is the person's own word: as typed, in the face of data. */}
+                        {focus?.kind === "tag" ? (
+                          <span className="font-mono">{focusResult.label}</span>
+                        ) : (
+                          focusResult.label
+                        )}
                       </h2>
                       <button
                         type="button"
@@ -649,7 +655,7 @@ const InsightsPageContent = () => {
                     >
                       Nelle prossime tre settimane
                     </h2>
-                    <ul>
+                    <ul data-cs="rows">
                       {upcoming.map((task) => {
                         const days = daysBetweenKeys(today, task.dueDate as string);
                         return (
