@@ -14,7 +14,7 @@ comes from those minutes: the cost on Oggi's rows (`src/app/page.tsx:67-80`), «
 registrato…» and the seven-day average (`src/lib/verdicts.ts`, `readToday`), the task's «registrati»
 (`readTask`), the month-against-month race of Insights (`readInsights`), the Report's totals
 (`src/app/report/page.tsx:233,252`), the Timeline's day totals, the Insights calendar, breakdowns
-and trends (`src/app/insights/page.tsx:305-619`), the task list's column
+and trends (`src/app/insights/page.tsx:305-625`), the task list's column
 (`src/app/tasks/page.tsx:268`).
 
 After spec 05 nothing produces those minutes unless the owner types a duration, and he will not:

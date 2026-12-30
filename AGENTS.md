@@ -30,8 +30,8 @@ verification every change goes through.
   by `?tag=` / `?priorita=` so a filtered view can be linked to
 - `src/app/settings/page.tsx` — Impostazioni: light or dark on this device, the theme on the account
 - `src/app/layout.tsx` — fonts, the pre-paint script of `worlds.ts`, the direction contract
-- `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, plus
-  browser-surface theming
+- `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, the
+  costume of a theme that changes more than colour, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, running session), `Verdict`,
   `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`, `AccountBoundary` (a new
   screen for each account)
@@ -113,7 +113,9 @@ theme's own. In order, the first that fits: a small uppercase label is `cs-label
 uppercase, and the verdict's dateline, is `cs-control`; a value from the data (with `data-numeric`)
 or the person's own words (a tag, a title on a metadata line) stays `font-mono`; any other word — a
 button, a link, a hint — is `cs-control`. `test:themes` holds the uppercase and the `data-numeric`
-halves.
+halves. Inside a label or a control, a figure and the person's own words keep their own case in
+every theme, and the mono ones their own tracking: give a tag that stands in one an element of its
+own in `font-mono`.
 
 **Colour means judgement, nothing else.** Green = on track, amber = wants attention, red = behind.
 `--accent` is a theme's identity: on a mark (the active nav item), never on a word.
@@ -199,7 +201,8 @@ does. It only works while the demo account can still write — see SETUP.md sect
 `npm run lint` is broken, and was before this feature: `next lint` was removed in Next 16. Nothing
 replaces it, so `npm run build` is the only static gate — it type-checks.
 
-How themes work, how to add one and their traps: [doc/guide/temi.md](./doc/guide/temi.md). What was
+How themes work, how to add one, what a costume may set and their traps:
+[doc/guide/temi.md](./doc/guide/temi.md). What was
 settled about Cattura and the running session, and what was never measured:
 [doc/guide/cattura-e-sessione.md](./doc/guide/cattura-e-sessione.md).
 

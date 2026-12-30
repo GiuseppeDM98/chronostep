@@ -13,25 +13,33 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2026-12-30. The app has themes: a settings page to choose one, kept on the account, and
-a header of two rows.** In production since 2026-12-30 (merge `ffb4025`), the Firestore rules deployed
-before it. On the live site the session saw the sign-in wall in both worlds; the owner, asked to
-choose Erg with his own account, reload and open a second device, answered «Tutto bene». Not tried
-there: the demo account, and that the new rules refuse another account (`test:rules` holds both).
+**Latest — 2026-12-30. Erg is a costume: the desert theme has its own lettering, a slab under the
+header and a sun out of frame.** Not in production yet: it goes there with the merge of its pull
+request; then choose Erg on the live site, reload, and see the verdict in capitals. Verified
+against the emulators in both themes, light and dark, from 360 to 1920px. On the seeded
+screens Verdetto changes in the line under Erg in the theme picker and where the bullets below
+say (the tags on Oggi, a step row and a work-log entry below 640px, the own words, the four
+sentences), nowhere else.
 
-- **Two choices, kept in two places.** Light, dark or the system's is the device's; the theme, a
-  *world* in the code, is the account's (`userSettings/<uid>`) and follows it to every device. How
-  it works, how to add one, the traps and the limits: `doc/guide/temi.md`.
-- **Two worlds**: Verdetto, the look the app always had, unchanged below the header but for the veil
-  a dialog now lays over the page; and Erg, for now only its colours.
-- **A label is no longer a figure.** Labels take `cs-label` and `cs-control`, the face of the world;
-  `font-mono` is for figures and the person's own words (AGENTS.md, DESIGN.md «Worlds»).
-- **Before this**, in production since 2026-12-25 (merge `968fb57`): Cattura asks before it
-  proposes, one account's screen is kept from the next, a stopped session is saved once. What was
-  settled then, and what nobody has measured: `doc/guide/cattura-e-sessione.md`. The owner's first
-  use of it in production is still to be heard of.
-- **Next**: the series `doc/spec/compagno/` — eighteen specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/02-erg.md`.
+- **A costume** is a theme that changes more than colour: type tokens, rules on the `data-cs`
+  hooks, ornaments. What one may set, what it may not, the font pattern and the traps found
+  building this one: `doc/guide/temi.md` («A costume», «Erg»); the look: DESIGN.md «Worlds».
+- **The person's own words never take a costume's face or its capitals**, and a figure set as
+  data stays mono, also inside a label or a control (AGENTS.md); so the tag in the heading of the
+  Insights drilldown now reads as typed, and the tags under a decision on Oggi are mono, two at
+  most, in every theme.
+- **The controls of a step row no longer push a task's page sideways on a phone**: below 640px
+  they take a line of their own, and «Modifica», «Elimina» are always shown there, as on a
+  work-log entry, on a second line when they do not fit (`doc/guide/temi.md`, «Wide labels in
+  boxes sized for narrow ones»).
+- **Four sentences agree with what they count**: «Resta 1 task aperto», «Oggi scade 1 step»,
+  «Manca 1 giorno», «C'è 1 task», in every theme.
+- **Before this**: the themes themselves, in production since 2026-12-30 (`doc/guide/temi.md`, «In
+  production»); and, since 2026-12-25, Cattura asking before it proposes
+  (`doc/guide/cattura-e-sessione.md`), whose first use in production by the owner is still to be
+  heard of.
+- **Next**: the series `doc/spec/compagno/` — seventeen specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/03-fucina.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -192,7 +200,7 @@ covers, to prove it is not vacuous.
 | `npm run test:dates` | 15 checks × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
-| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
+| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; what a costume's rules may set (no colour on a word, the person's own words left as typed), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, and that a read is given up after a time |
 
 ## Local development against the emulators

@@ -27,8 +27,8 @@ It is also the most fragile part of the app:
   account, stopped during a delete.
 
 Who reads it: `src/app/page.tsx:43-55` (Oggi's «Stai lavorando»), `src/app/tasks/[id]/page.tsx`
-(`handleStart` at 388, «Avvia» at 493 and 654, `clearTimer` after a delete at 411),
-`src/lib/verdicts.ts` (`running` in `TodayInput` and `TaskInput`, lines 144, 212-219, 265-267 and
+(`handleStart` at 388, «Avvia» at 493 and 661, `clearTimer` after a delete at 411),
+`src/lib/verdicts.ts` (`running` in `TodayInput` and `TaskInput`, lines 150, 218-225, 275-277 and
 the task reading), `src/app/providers.tsx` (`TimerProvider`), `src/lib/dates.ts:154`
 (`formatElapsed`), `scripts/screenshots.mjs:108-137` (one capture of a live session).
 
@@ -123,7 +123,8 @@ useEffect(() => {
   - `useTimer`, `handleStart`, `startError` and its `ErrorNote`, `isTimerHere`, `isWorkingHere`,
     `runningStepId`, `runningStepTitle` and the `running` argument of `readTask` go;
   - both «Avvia» buttons go, and the `w-12` slot of the step row goes with its button: left there it
-    is an empty column on every row. The step's «in corso» badge (`isTimerStep`) goes; the line
+    is an empty column on every row. Erg's rule that gives the label buttons of a row less tracking
+    (`globals.css`) stays for «Modifica» and «Elimina», and its comment loses «Avvia». The step's «in corso» badge (`isTimerStep`) goes; the line
     under the title is drawn when the step has a due date. The two comments beside them lose the
     running badge and «starting a session»;
   - `handleTaskDelete` loses the session and `clearTimer`; the line
@@ -133,7 +134,7 @@ useEffect(() => {
     own, like «Tag». `type` leaves `emptyLogForm` and the form's state. The **create** passes
     `type: "note"`. The **edit** calls `updateWorkLog` without the `type` key, so a stored `start`
     or `stop` stays what it is;
-  - the empty state at line 725 becomes the text of A101, chosen by `isReadOnly`.
+  - the empty state at lines 733-737 becomes the text of A101, chosen by `isReadOnly`.
 - `src/app/layout.tsx`: in `DIRECTION_CONTRACT`, FIRST VIEWPORT ends after «then today's work as
   narrated rows carrying their cost.» — the sentences about the running session go.
 
@@ -153,10 +154,10 @@ useEffect(() => {
 - **«No suite writes through the store, so drive a real write after touching `useTaskStore`»**
   (AGENTS.md). Here: create a note in the browser against the emulators and read it back (C4).
 - **A comment that counts ages silently** (COMMENTS.md). A grep of the removed names does not find
-  these, and each is reworded for what the code does now: `src/app/globals.css:48` («running-timer
+  these, and each is reworded for what the code does now: `src/app/globals.css:56` («running-timer
   bar»), `src/hooks/useNow.ts:8-9`, `src/components/AccountBoundary.tsx:18` («the timer»),
-  `src/components/Verdict.tsx:59`, `src/components/AppShell.tsx:2-8` and `:420` («for the same
-  reason the running-session bar is»), `src/lib/verdicts.ts:10-11` and `:292`,
+  `src/components/Verdict.tsx:66`, `src/components/AppShell.tsx:2-8` and `:421` («for the same
+  reason the running-session bar is»), `src/lib/verdicts.ts:10-11` and `:302`,
   `src/hooks/useTaskStore.tsx:325` («the global Stop button») and `:442` («the session stayed
   running»), `src/lib/insights.ts:7-8` (who wrote the two shapes: an old timer or a note that states
   its minutes; the `start`/`stop` pairs of old entries).

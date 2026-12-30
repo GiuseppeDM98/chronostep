@@ -12,11 +12,12 @@ Every distance in days the app states is in calendar days, through `daysUntilDue
 `daysBetweenKeys` (`src/lib/dates.ts:100-108`):
 
 - Oggi: «in ritardo di N giorni» on a row (`dueLabel`, `src/app/page.tsx:32-37`) and «la più
-  vecchia da N giorni» in the paragraph (`src/lib/verdicts.ts:224-229`);
+  vecchia da N giorni» in the paragraph (`src/lib/verdicts.ts:227-236`);
 - a task's page: «In ritardo di N giorni.», «La scadenza è passata da N giorni», «Mancano N giorni
-  alla scadenza» (`readTask` in `src/lib/verdicts.ts`);
+  alla scadenza», which with one day reads «Manca 1 giorno alla scadenza» (`readTask` in
+  `src/lib/verdicts.ts`);
 - Insights: «con ancora N giorni davanti» (`readInsights`) and «fra N giorni» in «Nelle prossime
-  tre settimane» (`src/app/insights/page.tsx:654-665`).
+  tre settimane» (`src/app/insights/page.tsx:660-671`).
 
 The task list and the rows of a task's page print dates, not distances.
 
@@ -331,9 +332,12 @@ The test tries the expression on each of these and on «3 giorni», which it mus
 (`src/lib/aiPrompt.ts`) is not read: it is not a screen. A spec that needs another form adds it
 there in its own commit.
 
-Three existing checks of `tests/verdicts.test.mts` change their words, with its clock on Thursday
+Four existing checks of `tests/verdicts.test.mts` change their words, with its clock on Thursday
 27 August 2026: due on the 26th, «la più vecchia da 1 giorno lavorativo»; what is left of August,
-«2 giorni lavorativi»; due on the 20th, «In ritardo di 5 giorni lavorativi.».
+«2 giorni lavorativi»; due on the 20th, «In ritardo di 5 giorni lavorativi.»; and the check on
+the singular verb, whose «Manca 1 giorno alla scadenza» (due on the 28th) becomes «Manca 1 giorno
+lavorativo alla scadenza» and whose plural, today «Mancano 3 giorni» for a task due on Sunday the
+30th, needs a due date on a working day.
 
 ## 7. Verification
 

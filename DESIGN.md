@@ -185,7 +185,8 @@ whitespace, not by floating panels; the only elevated surface in the whole build
 dialog. Two typefaces carry the whole hierarchy: Literata is the human voice (verdicts, prose,
 descriptions, notes) and JetBrains Mono is the instrument (every duration, count, date and time).
 Labels and controls take the label face, which here is JetBrains Mono too. Strip out all the content
-and the alternation of those two faces still reads as this product.
+and the alternation of those two faces still reads as this product. A world may bring a third face,
+for the verdict sentence, the labels and the controls and for nothing else; Erg does.
 
 Colour is spent on one job only: judgement. Green means on track, amber means it wants attention,
 red means behind. Nothing is tinted for decoration, and a world's identity colour may only draw a
@@ -197,44 +198,124 @@ operating system.
 **Key Characteristics:**
 - Conclusion first: dateline, verdict sentence, one 68ch paragraph, then the work.
 - No cards, no nested containers; 1px rules and whitespace divide everything.
-- Serif for voice, mono for every figure, the world's label face for labels and controls — the split
-  is the identity.
+- Serif for voice, mono for every figure set as data, the world's label face for labels and
+  controls — the split is the identity.
 - Colour means judgement; a world's identity marks and never colours a word; the primary action is
   ink.
-- Square corners everywhere except the focus ring (2px) and two circular dots.
+- Square corners everywhere except the focus ring (2px), two circular dots, the scrollbar thumb and,
+  in Erg, the sun.
 - No text colour lighter than `ink-muted`; anything lighter may only draw a rule.
 
 ## Worlds
 
 A **world** is a look a person chooses in the settings, where the interface calls it «Tema»; light
 or dark is the **mode**, «Modalità». There are two worlds: **Verdetto**, the default, and **Erg**,
-sand by day and blue night. Two attributes on `<html>` decide what is on screen: `data-theme` holds
+a desert by day and a blue night, lettered like an inscription. Two attributes on `<html>` decide what is on screen: `data-theme` holds
 the mode, always there and already resolved to light or dark, and `data-world` holds the world,
 absent for the default.
 
 **This document describes Verdetto.** The front matter holds its light values, and wherever the
 prose names a material — the cool ground, the white panel, the near-black navy, the size of a
 verdict — that is Verdetto's answer. The roles, the rules and the components hold in every world.
+Erg's answers are under «Erg» below, and where a sentence elsewhere is Verdetto's alone it says so.
 
-**What a world may change** is tokens, and nothing else:
+**What a world may change:**
 - **Colour:** every colour token, `shadow-panel` and `scrim`, all of them, in light and in dark. `accent` is
   the world's identity. In Verdetto it equals `ink`, because this world has no hue of its own; in
   Erg it is a blue.
 - **Type and shape:** the display face, size, leading, tracking, weight, style, case and measure of
   the verdict sentence (`--font-display`, `--verdict-*`); the label face, with the size and tracking
   of a label and the tracking and case of a control (`--font-label`, `--label-*`, `--control-*`).
-  They are defined once, with Verdetto's values, and Erg changes none of them.
+  They are defined once, with Verdetto's values. A world that changes them does it in one block of
+  its own, outside any mode: light and dark share one set of type. A width may set a size or a
+  tracking again.
+- **A costume:** rules of the world's own, written after its colour blocks and scoped to the world
+  and to the hooks the markup carries for the purpose (`data-cs` on the header, the wordmark, the
+  nav, the dateline, the verdict block, a list of rows, a row's marker, a dialog's title and the
+  sign-in wall; `data-part="stop"` on the verdict's full stop). Through them a costume may set
+  spacing, tracking, the ground of the header, the face and size of a dialog's title, the weight of
+  a rule, a border or a letter's stroke and the shape of a marker, and may draw ornaments as
+  pseudo-elements, which add nothing to the markup. It may also set the page's own ground on
+  `<body>`, and reach what has no hook through the register classes (`cs-label`, `cs-control`,
+  `font-prose`, `font-mono`), an element (a table's cells) or the app's root; never through a
+  utility class.
 
-Three classes are the only readers of the type and shape tokens: `cs-verdict` for the verdict
-sentence and the two headings set like one, `cs-label` for a word that names a thing, `cs-control`
-for a word that names an action or a place.
+Three classes read the type and shape tokens: `cs-verdict` for the verdict sentence and the two
+headings set like one, `cs-label` for a word that names a thing, `cs-control` for a word that names
+an action or a place. A costume's own rules may read them too, as Erg's dialog title reads the
+display face.
 
-**What a world may not change:** the face of a figure and of the person's own words (JetBrains Mono)
-and the face of prose (Literata); what green, amber and red mean; the contrast floors — 4.5:1 for
-text on every surface it sits on, 3:1 for the focus ring on `ground` and `panel` — and the distance
-that keeps the judgement hues apart from one another, from `ink` and from the accent; the layout and
-the components. `npm run test:themes` reads the stylesheet and holds the tokens, the contrasts and
-the distances.
+**What a world may not change:** the colour of a word — `accent` stays on marks, and Erg sets no text colour at all
+(a world that re-maps tokens inside a surface of its own says so in its own section); the face of a figure set as data (JetBrains Mono) and the face of prose and of the person's own
+words (Literata; see the Own Words Rule); what is under a word — an ornament sits behind the page
+and never beneath text; what green, amber and red mean; the contrast floors — 4.5:1 for text on
+every surface it sits on, 3:1 for the focus ring on `ground` and `panel` — and the distance that
+keeps the judgement hues apart from one another, from `ink` and from the accent; which components
+a screen is made of, their order and their words.
+
+`npm run test:themes` reads the stylesheet and holds the tokens, the contrasts and the distances.
+Of a costume it holds: which type tokens each of Erg's four blocks defines (always, from 640px,
+below 640px, and the header below 768px), that no other rule of Erg's defines one, and that the
+verdict and the controls are in capitals; that no dark block defines a type token; that no
+costume rule sets `color` to the accent, and that no rule of Erg's gives a word a colour — by
+`color`, by a colour token set again on a piece, or by a stroke that is not `currentColor`; that
+the two rules which keep the person's own words and the figures inside a label or a control as
+typed are there, that no costume rule names those registers to dress them, and that a stroke on
+labels is taken back from them; that no rule of Erg's that selects through the verdict block
+declares what makes a stacking context, from a list, and that the block's own classes are border
+and spacing only; and that the face the stylesheet names is the one the layout loads.
+
+### Erg
+
+An inscription under an open sky. By day the ground is bleached sand, by night a deep blue, and in
+both a haze comes down from the top of the page. The conclusion is cut in thin, wide capitals and
+everything under it stays quiet: prose and the person's own words remain in Literata, every figure
+set as data in JetBrains Mono. A date or a number that is part of a label or of the verdict
+sentence is cut in the same capitals as the words around it: the dateline, a day's heading in
+Timeline, the month over the calendar, «42H 42M IN TUTTO». The ornament is counted: one slab, one
+sun, and nothing else.
+
+- **The face.** Julius Sans One, which has one weight (400) and is the display face and the label
+  face at once: the verdict sentence, labels and controls. It is loaded with `next/font/google` and
+  not preloaded, so the file is fetched only when this world is on screen. The stylesheet names it
+  by its family and not through the variable the loader makes, which carries a fallback of its own;
+  until the file arrives the verdict shows in Literata and labels in JetBrains Mono.
+- **The verdict.** Capitals at weight 400, tracked +0.11em, capped at 18.5em. 1.5rem / 2.2rem
+  below 640px; from 640px, 1.875rem / 2.6rem, and 2.25rem / 3.1rem on Oggi. Oggi's page opens
+  72px from the header and its verdict block closes 56px above its rule. A long tag in the sentence
+  may break rather than push the page sideways.
+- **Labels and controls.** A label is 0.75rem, a step larger than Verdetto's because these capitals
+  are hairlines, tracked +0.24em. A control is set in capitals too, tracked +0.16em. The dateline
+  is tracked +0.2em, the wordmark +0.42em, and the dialog title is 1.125rem / 1.75rem in the
+  display face, capitals at +0.11em.
+- **The slab.** The two-row header sits on `ground`, not `panel`, and closes with a 4px border in
+  `ink` in place of the 1px rule: 90px in all.
+- **The haze.** The page's background runs from `panel` at the top to `ground` at 26rem: two flat
+  stops, no texture, no repeat, in light and in dark.
+- **Rules a step stronger.** The verdict block's bottom rule, the rules of a list and of its rows,
+  and the rule a heading draws above its list are `line-strong`.
+- **Bars.** A row's marker is a vertical bar, 3px by 20px, in the colour it had as Verdetto's 8px
+  square: a judgement hue or `line-strong`.
+- **The sun.** A 34rem ring, 1px in `line-strong`, with a 23rem disc in `sunken` inside it, cut by
+  the window's right edge and by the header. It appears in two places only, where a person lands:
+  Oggi's verdict block, where it scrolls away with the page, and the sign-in wall, where it stays
+  fixed. Only from 1200px, behind everything, deaf to the pointer, and never under a word: Oggi's
+  verdict block keeps 23rem clear at its right and is at least 22.5rem tall. Because it is painted
+  behind the whole page, the verdict block must never become a stacking context.
+- **Below 768px.** In the header the controls lose their tracking, the wordmark goes back to
+  +0.2em and the nav links close up to 14px apart, so that the last link shows whole.
+- **Below 640px.** Labels take Verdetto's size, 0.6875rem, at +0.12em, and controls lose their
+  tracking, except where they carry one of their own at every width (the dateline and the
+  wordmark, +0.2em; the lines shown while data loads, +0.05em): a phone has no room for capitals
+  this wide beside figures.
+- **Strokes.** On a screen of ordinary density (up to 1.5 device pixels per pixel) the stems of a
+  label or a control are thinner than a pixel, so they take a stroke of 0.03em in their own colour;
+  a dense screen draws them whole and gets none, and neither do the figures and the person's own
+  words inside them. The verdict's full stop takes 0.13em in its own colour at every density: in
+  this face it is a speck too small to tell amber from green.
+- **What wide capitals cost.** In a table the cells take 8px between them and the first column may
+  break anywhere; a label that is a button in a row takes half the tracking, +0.12em, so that it
+  fits the box the row keeps for it.
 
 How a theme is chosen, stored and added is in [doc/guide/temi.md](./doc/guide/temi.md).
 
@@ -266,8 +347,8 @@ Fields never appear on their own as decoration.
 
 ### Neutral
 - **Ground** — the page. Faintly cool, so the judgement hues read as signal against it.
-- **Panel** — pure white in light, one step above ground in dark. Carries the header, dialogs, and
-  every input. Not a card: it is a surface, always edge-to-edge or rule-bounded.
+- **Panel** — pure white in light, one step above ground in dark. Carries the header (in Verdetto;
+  Erg's sits on `ground`), dialogs, and every input. Not a card: it is a surface, always edge-to-edge or rule-bounded.
 - **Sunken** — the hover wash on list rows and secondary buttons, and the track behind a load bar.
 - **Line / Line Strong** — the 1px dividers that do all the structural work, the input border, the
   scrollbar thumb, and the neutral column in the six-month chart. `line-strong` is also the hover
@@ -302,9 +383,9 @@ instead of fading one; a faded ink is how unreadable text gets shipped.
 
 ## Typography
 
-**Display Font:** the world's; in Verdetto Literata (with Georgia, Times New Roman, serif)
+**Display Font:** the world's; in Verdetto Literata (with Georgia, Times New Roman, serif), in Erg Julius Sans One (with Literata)
 **Body Font:** Literata (with Georgia, Times New Roman, serif), in every world
-**Label Font:** the world's; in Verdetto JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace)
+**Label Font:** the world's; in Verdetto JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in Erg Julius Sans One (with JetBrains Mono)
 **Figure Font:** JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in every world
 
 **Character:** Literata is drawn for extended screen reading, which is exactly what a verdict
@@ -318,26 +399,42 @@ The verdict's and the labels' values are Verdetto's: they are the tokens a world
 - **Display** (600, 2.75rem / 3.1rem, -0.024em): the home verdict at `sm` and up. One per screen.
 - **Headline** (600, 2.125rem / 2.5rem, -0.021em): the verdict on every other screen, the home
   verdict below `sm`, the auth wall's greeting, and the task page's "not found" heading.
-- **Title** (400, 1.5rem / 1.9rem, -0.011em): dialog titles and the task detail `<h1>`.
+- **Title** (400, 1.5rem / 1.9rem, -0.011em): dialog titles and the task detail `<h1>`. In Erg the
+  dialog title is 1.125rem / 1.75rem in the display face, capitals at +0.11em; the task's `<h1>`,
+  the person's own words, stays as here.
 - **Lead** (400, 1.25rem / 1.75rem): a decision row's label; the running elapsed clock, in mono.
 - **Body** (400, 1.0625rem / 1.7rem): the verdict paragraph, capped at 68ch. The only real body copy.
 - **Body Small** (400, 0.9375rem / 1.55rem): input text, error notes, in-row prose.
 - **Small** (0.8125rem / 1.25rem): mono selects, date inputs, tag readouts.
 - **Figure** (mono, 500, 0.75rem / 1.1rem, tabular): every duration, count, date and data value in a
   metadata line.
-- **Control** (label face, 0.75rem / 1.1rem, 500 on a button and on the active nav item): button
+- **Control** (label face, 0.75rem / 1.1rem, 500 on a button and on the active nav item, where the
+  face has that weight: Erg's has one, and there the active item is told by `ink` and its mark): button
   labels, nav items, quiet links, the dateline, hints beside a heading.
 - **Label** (label face, 0.6875rem / 1rem, +0.05em, uppercase): section headings above a list, field
-  labels, status chips. The wordmark is a control at the same size, uppercase at +0.2em.
+  labels, status chips. The wordmark is a control at the same size, uppercase at +0.2em. Size and
+  tracking are Verdetto's; Erg's are under «Erg».
 
 ### Named Rules
 
 **The Two Registers Rule.** Literata is the voice; JetBrains Mono is the instrument. A duration,
-count, date or time is always JetBrains Mono, in every world, and so are a data value and the
-person's own words set as data (a `#tag`, the step a log entry belongs to). A label or a control
+count, date or time set as data — a figure in a paragraph, a row or a metadata line, marked
+`data-numeric` or `<time>` — is always JetBrains Mono, in every world, and so are a data value and
+the person's own words set as data (a `#tag`, the step a log entry belongs to). A date or a number
+written into a label or into the verdict sentence takes that sentence's face: mono in Verdetto's
+labels, the costume's capitals in Erg's. A label or a control
 takes the world's label face, which in Verdetto is JetBrains Mono: it is set with `cs-label` or
 `cs-control`, never with `font-mono`, the class of a figure. A word in a sentence is serif. Setting
 a word like "oggi" in mono is monospace as costume.
+
+**The Own Words Rule.** What the person wrote is never dressed, in any world. A task's or a step's
+title, a description and a note stay in Literata, in the case they were typed in; a tag, and a title
+set as data, stay in JetBrains Mono with no tracking — also inside a label or a control, where the
+costume's capitals and stroke stop at them, and its tracking stops at the mono ones. One exception:
+a sentence of the app that quotes such a word dresses it like itself — the button «Avvia su
+«step»», and the tag in the verdict of Timeline and Report under a tag filter. Under a decision
+on Oggi the tags are mono like everywhere else, the first two of them; where a step sits, on the
+same line, is a sentence about the work and stays Literata.
 
 **The Split Quantity Rule.** A counted quantity splits: the digit is mono, the noun is prose
 ("**3** cose scadute"). `countRuns()` in `src/lib/verdicts.ts` enforces this, and every counted
@@ -345,7 +442,9 @@ phrase goes through it.
 
 **The Coloured Full Stop Rule.** The verdict sentence is set in `ink` and only its final period
 takes the judgement colour. The page announces its own reading without a badge, a banner, or a
-coloured heading. The stop is `aria-hidden` because it is a visual reading, not a word.
+coloured heading. The stop is `aria-hidden` because it is a visual reading, not a word. A world
+whose display face draws the stop too small to tell one hue from another grows it and leaves its
+colour alone: in Erg the stop takes a stroke of 0.13em in its own colour.
 
 **The Tabular Rule.** Every figure in this interface is compared against another figure. `.tnum`,
 `<time>` and `[data-numeric]` all force `tabular-nums` globally; a mono figure that is not marked
@@ -353,11 +452,11 @@ coloured heading. The stop is `aria-hidden` because it is a visual reading, not 
 
 ## Layout
 
-A single centred column, no grid framework. Three container widths are in use and each means
-something: **6xl (72rem)** for screens whose content is lists that benefit from width (Oggi, Task,
+A single centred column, no grid framework. Three container widths carry most screens and each
+means something (Insights sits between two of them, at 5xl, 64rem): **6xl (72rem)** for screens whose content is lists that benefit from width (Oggi, Task,
 task detail, and the app chrome); **4xl (56rem)** for the reading screens (Timeline, Report) and the
 settings; **lg (32rem)** for the auth wall. Gutters are `px-6` (24px) at every width, and page
-bodies open with `py-10` (40px).
+bodies open with `py-10` (40px); Oggi in Erg opens 72px from the header.
 
 The vertical rhythm is coarse and consistent: 48px between chapters of a screen, 40px between the
 verdict block and the first section, 16px between a heading and its list, 4–12px between a label and
@@ -366,16 +465,23 @@ the thing it labels. Inside a row, 12–16px; inside a control, 6–8px.
 Lists are the primary structure: a top rule on the list and a bottom rule on each row, so rows read
 as a ruled table without a table's chrome. Row hover is a `sunken` wash across the full row.
 
-Responsive behaviour uses one breakpoint, 640px, and only for real reflows: the verdict steps from
-2.125rem to 2.75rem on the home screen; a decision row's metadata drops beneath its title below the
-breakpoint; the theme options go from two columns to one; in the header the user's email is hidden
-and the word «Impostazioni» becomes an icon. The header does not reflow: it is two rows at every
-width, 87px in all, and the nav scrolls horizontally in the lower one rather than wrapping into a
-column one line per link tall. There is no mobile-only navigation pattern and no hamburger — the
-same six links are always present.
+Responsive behaviour turns on one breakpoint, 640px, and only for real reflows (three grids also go
+to columns further up: the task page's two halves at 1024px, two of Insights' at 768px and at
+1024px): the verdict steps from 2.125rem to 2.75rem on the home screen (Verdetto's sizes); a
+decision row's metadata drops beneath its title below the breakpoint, and so do the controls of a
+step row, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
+work-log entry; the theme options go from two columns to one; in the header the
+user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
+is two rows at every width, 87px in all in Verdetto and 90px in Erg, and the nav scrolls
+horizontally in the lower one rather than wrapping into a column one line per link tall. There is
+no mobile-only navigation pattern and no hamburger — the same six links are always present. Erg's
+costume uses two widths more, for its own reasons and for nothing structural: below 768px the
+header's capitals close up, and from 1200px there is room for the sun (see «Erg»).
 
-The verdict paragraph is capped at 68ch, inside the 65–75ch reading band. Nothing else in the app is
-measure-capped, because nothing else is prose at length.
+The verdict paragraph is capped at 68ch in every world, inside the 65–75ch reading band. The
+verdict sentence above it is capped by the world: 68ch in Verdetto, 18.5em in Erg. The same 68ch
+also caps other prose where a screen holds it at length: a task's description, a note of the work
+log, most of the messages that explain an empty list.
 
 ### Named Rules
 
@@ -409,15 +515,18 @@ selected mode segment all read as foreground without a single pixel of blur.
 ## Shapes
 
 Square. Corner radius is `0` on every button, input, select, textarea, chip, dialog, error note and
-status glyph. Three exceptions exist and each is functional rather than stylistic: the focus ring
+status glyph. Four exceptions exist. Three are functional rather than stylistic: the focus ring
 takes a 2px radius so it does not read as a hard box on inline text; the live-session pulse dot and
 the pending spinner are circles by nature; the scrollbar thumb is a pill so it does not collide
-visually with the square UI it scrolls.
+visually with the square UI it scrolls. The fourth is a world's ornament: Erg's sun, a ring and a
+disc, which is no control and holds nothing (see «Erg»).
 
-Borders are 1px and a neutral (`line` at rest, `line-strong` for emphasis or hover,
+In Verdetto borders are 1px and a neutral (`line` at rest, `line-strong` for emphasis or hover,
 `focus` when focused, `bad` on a destructive or error surface). Three marks of a selection are 2px:
 the active nav item's bottom border, in `accent`; the selected status filter's bottom border on the
 task list, in `ink`; and the selected theme's border, in `ink`, all round. There are no others.
+Erg keeps all of that and adds one border that is neither: its header closes with a 4px slab in
+`ink`, and the rules of its lists and of its verdict block are `line-strong`.
 
 Iconography is drawn SVG on a 12px or 16px viewBox with `currentColor` strokes at 1.25–1.5px: the
 four status glyphs (empty square, half-filled, solid, crossed), the three mode icons, the settings
@@ -429,7 +538,7 @@ one.
 
 ### Buttons
 - **Shape:** square (0 radius), minimum height 2.5rem, `px-4 py-2`, label in the world's label
-  face at 0.75rem/500.
+  face at 0.75rem/500 (Erg's face has one weight, 400).
 - **Primary:** inverted — `inverse-ground` fill, `inverse-ink` label. Hover drops to 90% opacity.
   Never a hue.
 - **Secondary (default):** transparent on `panel` with a 1px `line-strong` border and `ink` label;
@@ -441,8 +550,8 @@ one.
   Disabled is 50% opacity with `cursor-not-allowed`.
 
 ### Chips
-- **Status chip:** a drawn glyph plus an uppercase label in the label face at 0.6875rem/+0.05em,
-  tinted with the status colour. No background, no border, no pill. The glyph carries the status
+- **Status chip:** a drawn glyph plus an uppercase label in the label face at the world's label
+  size and tracking (0.6875rem/+0.05em in Verdetto), tinted with the status colour. No background, no border, no pill. The glyph carries the status
   independently of colour, so it survives greyscale and colour blindness.
 - **Tag:** `#tag` in mono at 0.75rem, `ink-muted`, no container. Tags are the user's own vocabulary
   and are never restyled by meaning. Overflow renders as `+N` in the same style.
@@ -450,15 +559,15 @@ one.
 ### Cards / Containers
 There are none. Regions are sections separated by a bottom rule in `line` and by vertical rhythm.
 Lists are ruled top and per-row. The only bounded surfaces in the build are the header (`panel` with
-a bottom rule), the dialog, the error note, and the theme options of the settings page: `panel` with
+a bottom rule; in Erg `ground` with the slab), the dialog, the error note, and the theme options of the settings page: `panel` with
 a border because each one is a radio button, not a card that holds content.
 
 ### Inputs / Fields
 - **Style:** full-width, `panel` fill, 1px `line` border, square, `px-3 py-2.5`, body-small serif.
   Selects and date inputs switch to mono at 0.8125rem, because their values are data.
 - **Label:** always rendered by `Field`, which generates the id and wires `htmlFor`/`id` itself, so
-  a control cannot ship with a label that is merely adjacent. Uppercase micro in the label face, in
-  `ink-muted`; a required field appends a `bad` asterisk. An optional hint sits below in serif tiny,
+  a control cannot ship with a label that is merely adjacent. Uppercase in the label face at the
+  world's label size and tracking (0.6875rem/+0.05em in Verdetto), in `ink-muted`; a required field appends a `bad` asterisk. An optional hint sits below in serif tiny,
   wired through `aria-describedby`.
 - **Hover / Focus:** border moves to `line-strong` on hover and `focus` on focus; the global
   `:focus-visible` ring is a 2px `focus` outline at 2px offset, and the caret is `focus`.
@@ -508,18 +617,19 @@ notes, which stay locked while questions are open — the answers are about that
 sentence under them saying so and what going back costs.
 
 ### Navigation
-A `panel` header with a bottom rule, in two rows at every width (87px in all). The upper row neither
-wraps nor scrolls: the wordmark at the left (label face, micro, uppercase at +0.2em), then at the
-right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
+A header in two rows at every width. In Verdetto it is `panel` with a 1px bottom rule in `line`,
+87px in all; in Erg it is `ground` closed by a 4px `ink` slab, 90px in all. The upper row neither
+wraps nor scrolls: the wordmark at the left (label face, micro, uppercase at +0.2em; in Erg +0.42em
+from 768px), then at the right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
 that shortens, and it is hidden below 640px; «Impostazioni» is not one of the nav links, and below
 640px it is a 16px drawn icon in a 2rem square that keeps the word for assistive technology.
 
 The lower row is the nav: six permanent links in the label face at 0.75rem, 40px tall. The active
-item carries `aria-current="page"`, a 2px `accent` bottom border and medium weight in `ink`;
+item carries `aria-current="page"`, a 2px `accent` bottom border and, in Verdetto, medium weight in `ink`;
 inactive items are `ink-muted` with a transparent border and raise to `ink` on hover. Where the
 links do not fit, the row scrolls sideways inside itself with no scrollbar, and a link reached with
 the keyboard is scrolled wholly into view, focus ring included. On the settings page no nav link is
-active: «Impostazioni» carries `aria-current` and medium weight, with no border.
+active: «Impostazioni» carries `aria-current`, `ink` and, in Verdetto, medium weight, with no border.
 
 ### Mode Toggle
 Three segments in one 1px `line` box — system, light, dark — named «Modalità». They behave as radio
@@ -549,7 +659,8 @@ error note with «Riprova» when it is refused, with the chosen theme left on sc
 
 ### Dialog
 `role="dialog"` with `aria-modal`, labelled by its title and described by its optional line. A
-`panel` surface with a 1px `line` border and `shadow-panel`, capped at `calc(100dvh - 3rem)` with an
+`panel` surface with a 1px `line` border and `shadow-panel`, its title in serif at title size in
+Verdetto and in the display face's capitals at 1.125rem in Erg, capped at `calc(100dvh - 3rem)` with an
 internally scrolling body so a long form stays reachable on a short viewport. Focus is trapped on
 Tab, moved to the first focusable on open, and restored to the opener on close; the page behind is
 scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it visible: ink at 40% in the
@@ -560,12 +671,13 @@ close button — routes through the same amber confirmation band, offering both 
 
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label
-face; then the sentence at headline or display size in `ink`, capped at 68ch, with its final full
-stop alone taking the judgement colour; then the supporting paragraph at 68ch in `ink-muted`,
+face; then the sentence at headline or display size in `ink`, capped at the world's measure (68ch
+in Verdetto, 18.5em in Erg), with its final full stop alone taking the judgement colour; then the
+supporting paragraph at 68ch in `ink-muted`,
 assembled from typed runs. A run is `text` (serif prose), `figure` (a number, duration, percentage
 or tag in mono, optionally judgement-coloured) or `emphasis` (a judged *word*, serif,
-judgement-coloured). The block closes with a bottom rule in `line` and may carry one primary action
-beneath it. It is the page's `<h1>` unless something else already names the page. A `gap` is
+judgement-coloured). The block closes with a bottom rule (`line` in Verdetto, `line-strong` in Erg)
+and may carry one primary action beneath it. It is the page's `<h1>` unless something else already names the page. A `gap` is
 the room of a sentence that is not being said just now, invisible and unread, so that what is below
 does not move under the pointer: the settings page uses it while a choice of theme is being saved.
 
@@ -587,8 +699,8 @@ in the same place.
 
 ### Do:
 - **Do** open every screen with the verdict block: dateline, one sentence, one 68ch paragraph.
-- **Do** set every duration, count, date and time in JetBrains Mono, and mark it `data-numeric` so
-  tabular figures apply.
+- **Do** set every duration, count, date and time that stands as data in JetBrains Mono, and mark
+  it `data-numeric` so tabular figures apply.
 - **Do** set every label with `cs-label` and every control, link or hint with `cs-control`, so it
   takes the world's label face.
 - **Do** split a counted quantity through `countRuns()` — mono digit, serif noun.
@@ -601,7 +713,10 @@ in the same place.
 - **Do** pair every status colour with its drawn glyph, so status survives greyscale.
 - **Do** ship every world in light and dark: any new colour token needs a value in each world's two
   blocks, and `npm run test:themes` fails without it.
-- **Do** divide regions with 1px `line` rules and vertical rhythm.
+- **Do** divide regions with 1px rules and vertical rhythm: `line` in Verdetto, `line-strong` for
+  Erg's lists and verdict block.
+- **Do** dress a world through its tokens and the `data-cs` hooks, and keep every rule of a costume
+  scoped to its world.
 - **Do** draw every icon as inline SVG on `currentColor`.
 
 ### Don't:
@@ -616,7 +731,11 @@ in the same place.
 - **Don't** repeat a figure from the verdict paragraph as a tile, counter or KPI card.
 - **Don't** use slash-opacity on a colour token (`bg-panel/50`); the tokens are complete `oklch()`
   values and it silently fails.
-- **Don't** round a corner. Square is the form language; the focus ring, the two dots and the
-  scrollbar thumb are the only exceptions.
+- **Don't** round a corner. Square is the form language; the focus ring, the two dots, the
+  scrollbar thumb and Erg's sun are the only exceptions.
+- **Don't** dress the person's own words in a costume: no display face and no capitals on a task or
+  step title, a description, a note or a tag.
+- **Don't** put a costume's ornament under a word, and don't let a costume rule set the colour of
+  one.
 - **Don't** leave a focusable element without a visible focus ring.
 - **Don't** add a kicker or eyebrow above a heading; the dateline is content, not a label.

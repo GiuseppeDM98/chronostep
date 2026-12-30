@@ -569,7 +569,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             ) : visibleSteps.length === 0 ? (
               <p className="mt-6 font-prose text-base text-ink-muted">Nessuno step in questo stato.</p>
             ) : (
-              <ul className="mt-1">
+              <ul data-cs="rows" className="mt-1">
                 {visibleSteps.map(({ step, depth, numbering, dimmed }) => {
                   const isTimerStep = isWorkingHere && runningStepId === step.id;
                   return (
@@ -620,8 +620,15 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         ) : null}
                       </span>
 
-                      {/* Fixed-width cluster: every row's select sits on the same left edge. */}
-                      <span className="flex shrink-0 items-baseline gap-3">
+                      {/*
+                        Fixed-width cluster: from 640px every row's select sits on the same left
+                        edge. Below it the cluster takes a line of its own, starting at the row's
+                        indent, and «Modifica», «Elimina» keep their own width and may go to a
+                        second line. With the three boxes fixed the cluster was 344px: wider than a
+                        phone leaves a step, so the page scrolled sideways, and from about 456px,
+                        where it fitted beside the title, it left that title next to nothing.
+                      */}
+                      <span className="flex w-full shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:w-auto sm:flex-nowrap">
                         <label htmlFor={`stato-${step.id}`} className="sr-only">
                           Stato di {step.title}
                         </label>
@@ -660,8 +667,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           Editing and deleting are rare next to changing a status or starting a
                           session; leaving all four permanently visible put thirty-two controls on a
                           tree of eight rows. They stay reachable by keyboard through focus-within.
+                          Below 640px they are always shown, as «Elimina» is in the task list: a
+                          touch screen has no hover to show them, and where they go to a line of
+                          their own that line would stand empty.
                         */}
-                        <span className="flex w-[9.5rem] justify-end gap-3 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                        <span className="ml-auto flex justify-end gap-3 transition-opacity focus-within:opacity-100 sm:ml-0 sm:w-[9.5rem] sm:opacity-0 sm:group-hover:opacity-100">
                           {isReadOnly ? null : (
                           <>
                           <button
@@ -726,7 +736,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 mano cosa hai fatto.
               </p>
             ) : (
-              <ol className="mt-1">
+              <ol data-cs="rows" className="mt-1">
                 {orderedLogs.map((log) => {
                   const minutes = logDurations.get(log.id);
                   const step = log.stepId
@@ -757,7 +767,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         {step ? (
                           <span className="font-mono text-tiny text-ink-muted">su {step.title}</span>
                         ) : null}
-                        <span className="ml-auto flex gap-3 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                        {/* Shown below 640px, as on a step row: a touch screen has no hover. */}
+                        <span className="ml-auto flex gap-3 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                           {isReadOnly ? null : (
                           <>
                           <button

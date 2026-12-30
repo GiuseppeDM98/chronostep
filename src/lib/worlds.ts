@@ -30,7 +30,7 @@ export const WORLD_META: Record<WorldId, WorldMeta> = {
   },
   erg: {
     name: "Erg",
-    description: "Sabbia di giorno, notte blu",
+    description: "Deserto di giorno, notte blu, lettere scolpite",
     themeColor: { light: "#e6d7bd", dark: "#080e1a" },
   },
 };

@@ -17,10 +17,11 @@
  * signal the interface has.
  *
  * The type system splits by register rather than by size: Literata (serif) is the human voice —
- * verdicts, prose, descriptions, notes — and JetBrains Mono is the instrument — every duration,
- * count, date and time, in every world. Labels take the world's label face (`cs-label`,
- * `cs-control`, at the end of the file), which in Verdetto is JetBrains Mono too: that is why a
- * label is never set in `font-mono`, the class of a figure.
+ * prose, descriptions, notes, the person's own words — and JetBrains Mono is the instrument — every
+ * duration, count, date and time set as data, in every world. The verdict takes the world's display face
+ * (`cs-verdict`), which in Verdetto is Literata; labels take the world's label face (`cs-label`,
+ * `cs-control`, at the end of the file), which in Verdetto is JetBrains Mono: that is why a label
+ * is never set in `font-mono`, the class of a figure.
  *
  * One rule about text colour is load-bearing: THERE IS NO TEXT TOKEN THAT FAILS WCAG AA.
  * `--ink-muted` is the lightest colour any text may use and it clears 4.5:1 in every world, light and dark.
@@ -104,8 +105,9 @@
  */
 
 /*
- * Type and shape: what a world may change besides colour. The values are the default world's, and
- * the classes at the end of the file are the only readers.
+ * Type and shape: the tokens a world may change besides colour. The values are the default
+ * world's; the classes at the end of the file read them, and so may a costume's own rules. What a
+ * costume does beyond tokens it writes after its colour blocks, on the `data-cs` hooks.
  */
 :root {
   --font-display: var(--font-prose), Georgia, "Times New Roman", serif;
@@ -176,6 +178,177 @@
   --accent: oklch(0.74 0.12 245);
   --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px oklch(0 0 0 / 0.32);
   --scrim: oklch(0 0 0 / 0.6);
+}
+
+/*
+ * Erg — the costume. Thin wide capitals for the verdict, labels and controls; a slab under the
+ * header; bars for markers; a sun out of frame where a person lands. Nothing here colours a word:
+ * the judgement hues and the mono figures are the same contract as in every world.
+ */
+[data-world="erg"] {
+  /*
+   * The face by its name, not through the variable next/font makes for it: that one carries an
+   * Arial-based fallback of its own, which would stand in while the file loads, ahead of the
+   * faces named here. layout.tsx loads the face; a test holds the two names together.
+   */
+  --font-display: "Julius Sans One", var(--font-prose), Georgia, serif;
+  --font-label: "Julius Sans One", var(--font-mono), ui-monospace, monospace;
+  --verdict-size: 1.5rem;
+  --verdict-leading: 2.2rem;
+  --verdict-tracking: 0.11em;
+  --verdict-size-lg: 2.25rem;
+  --verdict-leading-lg: 3.1rem;
+  --verdict-tracking-lg: 0.11em;
+  --verdict-weight: 400;
+  --verdict-transform: uppercase;
+  --verdict-measure: 18.5em;
+  /* A step larger than the default world's: these capitals are hairlines, and at 11px they tire. */
+  --label-size: 0.75rem;
+  --label-tracking: 0.24em;
+  --control-tracking: 0.16em;
+  --control-transform: uppercase;
+}
+
+/* Verdicts that are not the home one are a step smaller than Verdetto's, never the phone size. */
+@media (min-width: 640px) {
+  [data-world="erg"] { --verdict-size: 1.875rem; --verdict-leading: 2.6rem; }
+}
+
+/*
+ * A phone has no room for capitals this wide: a row of chip, figures and a control broke its
+ * figures in two. There labels take the default world's size, which a dense screen draws whole,
+ * and half the tracking; controls take none, as the header's do below 768px.
+ */
+@media (max-width: 39.99rem) {
+  [data-world="erg"] { --label-size: 0.6875rem; --label-tracking: 0.12em; --control-tracking: 0em; }
+}
+
+/* The haze: lighter at the top, settling into the ground. Two flat stops, no texture. */
+[data-world="erg"] body {
+  background-image: linear-gradient(180deg, var(--panel) 0, var(--ground) 26rem);
+  background-repeat: no-repeat;
+}
+
+[data-world="erg"] [data-cs="header"] {
+  background-color: var(--ground);
+  border-bottom: 4px solid var(--ink);
+}
+[data-world="erg"] [data-cs="wordmark"] { letter-spacing: 0.42em; }
+/* Brand and four controls share one row: on a narrow window they track as in the default world. */
+@media (max-width: 47.99rem) {
+  [data-world="erg"] [data-cs="header"] { --control-tracking: 0em; }
+  [data-world="erg"] [data-cs="wordmark"] { letter-spacing: 0.2em; }
+  /* Wide capitals push the last link half out of a phone's window: closer together, it shows whole. */
+  [data-world="erg"] [data-cs="nav"] { column-gap: 0.875rem; }
+}
+
+[data-world="erg"] [data-cs="dateline"] { letter-spacing: 0.2em; }
+
+/*
+ * The verdict's full stop is the page's reading, in the judgement colour. In this face it is a
+ * speck two pixels wide, too small to tell amber from green: a stroke in its own colour grows it.
+ */
+[data-world="erg"] [data-part="stop"] { -webkit-text-stroke: 0.13em currentColor; }
+
+/*
+ * At label size the stems of these capitals are thinner than a pixel on a screen of ordinary
+ * density, and the words fade to less than their colour. A hair of stroke, there only: a dense
+ * screen draws them whole. Figures and the person's own words inside a label take none.
+ */
+@media (max-resolution: 1.5dppx) {
+  [data-world="erg"] :where(.cs-label, .cs-control) { -webkit-text-stroke: 0.03em currentColor; }
+  [data-world="erg"] :where(.cs-label, .cs-control) :where(.font-prose, .font-mono, [data-numeric]) {
+    -webkit-text-stroke: 0;
+  }
+}
+
+
+/* A long tag in the sentence breaks instead of pushing the page sideways: capitals are wide. */
+[data-world="erg"] [data-cs="verdict"] { overflow-wrap: break-word; }
+[data-world="erg"] [data-cs="verdict"][data-size="large"] { padding-bottom: 3.5rem; }
+[data-world="erg"] main:has(> [data-cs="verdict"][data-size="large"]) { padding-top: 4.5rem; }
+
+/* The last selector is a heading that draws the top rule of the list right after it. */
+[data-world="erg"] [data-cs="verdict"],
+[data-world="erg"] [data-cs="rows"],
+[data-world="erg"] [data-cs="rows"] > li,
+[data-world="erg"] [data-cs="rows"] > tr,
+[data-world="erg"] :has(+ [data-cs="rows"]) { border-color: var(--line-strong); }
+
+/*
+ * A table has no gap between its columns, and tracked capitals fill a header cell to its edge.
+ * The room comes out of the first column, so a long tag there must be able to break.
+ */
+[data-world="erg"] table:has(> [data-cs="rows"]) :is(th, td) + :is(th, td) { padding-left: 0.5rem; }
+[data-world="erg"] [data-cs="rows"] > tr > td:first-child { overflow-wrap: anywhere; }
+
+/*
+ * The controls of a row sit in boxes of a fixed width, sized for the default world's labels.
+ * At full tracking «Avvia» runs past its box, and «Modifica» slides under it when the row shows
+ * its controls: a label that is a button in a row takes half the tracking, and fits.
+ */
+[data-world="erg"] [data-cs="rows"] button:where(.cs-label) { letter-spacing: 0.12em; }
+
+[data-world="erg"] [data-cs="marker"] { width: 0.1875rem; height: 1.25rem; margin-top: 0.25rem; }
+
+[data-world="erg"] [data-cs="title"] {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+/*
+ * The sun. On the home verdict it scrolls away with the page; on the sign-in wall it is the sky.
+ * It is painted behind the whole page, so the verdict must not become a stacking context: with
+ * `isolation`, `transform`, `clip-path` or a `z-index` the disc would cover the header and the rows.
+ */
+@media (min-width: 75rem) {
+  /*
+   * The ring runs past the window, and the app's own root, as wide as the window, cuts it there.
+   * Not <html> and <body>: with a value on <html>, the `overflow: hidden` a dialog puts on <body>
+   * to hold the page still is no longer handed to the viewport, and the page scrolls behind it.
+   */
+  [data-world="erg"] body > div { overflow-x: clip; }
+
+  /* As tall as the sun is deep, and its words end 1rem before the ring at the narrowest width. */
+  [data-world="erg"] [data-cs="verdict"][data-size="large"] {
+    position: relative;
+    min-height: 22.5rem;
+    padding-right: 23rem;
+  }
+  [data-world="erg"] [data-cs="verdict"][data-size="large"]::before,
+  [data-world="erg"] [data-cs="auth"]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    /* From the window's edge, not the column's: 72rem is the width of the page's column. */
+    right: calc(min(0px, (72rem - 100vw) / 2) - 10.5rem);
+    top: -11.5rem;
+    width: 34rem;
+    height: 34rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    pointer-events: none;
+  }
+  [data-world="erg"] [data-cs="verdict"][data-size="large"]::after,
+  [data-world="erg"] [data-cs="auth"]::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    right: calc(min(0px, (72rem - 100vw) / 2) - 5rem);
+    top: -6rem;
+    width: 23rem;
+    height: 23rem;
+    border-radius: 50%;
+    background-color: var(--sunken);
+    pointer-events: none;
+  }
+  [data-world="erg"] [data-cs="auth"]::before,
+  [data-world="erg"] [data-cs="auth"]::after { position: fixed; }
+  [data-world="erg"] [data-cs="auth"]::before { right: -12rem; top: -9rem; }
+  [data-world="erg"] [data-cs="auth"]::after { right: -6.5rem; top: -3.5rem; }
 }
 
 @layer base {
@@ -280,7 +453,10 @@
 }
 
 @layer components {
-  /* The verdict sentence. A world restyles it through the --verdict-* tokens, never by selector. */
+  /*
+   * The verdict sentence. A world restyles its type through the --verdict-* tokens; what a costume
+   * does to the block around it goes by the `data-cs="verdict"` hook, never by this class.
+   */
   .cs-verdict {
     max-width: var(--verdict-measure);
     font-family: var(--font-display);
@@ -311,5 +487,12 @@
     font-family: var(--font-label);
     letter-spacing: var(--control-tracking);
     text-transform: var(--control-transform);
+  }
+  /* The person's own words and the figures inside a label or a control keep their own setting. */
+  :where(.cs-label, .cs-control) :where(.font-prose, .font-mono, [data-numeric]) {
+    text-transform: none;
+  }
+  :where(.cs-label, .cs-control) :where(.font-mono, [data-numeric]) {
+    letter-spacing: 0;
   }
 }

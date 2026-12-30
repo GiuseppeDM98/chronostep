@@ -325,7 +325,7 @@ const AuthWall = () => {
   };
 
   return (
-    <main data-cs="auth" className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-16">
+    <main data-cs="auth" className="relative isolate mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-16">
       <p className="cs-control text-micro uppercase tracking-[0.2em] text-ink-muted">ChronoStep</p>
       <h1 className="cs-verdict mt-4 max-w-none text-ink">
         {mode === "signin" ? "Bentornato" : "Crea il tuo diario"}
