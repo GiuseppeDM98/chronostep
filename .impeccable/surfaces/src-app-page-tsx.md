@@ -5,15 +5,16 @@ primary_target: "src/app/page.tsx"
 related_targets: []
 ---
 
-# Oggi in the world «Erg»
+# Oggi as dressed by a world
 
-Scope: `src/app/page.tsx` as dressed by the world Erg (`data-world="erg"`); the default world's
-contract stays in `src/app/layout.tsx`. Visitor mode: Operate.
+Scope: `src/app/page.tsx` as dressed by the worlds that are costumes: Erg (`data-world="erg"`) and
+Fucina (`data-world="fucina"`), one contract each below. The default world's contract stays in
+`src/app/layout.tsx`. Visitor mode: Operate.
 
-Audience and job: one operator who opens the app a few times a day to re-orient. The costume
+Audience and job: one operator who opens the app a few times a day to re-orient. A costume
 changes no word, no figure and no control of the screen.
 
-## Direction contract
+## Direction contract — Erg
 
 **THESIS** — Every screen is an inscription under an open sky: the conclusion is cut in wide
 capitals and everything under it stays quiet. It refuses ornament: one slab, one sun, sand.
@@ -36,6 +37,30 @@ everything.
 **FORM** — `seed: none (pinned)`. The owner's words on 2026-12-25: «1 · Monumento», described on
 the page he chose from as «Tutto film: verdetto in maiuscolo largo e sottile. Il più
 scenografico».
+
+**FINISH** — unreviewed and undocumented is unfinished; this build ends with the finish review,
+the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+## Direction contract — Fucina
+
+**THESIS** — The diary is a workshop instrument: plates, seams and one dial. It refuses the
+neon-on-black console; by day it is brushed metal in daylight.
+
+**OWN-WORLD** — Deep armour red and gold on surfaces only. Brushed aluminium by day, graphite by
+night with the instrument's faint dot grid and a cyan reading line. A squared technical face for
+the verdict, its condensed cut for labels and controls, Literata for prose and the person's
+words, JetBrains Mono for figures. Plates with two opposite corners cut.
+
+**STORY** — Unchanged.
+
+**FIRST VIEWPORT** — Armoured header on two rows, the account above and the sections below, a
+plate hanging from its centre, a gold seam under both. Verdict block indented under a gold corner
+bracket, the verdict at 2.75rem semibold, one line with today's sentences and two when the
+sentence is long, closed by a hairline and five gold ticks. To the right the gauge, 19rem, rings
+and graduations in one colour. The primary action is a red plate with a gold edge.
+
+**FORM** — `seed: none (pinned)`. The owner's words on 2026-12-25, on the first proposal: «Più
+spinta», offered as «rosso e oro anche fuori dalla testata, più linee da visore».
 
 **FINISH** — unreviewed and undocumented is unfinished; this build ends with the finish review,
 the verdict, DESIGN.md, and every shipping raster carrying its provenance.

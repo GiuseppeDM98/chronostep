@@ -14,7 +14,12 @@
  * `--accent` a world's identity, on marks and never on a word. Green means on track, amber means it wants attention, red means behind. Nothing is
  * tinted for decoration, so when something goes coloured the user can trust it means something.
  * The primary action is therefore ink, not a brand hue: a coloured button would spend the one
- * signal the interface has.
+ * signal the interface has. That holds in every world but one: Fucina's primary action is an
+ * armour plate, and its header, its seams and its ticks are red and gold. It may, because
+ * those two are surface colours only, never a word's, and its red is darker and duller than the
+ * red of judgement, which is only ever a word, a hairline or a row marker; the suite refuses the
+ * two drifting together, armour as the colour of a word, and a `background-color` here set to
+ * the judgement red.
  *
  * The type system splits by register rather than by size: Literata (serif) is the human voice —
  * prose, descriptions, notes, the person's own words — and JetBrains Mono is the instrument — every
@@ -178,6 +183,69 @@
   --accent: oklch(0.74 0.12 245);
   --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px oklch(0 0 0 / 0.32);
   --scrim: oklch(0 0 0 / 0.6);
+}
+
+[data-world="fucina"] {
+  color-scheme: light;
+  --ground: oklch(0.925 0.004 250);
+  --panel: oklch(0.975 0.002 250);
+  --sunken: oklch(0.885 0.006 250);
+  --line: oklch(0.83 0.006 250);
+  --line-strong: oklch(0.68 0.01 250);
+  --ink: oklch(0.20 0.015 255);
+  --ink-muted: oklch(0.42 0.015 255);
+  --good: oklch(0.45 0.12 155);
+  --good-field: oklch(0.90 0.045 155);
+  --warn: oklch(0.47 0.108 72);
+  --warn-field: oklch(0.90 0.06 80);
+  --bad: oklch(0.48 0.185 27);
+  --bad-field: oklch(0.90 0.045 25);
+  --inverse-ground: oklch(0.20 0.015 255);
+  --inverse-ink: oklch(0.975 0.002 250);
+  --focus: oklch(0.50 0.16 250);
+  --accent: oklch(0.76 0.12 85);
+  --shadow-panel: 0 1px 2px oklch(0.20 0.015 255 / 0.08), 0 8px 24px oklch(0.20 0.015 255 / 0.07);
+  --scrim: oklch(0.20 0.015 255 / 0.4);
+  /*
+   * The armour and the gold: tokens of this world alone. No other world defines them and only
+   * this world's rules read them. Armour is for surfaces, never for a word.
+   */
+  --armour: oklch(0.36 0.135 24);
+  --armour-ink: oklch(0.97 0.012 85);
+  --armour-muted: oklch(0.87 0.04 60);
+  --armour-line: oklch(0.52 0.12 28);
+  --armour-sunken: oklch(0.30 0.115 24);
+  --gold: oklch(0.76 0.12 85);
+}
+
+[data-world="fucina"][data-theme="dark"] {
+  color-scheme: dark;
+  --ground: oklch(0.165 0.012 250);
+  --panel: oklch(0.205 0.014 250);
+  --sunken: oklch(0.135 0.010 250);
+  --line: oklch(0.30 0.016 250);
+  --line-strong: oklch(0.43 0.02 250);
+  --ink: oklch(0.95 0.008 230);
+  --ink-muted: oklch(0.75 0.015 235);
+  --good: oklch(0.80 0.14 155);
+  --good-field: oklch(0.29 0.05 158);
+  --warn: oklch(0.83 0.135 78);
+  --warn-field: oklch(0.31 0.055 75);
+  --bad: oklch(0.73 0.165 24);
+  --bad-field: oklch(0.30 0.065 22);
+  --inverse-ground: oklch(0.95 0.008 230);
+  --inverse-ink: oklch(0.165 0.012 250);
+  --focus: oklch(0.80 0.10 228);
+  --accent: oklch(0.80 0.10 228);
+  --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px oklch(0 0 0 / 0.32);
+  --scrim: oklch(0 0 0 / 0.6);
+  --armour: oklch(0.25 0.08 22);
+  --armour-ink: oklch(0.96 0.012 85);
+  --armour-muted: oklch(0.82 0.035 55);
+  --armour-line: oklch(0.40 0.09 25);
+  --armour-sunken: oklch(0.20 0.065 22);
+  /* Champagne, not the day's gold: brought to this lightness that one is 5.4 from the amber of judgement, and the suite asks 8. */
+  --gold: oklch(0.88 0.05 95);
 }
 
 /*
@@ -351,6 +419,238 @@
   [data-world="erg"] [data-cs="auth"]::after { right: -6.5rem; top: -3.5rem; }
 }
 
+/*
+ * Fucina — the costume. Armour plates, gold seams and one dial: a workshop instrument, brushed
+ * metal by day and graphite by night. Armour is a SURFACE colour and never a word's; the red a
+ * person reads as "behind" is --bad, brighter, and only ever text, a hairline or a row marker.
+ * test:themes holds the two apart.
+ */
+[data-world="fucina"] {
+  /* The faces by their names, not through next/font's variables: see Erg's block above. */
+  --font-display: "Saira", var(--font-prose), Georgia, serif;
+  --font-label: "Saira Condensed", var(--font-mono), ui-monospace, monospace;
+  --verdict-size: 2.125rem;
+  --verdict-leading: 2.45rem;
+  --verdict-tracking: -0.015em;
+  --verdict-size-lg: 2.75rem;
+  --verdict-leading-lg: 3.05rem;
+  --verdict-tracking-lg: -0.015em;
+  --verdict-weight: 600;
+  --verdict-measure: 30em;
+  --label-size: 0.78rem;
+  --label-tracking: 0.16em;
+  --control-tracking: 0.12em;
+  --control-transform: uppercase;
+  /* The two shapes of this world: a plate with two opposite corners cut, and a notched tick. */
+  --chamfer: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  --notch: polygon(0 0, 60% 0, 100% 40%, 100% 100%, 0 100%);
+}
+
+[data-world="fucina"] .cs-label,
+[data-world="fucina"] .cs-control { font-weight: 600; }
+
+/* Brushed metal by day, the instrument's grid by night: both faint enough that text on them still
+   clears AA, measured against the texture's worst pixel. */
+[data-world="fucina"] body {
+  background-image: repeating-linear-gradient(115deg, transparent 0 3px, oklch(0.2 0.015 255 / 0.022) 3px 4px);
+}
+[data-world="fucina"][data-theme="dark"] body {
+  background-image: radial-gradient(oklch(0.80 0.10 228 / 0.10) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+/*
+ * The armoured surface. It re-maps the tokens for its own subtree, so every neutral class inside
+ * it keeps working: text, lines, the active mark, the inverted segment and the focus ring, which
+ * reads its token where the element is. The judgement hues are not re-mapped: nothing in the
+ * header is coloured by one. A dialog rendered inside it would turn to armour: keep them outside.
+ */
+[data-world="fucina"] [data-cs="header"] {
+  --ground: var(--armour);
+  --panel: var(--armour);
+  --sunken: var(--armour-sunken);
+  --ink: var(--armour-ink);
+  --ink-muted: var(--armour-muted);
+  --line: var(--armour-line);
+  --line-strong: var(--armour-line);
+  --accent: var(--gold);
+  --focus: var(--gold);
+  --inverse-ground: var(--armour-ink);
+  --inverse-ink: var(--armour);
+  position: relative;
+  background-color: var(--armour);
+  color: var(--armour-ink);
+  border-bottom: 2px solid var(--gold);
+}
+/* Selected text reads `--ink` where it is, and here that is cream: on the page's pale green field it would vanish. */
+[data-world="fucina"] [data-cs="header"] ::selection {
+  background-color: var(--armour-line);
+  color: var(--armour-ink);
+}
+/* The plate that hangs from the header's centre. Not on a phone, where it would span most of it. */
+@media (min-width: 640px) {
+  /* The plate covers the top 9px of what follows: the read-only band makes room for it. */
+  [data-world="fucina"] [data-cs="header"] + [data-cs="note"] { padding-top: 0.75rem; }
+  [data-world="fucina"] [data-cs="header"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -11px;
+    width: 15rem;
+    height: 9px;
+    transform: translateX(-50%);
+    background-color: var(--armour);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 12px 100%);
+    box-shadow: inset 0 -2px 0 var(--gold);
+    pointer-events: none;
+  }
+}
+[data-world="fucina"] [data-cs="nav"] a { font-size: 0.875rem; }
+/* Tracked capitals push the last link half out of a phone's window, and nothing says the row scrolls: closer, it shows whole at 390. */
+@media (max-width: 39.99rem) {
+  [data-world="fucina"] [data-cs="nav"] { column-gap: 0.75rem; }
+  [data-world="fucina"] [data-cs="nav"] a { letter-spacing: 0.06em; }
+}
+[data-world="fucina"] [data-cs="dateline"] { font-size: 0.875rem; font-weight: 500; }
+/* On a task's page the dateline holds the task's own title, which keeps its weight, and a due date set as data, which keeps its size beside the tags. */
+[data-world="fucina"] [data-cs="dateline"] h1 { font-weight: 400; }
+[data-world="fucina"] [data-cs="dateline"] [data-numeric] { font-size: 0.75rem; }
+
+/*
+ * Plates. The fill and the edge live on ::before, never on the control: a clip-path on a button
+ * clips its focus ring too. The border stays, transparent and not 0, because forced colours
+ * repaint a transparent border in the system's colour and drop the shadow that draws the edge.
+ */
+[data-world="fucina"] [data-cs="button"] {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background-color: transparent;
+  font-size: 0.875rem;
+}
+/*
+ * The utilities' own hover fills the whole rectangle, and the primary's fades it. Tailwind writes
+ * its hover variants after this file: these win by weighing more, not by coming later.
+ */
+[data-world="fucina"] [data-cs="button"]:hover { background-color: transparent; }
+[data-world="fucina"] [data-cs="button"]:hover:not(:disabled) { opacity: 1; }
+[data-world="fucina"] [data-cs="button"]::before {
+  --edge: var(--line-strong);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: var(--chamfer);
+  /*
+   * The straight sides are an inset shadow, which the clip cuts off at the two corners: left alone,
+   * an unfilled plate reads as a border that failed to draw. Two diagonal hairlines, one per cut
+   * corner, close the edge; 10px is the size of the cut in --chamfer.
+   */
+  box-shadow: inset 0 0 0 1px var(--edge);
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--edge) calc(50% - 1px) 50%, transparent 50%),
+    linear-gradient(to top right, transparent 50%, var(--edge) 50% calc(50% + 1px), transparent calc(50% + 1px));
+  background-size: 10px 10px;
+  background-position: top right, bottom left;
+  background-repeat: no-repeat;
+}
+/* These two have a 1px border, kept transparent: the plate is drawn over it, as tall as the primary beside it. */
+[data-world="fucina"] [data-cs="button"]:is([data-variant="secondary"], [data-variant="danger"])::before { inset: -1px; }
+[data-world="fucina"] [data-cs="button"][data-variant="primary"] { color: var(--armour-ink); }
+[data-world="fucina"] [data-cs="button"][data-variant="primary"]::before {
+  --edge: var(--gold);
+  background-color: var(--armour);
+}
+[data-world="fucina"] [data-cs="button"][data-variant="danger"]::before { --edge: var(--bad); }
+[data-world="fucina"] [data-cs="button"][data-variant="quiet"]::before { box-shadow: none; background-image: none; }
+[data-world="fucina"] [data-cs="button"]:hover:not(:disabled)::before { background-color: var(--sunken); }
+[data-world="fucina"] [data-cs="button"][data-variant="primary"]:hover:not(:disabled)::before {
+  background-color: var(--armour-line);
+}
+
+/* Neither the marker nor the tick before a label can take focus, so they may be clipped. */
+[data-world="fucina"] [data-cs="marker"] { width: 0.625rem; height: 0.625rem; clip-path: var(--notch); }
+[data-world="fucina"] [data-cs="rows"] { border-top-color: var(--line-strong); }
+/* A heading read only by assistive technology gets no tick. */
+[data-world="fucina"] [data-cs="section"] :is(h2, h3).cs-label:not(.sr-only)::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.55rem;
+  background-color: var(--gold);
+  clip-path: var(--notch);
+}
+
+/*
+ * The verdict: a bracket at its corner, five ticks under it. The block is a stacking context on
+ * purpose, the opposite of Erg's: the gauge lives inside it, above the sections that follow, so it
+ * must end inside the block.
+ */
+[data-world="fucina"] [data-cs="verdict"] {
+  position: relative;
+  isolation: isolate;
+  border-bottom: 0;
+  padding: 1.5rem 0 2.25rem 1.5rem;
+  /* A long tag in the sentence breaks instead of pushing the page sideways: the indent leaves it less room. */
+  overflow-wrap: break-word;
+}
+[data-world="fucina"] [data-cs="verdict"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-left: 2px solid var(--gold);
+  border-top: 2px solid var(--gold);
+}
+[data-world="fucina"] [data-cs="verdict"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--gold) 0 1.6rem, transparent 1.6rem 2rem) 0 0 / 9.6rem 3px no-repeat;
+}
+
+/* The gauge, and the room the home verdict leaves for it: beside the words, and down to its foot. */
+@media (min-width: 68.75rem) {
+  [data-world="fucina"] [data-cs="verdict"][data-size="large"] { min-height: 21rem; }
+  [data-world="fucina"] [data-cs="verdict"][data-size="large"] .cs-verdict { max-width: 15.5em; }
+  [data-world="fucina"] [data-cs="verdict"][data-size="large"] [data-ornament="gauge"] {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    right: 0.5rem;
+    top: 0.75rem;
+    width: 19rem;
+    height: 19rem;
+    color: var(--line-strong);
+    pointer-events: none;
+  }
+  [data-world="fucina"][data-theme="dark"] [data-cs="verdict"][data-size="large"] [data-ornament="gauge"] {
+    color: oklch(0.46 0.06 225);
+  }
+}
+
+[data-world="fucina"] [data-cs="title"] { font-family: var(--font-display); font-weight: 600; }
+
+/*
+ * Forced colours drop backgrounds and shadows, which is how this costume draws the verdict's
+ * closing rule, the tick before a label and a plate's diagonals: the rule comes back as a border,
+ * and what cannot be drawn leaves no empty room behind.
+ */
+@media (forced-colors: active) {
+  [data-world="fucina"] [data-cs="verdict"] { border-bottom: 1px solid CanvasText; }
+  [data-world="fucina"] [data-cs="verdict"]::after { display: none; }
+  [data-world="fucina"] [data-cs="section"] :is(h2, h3).cs-label:not(.sr-only)::before { display: none; }
+  [data-world="fucina"] [data-cs="button"]::before { background-image: none; }
+}
+
 @layer base {
   html {
     /* Long verdict sentences break far better with this on, and it costs nothing. */
@@ -487,6 +787,10 @@
     font-family: var(--font-label);
     letter-spacing: var(--control-tracking);
     text-transform: var(--control-transform);
+  }
+  /* A world's drawn ornament (WorldOrnament): hidden until that world's rules show it in its place. */
+  .cs-ornament {
+    display: none;
   }
   /* The person's own words and the figures inside a label or a control keep their own setting. */
   :where(.cs-label, .cs-control) :where(.font-prose, .font-mono, [data-numeric]) {

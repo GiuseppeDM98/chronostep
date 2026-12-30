@@ -215,6 +215,7 @@ chronostep/
 │   │   ├── Verdict.tsx         # the verdict block
 │   │   ├── AccountBoundary.tsx # a new screen for each account that signs in
 │   │   ├── WorldPicker.tsx     # the choice of a theme
+│   │   ├── WorldOrnament.tsx   # the drawings a theme shows where its stylesheet says
 │   │   ├── Dialog.tsx          # dialog with a focus trap
 │   │   ├── controls.tsx        # labelled fields, buttons with state
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first

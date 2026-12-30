@@ -33,7 +33,8 @@ verification every change goes through.
 - `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, the
   costume of a theme that changes more than colour, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, running session), `Verdict`,
-  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`, `AccountBoundary` (a new
+  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
+  `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useNow`, `useAiAccess`
@@ -119,7 +120,13 @@ own in `font-mono`.
 
 **Colour means judgement, nothing else.** Green = on track, amber = wants attention, red = behind.
 `--accent` is a theme's identity: on a mark (the active nav item), never on a word.
-The primary action is ink. A green button would make every green thing ambiguous.
+The primary action is ink; in Fucina alone it is the armour plate, a surface red the suite keeps
+at least 12 (OKLab×100) from the red of judgement, and that world's armour and gold dress surfaces
+and ornaments, never a word. A green button would make every green thing ambiguous.
+
+**Never put `clip-path` on something that takes focus.** It clips the focus ring. A cut corner is
+drawn by a pseudo-element behind the control (`doc/guide/temi.md`, «A costume»); `test:themes`
+refuses it in the stylesheet on a `Button`.
 
 **Every async action gets `useAsyncAction`.** It disables the control while in flight and renders
 the failure. There is no server to notice a swallowed write. The one control that stays enabled is the
@@ -289,6 +296,19 @@ Each of these cost an hour to diagnose and gives no useful error.
   replies. `test:capture` only holds that the rules are still written. Do not put the owner's own
   words in the prompt's examples: they are sent with every request and live in a public repo. Before judging a reply that proposes nothing, check the seeded archive: a task written
   by an earlier trial makes the model refuse the duplicate, correctly (seen 2026-12-25).
+- **A field with `autoFocus` takes the focus before its parent's effect runs.** `Dialog` used to
+  remember its opener in an effect, and what it remembered was the dialog's own first field: at
+  close the focus went to `<body>`, in every dialog with such a field, while the comment said
+  otherwise (found 2026-12-30). The opener is read while rendering. No suite mounts a component:
+  after touching `Dialog`, open one from the keyboard, press Escape and ask `document.activeElement`.
+  On open the same race ran the other way: the effect moved the focus from the field that asked
+  for it to the first focusable of the panel, the «Chiudi» cross. The effect now leaves the focus
+  alone when it is already inside the panel; a dialog with no such field still opens on the cross.
+  With the focus in a form's field, the repeats of a held Enter would submit it: `Dialog` swallows
+  them outside a textarea, and after it closes until the key comes up. At close the focus goes
+  to `<body>` when the opener is gone with its row (a delete, a save that filters the row out)
+  and when the dialog is dismissed by a click on the backdrop (measured). The repeats of the
+  Enter that opens a work-log dialog land in its textarea as empty lines, trimmed at the save.
 - **A width class passed to a control from `controls.tsx` does not reliably apply**: the controls
   carry `w-full`, and which of two same-specificity utilities wins is Tailwind's emission order.
   Size the box around the control instead (2026-12-25, the step rows of the capture review).

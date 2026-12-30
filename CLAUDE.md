@@ -13,24 +13,26 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2026-12-30. Erg is a costume: the desert theme has its own lettering, a slab under the
-header and a sun out of frame.** In production since that day; on the live site only the sign-in
-wall was seen, the pages behind it are the owner's to look at (`doc/guide/temi.md`, «In
-production»). Verified against the emulators in both themes, light and dark, from 360 to 1920px.
+**Latest — 2026-12-30. Fucina, the third theme: an armoured header in red and gold, the main
+buttons as plates with two corners cut, a dial beside the home verdict.** Not in production yet:
+it goes with the merge into `main`. Verified against the emulators, light and dark, 360 to 1920px.
 
-- **A costume** changes more than colour: type tokens, rules on the `data-cs` hooks, ornaments.
-  What it may set and the traps found: `doc/guide/temi.md` («A costume», «Erg»); the look:
-  DESIGN.md «Worlds».
-- **The person's own words never take a costume's face or its capitals**, and a figure set as
-  data stays mono, also inside a label or a control (AGENTS.md).
-- **In every theme**: the tags under a decision on Oggi are mono, two at most; below 640px the
-  controls of a step row take a line of their own and «Modifica», «Elimina» are always shown,
-  as on a work-log entry; four sentences agree with what they count («Resta 1 task aperto»).
-- **Before this**: the themes themselves (same guide); and, since 2026-12-25, Cattura asking
-  before it proposes (`doc/guide/cattura-e-sessione.md`), whose first use in production by the
-  owner is still to be heard of.
-- **Next**: the series `doc/spec/compagno/` — seventeen specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/03-fucina.md`.
+- **What is new for a costume**: tokens of a world's own, a surface that re-maps the shared tokens
+  inside itself, a drawn ornament (`WorldOrnament`), a cut corner on a pseudo-element:
+  `doc/guide/temi.md` («A costume», «Fucina»); the look: DESIGN.md «Worlds».
+- **The primary action is ink in every theme but Fucina**, where it is an armour plate: armour is
+  a surface colour and never a word's, and `test:themes` keeps it apart from the red of judgement
+  (AGENTS.md).
+- **In every theme**: the task's title in the session bar can be read, a dialog with a
+  form opens with the caret in its first field (a confirmation opens on its close button), and
+  closing one gives the focus back to the button that opened it, when that is still on the page
+  and the close was not a click on the backdrop (AGENTS.md, «Tooling traps»).
+- **Before this**: Erg as a costume and the themes themselves, in production since 2026-12-30
+  (same guide, «In production»), the pages behind the sign-in still the owner's to look at there;
+  and, since 2026-12-25, Cattura asking before it proposes (`doc/guide/cattura-e-sessione.md`),
+  whose first use in production by the owner is still to be heard of.
+- **Next**: the series `doc/spec/compagno/` — sixteen specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/04-parsec.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -169,6 +171,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/hooks/useRadioGroup.ts` | The keyboard of buttons that act as radios: one Tab stop, arrows, a held key counted once |
 | `src/hooks/useSettings.tsx` | The account's settings: the read at sign-in, `save`, `addToList` |
 | `src/components/WorldPicker.tsx` | The choice of a theme, and what its save has to say |
+| `src/components/WorldOrnament.tsx` | The drawn ornaments of the themes that have one: all in the markup, each shown by its theme's stylesheet in the place the rule names; rendered by the home verdict alone |
 | `src/hooks/useTimer.tsx` | The running session, localStorage, cross-tab sync |
 | `src/hooks/useAsyncAction.ts` | One async action at a time, with `pending` and a visible `error`; `isMounted()` for what an action does after it ends to things outside its page (a navigation) |
 | `src/hooks/useNow.ts` | A clock that moves, so a tab left open overnight is not stuck on yesterday |
@@ -191,7 +194,7 @@ covers, to prove it is not vacuous.
 | `npm run test:dates` | 15 checks × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
-| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; what a costume's rules may set (no colour on a word, the person's own words left as typed), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
+| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, and that a read is given up after a time |
 
 ## Local development against the emulators
@@ -234,6 +237,11 @@ uid, its shape checked on update too, never deleted. `npm run test:rules` proves
   next reload. The bar says not to close the tab after twenty seconds; nothing says it about
   signing out. The same holds for a capture write that is waiting: a reload loses what had not
   been sent, and no list of what had.
+- **A dialog does not ask before discarding everything.** Editing an entry of the work log and
+  dismissing the dialog loses the new text without a question (`hasUnsavedChanges` is only for a
+  new entry); status, priority, due date, a step's parent and position, an entry's type, step and
+  tags are not counted as edits anywhere; «Annulla» never asks. Found by a reader on 2026-12-30,
+  older than that; since then the caret starts inside those fields.
 - **A session forgotten running can only be recorded, not discarded, while its task exists** —
   «Scarta» appears only once a save has failed or has waited twenty seconds. The way out is to record it and delete the entry from the work log.
   Offering «Scarta» beside a stop that has not been tried is the owner's call: one wrong click
