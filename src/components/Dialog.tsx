@@ -10,7 +10,9 @@
  * REFUSED while a text field differed from its opening value, leaving the X button — which
  * discarded everything without asking — as the only exit. Both halves were wrong: the guard blocked
  * the safe gesture and left the destructive one unguarded. Now every dismissal routes through the
- * same confirmation, and the confirmation offers both answers explicitly.
+ * same confirmation, and the confirmation offers both answers explicitly. A form's «Annulla» is in
+ * the caller's footer: it reaches the confirmation through the `requestClose` the footer is given.
+ * Calling `onClose` from there closes at once, which is right only for a dialog with no form.
  */
 "use client";
 
@@ -22,6 +24,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+const isField = (element: unknown): element is HTMLElement =>
+  element instanceof HTMLInputElement ||
+  element instanceof HTMLTextAreaElement ||
+  element instanceof HTMLSelectElement;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -35,7 +42,11 @@ type DialogProps = {
   hasUnsavedChanges?: boolean;
   onClose: () => void;
   children: ReactNode;
-  footer?: ReactNode;
+  /**
+   * The actions under the form. A function receives the dialog's own way out, which asks before
+   * discarding edits: a form's «Annulla» calls it, so it asks like Escape and the cross do.
+   */
+  footer?: ReactNode | ((requestClose: () => void) => ReactNode);
 };
 
 const Dialog = ({
@@ -72,9 +83,50 @@ const Dialog = ({
   }
   wasOpenRef.current = open;
 
+  // The band is there only while there is something to discard: put the field back as it was, or
+  // send the form, and it goes.
+  const asking = confirmingDiscard && hasUnsavedChanges;
+  const askingRef = useRef(false);
+  askingRef.current = asking;
+  // Nothing left to discard: the question is withdrawn, not kept for the next edit to bring back.
+  useEffect(() => {
+    if (!hasUnsavedChanges) setConfirmingDiscard(false);
+  }, [hasUnsavedChanges]);
+
+  // A form switches its fields off while it is sent, and the one that held the focus loses it to
+  // <body>. When the save fails the fields come back, and so does the focus: whoever saved with
+  // Enter is in the field again, to correct it or to press Enter once more.
+  // Fields only: a button of the discard band is gone when it has answered, and «Salva» is not
+  // where whoever has just read an error wants to be.
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const remember = (event: FocusEvent) => {
+      if (isField(event.target)) lastFocusedRef.current = event.target;
+    };
+    panel?.addEventListener("focusin", remember);
+    // A field with `autoFocus` took the focus before this listener was there.
+    const now = document.activeElement;
+    if (panel && isField(now) && panel.contains(now)) lastFocusedRef.current = now;
+    return () => {
+      panel?.removeEventListener("focusin", remember);
+      lastFocusedRef.current = null;
+    };
+  }, [open]);
+  useEffect(() => {
+    const last = lastFocusedRef.current;
+    if (!open || !last || document.activeElement !== document.body) return;
+    if (last.isConnected && !last.matches(":disabled")) last.focus();
+  });
+
+  // True from an opening until Enter is pressed afresh or comes up: see the Enter branch below.
+  const enterFromOpeningRef = useRef(false);
+
   useEffect(() => {
     if (!open) return;
     setConfirmingDiscard(false);
+    enterFromOpeningRef.current = true;
 
     // A field that asked for the focus with `autoFocus` already holds it: it keeps it. Otherwise
     // the first control takes it, which is the cross that closes the dialog.
@@ -86,6 +138,8 @@ const Dialog = ({
 
     return () => {
       restoreFocusRef.current?.focus?.();
+      // Not left for the next opening to clear: that one would paint the band once before it did.
+      setConfirmingDiscard(false);
     };
   }, [open]);
 
@@ -112,9 +166,19 @@ const Dialog = ({
 
       // A key held down counts once. The dialog opens with the focus in a field of its form, so
       // the repeats of the Enter that opened it would submit that form untouched: «Modifica»
-      // saved by itself. A textarea keeps them: there they are new lines.
+      // saved by itself. A textarea keeps them, there they are new lines — but not the repeats of
+      // the Enter that opened the dialog: they filled a note nobody had touched with empty lines.
       if (event.key === "Enter") {
-        if (event.repeat && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+        // While the band asks «scartare o continuare?», Enter in a one-line field would answer
+        // with a third thing: it would submit the form.
+        if (askingRef.current && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+          return;
+        }
+        if (!event.repeat) enterFromOpeningRef.current = false;
+        else if (enterFromOpeningRef.current || !(event.target instanceof HTMLTextAreaElement)) {
+          event.preventDefault();
+        }
         return;
       }
 
@@ -125,12 +189,20 @@ const Dialog = ({
       const panel = panelRef.current;
       if (!panel) return;
       const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (element) => element.offsetParent !== null || element === document.activeElement,
+        // `:disabled` and not the attribute: a field switched off by its fieldset has none.
+        (element) => !element.matches(":disabled") && element.offsetParent !== null,
       );
       if (focusable.length === 0) return;
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      // The focus can be nowhere, on the panel itself after a click on its ground, or on a field
+      // that was disabled while its form is sent. Tab from there would walk the page behind.
+      if (!focusable.includes(document.activeElement as HTMLElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -140,8 +212,16 @@ const Dialog = ({
       }
     };
 
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Enter") enterFromOpeningRef.current = false;
+    };
+
     document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keyup", onKeyUp, true);
+    };
   }, [open, requestClose]);
 
   // The same held Enter outlives the dialog it closed: the focus is back on the opener, and the
@@ -214,8 +294,9 @@ const Dialog = ({
           </button>
         </header>
 
-        {confirmingDiscard ? (
-          <div className="border-b border-warn bg-warn-field px-6 py-4">
+        {asking ? (
+          // An alert: «Annulla» is at the foot and the band appears at the top, where the focus is not.
+          <div role="alert" className="border-b border-warn bg-warn-field px-6 py-4">
             <p className="font-prose text-base text-ink">
               Ci sono modifiche non salvate. Se chiudi adesso vanno perse.
             </p>
@@ -242,7 +323,7 @@ const Dialog = ({
 
         {footer ? (
           <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-6 py-4">
-            {footer}
+            {typeof footer === "function" ? footer(requestClose) : footer}
           </footer>
         ) : null}
       </div>

@@ -43,6 +43,9 @@ import {
   todayKey,
 } from "../../../lib/dates";
 import { buildTaskActivity } from "../../../lib/insights";
+import { sameFields } from "../../../lib/formState";
+import { lostSaveLabel } from "../../../lib/lostSaves";
+import { useFormDialogSave } from "../../../hooks/useFormDialogSave";
 import { readTask } from "../../../lib/verdicts";
 import type { Step, StepStatus, Task, TaskStatus, WorkLogType } from "../../../lib/types";
 
@@ -162,6 +165,10 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     null,
   );
   const [stepForm, setStepForm] = useState(emptyStepForm);
+  // What each form held when its dialog opened: the dialog asks before discarding anything else.
+  const [taskFormOpened, setTaskFormOpened] = useState(taskForm);
+  const [stepFormOpened, setStepFormOpened] = useState(emptyStepForm);
+  const [logFormOpened, setLogFormOpened] = useState(emptyLogForm);
   const [logDialog, setLogDialog] = useState<{ mode: "create" | "edit"; logId?: string } | null>(
     null,
   );
@@ -173,7 +180,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   const saveTask = useAsyncAction();
   const saveStep = useAsyncAction();
+  // Which opening of its dialog a save was sent from: see the hook.
+  const taskSave = useFormDialogSave(saveTask);
+  const stepSave = useFormDialogSave(saveStep);
   const saveLog = useAsyncAction();
+  const logSave = useFormDialogSave(saveLog);
   const removeStep = useAsyncAction();
   const removeLog = useAsyncAction();
   const removeTask = useAsyncAction();
@@ -229,9 +240,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     [taskLogs],
   );
 
-  const editingStep = stepDialog?.stepId
-    ? taskSteps.find((step) => step.id === stepDialog.stepId)
-    : undefined;
   const forbiddenParents = useMemo(
     () => (stepDialog?.stepId ? descendantsOf(tree, stepDialog.stepId) : new Set<string>()),
     [stepDialog?.stepId, tree],
@@ -239,17 +247,33 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
+  const closeTaskDialog = () => {
+    taskSave.turned();
+    setIsTaskDialogOpen(false);
+  };
+  const closeStepDialog = () => {
+    stepSave.turned();
+    setStepDialog(null);
+  };
+  const closeLogDialog = () => {
+    logSave.turned();
+    setLogDialog(null);
+  };
+
   const openTaskDialog = () => {
     if (!task) return;
-    setTaskForm({
+    const opened = {
       title: task.title,
       description: task.description ?? "",
       status: task.status,
-      priority: task.priority ?? "",
+      priority: task.priority ?? ("" as const),
       tags: task.tags?.join(", ") ?? "",
       dueDate: task.dueDate ?? "",
-    });
+    };
+    setTaskForm(opened);
+    setTaskFormOpened(opened);
     saveTask.clearError();
+    taskSave.turned();
     setIsTaskDialogOpen(true);
   };
 
@@ -257,7 +281,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     event.preventDefault();
     if (!task || !taskForm.title.trim()) return;
     const tags = taskForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
-    const saved = await saveTask.run(
+    const saved = await taskSave.save(
       () =>
         updateTask(task.id, {
           title: taskForm.title.trim(),
@@ -269,25 +293,31 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           dueDate: taskForm.dueDate || null,
         }),
       "Non sono riuscito a salvare il task.",
+      // The stored name, not the one being sent: one write, so it is what the list still shows.
+      lostSaveLabel("Task", task.title),
     );
-    if (saved) setIsTaskDialogOpen(false);
+    if (saved) closeTaskDialog();
   };
 
   const openStepDialog = (mode: "create" | "edit", step?: Step) => {
     saveStep.clearError();
+    stepSave.turned();
     if (mode === "edit" && step) {
-      setStepForm({
+      const opened = {
         title: step.title,
         description: step.description ?? "",
         status: step.status,
         dueDate: step.dueDate ?? "",
         parentStepId: step.parentStepId ?? "",
         order: step.order,
-      });
+      };
+      setStepForm(opened);
+      setStepFormOpened(opened);
       setStepDialog({ mode, stepId: step.id });
       return;
     }
     setStepForm(emptyStepForm);
+    setStepFormOpened(emptyStepForm);
     setStepDialog({ mode: "create" });
   };
 
@@ -303,7 +333,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         .sort((a, b) => a.order - b.order);
       const nextOrder = Math.min(Math.max(stepForm.order, 1), siblings.length + 1);
 
-      const saved = await saveStep.run(async () => {
+      const saved = await stepSave.save(async () => {
         await updateStep(editingId, {
           title: stepForm.title.trim(),
           description: stepForm.description.trim() || null,
@@ -323,16 +353,24 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             ({ id: stepId, order }) =>
               stepId !== editingId && taskSteps.find((step) => step.id === stepId)?.order !== order,
           );
-        if (updates.length > 0) await updateStepOrders(updates);
-      }, "Non sono riuscito a salvare lo step.");
-      if (saved) setStepDialog(null);
+        if (updates.length > 0) {
+          try {
+            await updateStepOrders(updates);
+          } catch {
+            // The step itself is written and re-read by now: «non sono riuscito a salvare lo
+            // step» would be false, in the dialog and in a note read after it is gone.
+            throw new Error("Lo step è salvato, ma non sono riuscito a riordinare gli altri.");
+          }
+        }
+      }, "Non sono riuscito a salvare lo step.", lostSaveLabel("Step", stepFormOpened.title, task.title));
+      if (saved) closeStepDialog();
       return;
     }
 
     const siblingOrders = taskSteps
       .filter((step) => (step.parentStepId ?? "") === (parentStepId ?? ""))
       .map((step) => step.order);
-    const created = await saveStep.run(
+    const created = await stepSave.save(
       () =>
         createStep({
           taskId: task.id,
@@ -344,8 +382,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           dueDate: stepForm.dueDate || undefined,
         }),
       "Non sono riuscito a creare lo step.",
+      lostSaveLabel("Nuovo step", stepForm.title, task.title),
     );
-    if (created) setStepDialog(null);
+    if (created) closeStepDialog();
   };
 
   const handleLogSave = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -355,7 +394,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
     if (logDialog?.mode === "edit" && logDialog.logId) {
       const logId = logDialog.logId;
-      const saved = await saveLog.run(
+      const saved = await logSave.save(
         () =>
           updateWorkLog(logId, {
             type: logForm.type,
@@ -364,13 +403,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             tags,
           }),
         "Non sono riuscito a salvare la voce.",
+        lostSaveLabel("Voce del registro", logFormOpened.message, task.title),
       );
-      if (saved) setLogDialog(null);
+      if (saved) closeLogDialog();
       return;
     }
 
     if (!logForm.message.trim()) return;
-    const created = await saveLog.run(
+    const created = await logSave.save(
       () =>
         createWorkLog({
           taskId: task.id,
@@ -381,8 +421,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           timestamp: new Date().toISOString(),
         }),
       "Non sono riuscito a registrare la voce.",
+      lostSaveLabel("Nuova voce del registro", logForm.message, task.title),
     );
-    if (created) setLogDialog(null);
+    if (created) closeLogDialog();
   };
 
   const handleStart = (step?: Step) => {
@@ -509,6 +550,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             <ErrorNote>{startError}</ErrorNote>
           </div>
         ) : null}
+
 
         {task.description ? (
           <p className="mt-8 max-w-measure font-prose text-prose text-ink-muted">
@@ -719,8 +761,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 <button
                   type="button"
                   onClick={() => {
-                    setLogForm({ ...emptyLogForm, tags: task.tags?.join(", ") ?? "" });
+                    const opened = { ...emptyLogForm, tags: task.tags?.join(", ") ?? "" };
+                    setLogForm(opened);
+                    setLogFormOpened(opened);
                     saveLog.clearError();
+                    logSave.turned();
                     setLogDialog({ mode: "create" });
                   }}
                   className="cs-control text-tiny text-ink underline underline-offset-4"
@@ -774,13 +819,16 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           <button
                             type="button"
                             onClick={() => {
-                              setLogForm({
+                              const opened = {
                                 type: log.type,
                                 message: log.message ?? "",
                                 stepId: log.stepId ?? "",
                                 tags: log.tags.join(", "),
-                              });
+                              };
+                              setLogForm(opened);
+                              setLogFormOpened(opened);
                               saveLog.clearError();
+                              logSave.turned();
                               setLogDialog({ mode: "edit", logId: log.id });
                             }}
                             className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
@@ -821,17 +869,13 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         <Dialog
           open={isTaskDialogOpen}
           title="Modifica task"
-          hasUnsavedChanges={
-            taskForm.title !== task.title ||
-            taskForm.description !== (task.description ?? "") ||
-            taskForm.tags !== (task.tags?.join(", ") ?? "")
-          }
-          onClose={() => setIsTaskDialogOpen(false)}
-          footer={
+          hasUnsavedChanges={!taskSave.savingHere && !sameFields(taskForm, taskFormOpened)}
+          onClose={closeTaskDialog}
+          footer={(requestClose) => (
             <>
               <Button
                 variant="quiet"
-                onClick={() => setIsTaskDialogOpen(false)}
+                onClick={requestClose}
                 disabled={saveTask.pending}
               >
                 Annulla
@@ -846,105 +890,102 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 Salva
               </Button>
             </>
-          }
+          )}
         >
           <form id="form-task" onSubmit={handleTaskSave} className="flex flex-col gap-5">
             {saveTask.error ? <ErrorNote>{saveTask.error}</ErrorNote> : null}
-            <Field label="Titolo" required>
-              {(props) => (
-                <TextInput
-                  {...props}
-                  value={taskForm.title}
-                  onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })}
-                  required
-                  autoFocus
-                />
-              )}
-            </Field>
-            <Field label="Descrizione">
-              {(props) => (
-                <TextArea
-                  {...props}
-                  rows={3}
-                  value={taskForm.description}
-                  onChange={(event) => setTaskForm({ ...taskForm, description: event.target.value })}
-                />
-              )}
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Stato">
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={taskForm.status}
-                    onChange={(event) =>
-                      setTaskForm({ ...taskForm, status: event.target.value as TaskStatus })
-                    }
-                  >
-                    {TASK_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {TASK_STATUS_LABELS[status]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Priorità">
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={taskForm.priority}
-                    onChange={(event) =>
-                      setTaskForm({
-                        ...taskForm,
-                        priority: event.target.value as typeof taskForm.priority,
-                      })
-                    }
-                  >
-                    <option value="">Nessuna</option>
-                    {PRIORITIES.map((priority) => (
-                      <option key={priority.value} value={priority.value}>
-                        {priority.label}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Scadenza" hint="Svuota il campo per togliere la scadenza.">
-                {(props) => (
-                  <DateInput
-                    {...props}
-                    value={taskForm.dueDate}
-                    onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })}
-                  />
-                )}
-              </Field>
-              <Field label="Tag" hint="Separati da virgola.">
+            <fieldset disabled={taskSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
+              <Field label="Titolo" required>
                 {(props) => (
                   <TextInput
                     {...props}
-                    value={taskForm.tags}
-                    onChange={(event) => setTaskForm({ ...taskForm, tags: event.target.value })}
+                    value={taskForm.title}
+                    onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })}
+                    required
+                    autoFocus
                   />
                 )}
               </Field>
-            </div>
+              <Field label="Descrizione">
+                {(props) => (
+                  <TextArea
+                    {...props}
+                    rows={3}
+                    value={taskForm.description}
+                    onChange={(event) => setTaskForm({ ...taskForm, description: event.target.value })}
+                  />
+                )}
+              </Field>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Stato">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={taskForm.status}
+                      onChange={(event) =>
+                        setTaskForm({ ...taskForm, status: event.target.value as TaskStatus })
+                      }
+                    >
+                      {TASK_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {TASK_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Priorità">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={taskForm.priority}
+                      onChange={(event) =>
+                        setTaskForm({
+                          ...taskForm,
+                          priority: event.target.value as typeof taskForm.priority,
+                        })
+                      }
+                    >
+                      <option value="">Nessuna</option>
+                      {PRIORITIES.map((priority) => (
+                        <option key={priority.value} value={priority.value}>
+                          {priority.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Scadenza" hint="Svuota il campo per togliere la scadenza.">
+                  {(props) => (
+                    <DateInput
+                      {...props}
+                      value={taskForm.dueDate}
+                      onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })}
+                    />
+                  )}
+                </Field>
+                <Field label="Tag" hint="Separati da virgola.">
+                  {(props) => (
+                    <TextInput
+                      {...props}
+                      value={taskForm.tags}
+                      onChange={(event) => setTaskForm({ ...taskForm, tags: event.target.value })}
+                    />
+                  )}
+                </Field>
+              </div>
+            </fieldset>
           </form>
         </Dialog>
 
         <Dialog
           open={stepDialog !== null}
           title={stepDialog?.mode === "edit" ? "Modifica step" : "Nuovo step"}
-          hasUnsavedChanges={
-            stepDialog?.mode === "create"
-              ? stepForm.title.trim() !== "" || stepForm.description.trim() !== ""
-              : stepForm.title !== (editingStep?.title ?? "") ||
-                stepForm.description !== (editingStep?.description ?? "")
-          }
-          onClose={() => setStepDialog(null)}
-          footer={
+          hasUnsavedChanges={!stepSave.savingHere && !sameFields(stepForm, stepFormOpened)}
+          onClose={closeStepDialog}
+          footer={(requestClose) => (
             <>
-              <Button variant="quiet" onClick={() => setStepDialog(null)} disabled={saveStep.pending}>
+              <Button variant="quiet" onClick={requestClose} disabled={saveStep.pending}>
                 Annulla
               </Button>
               <Button
@@ -957,107 +998,109 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 Salva
               </Button>
             </>
-          }
+          )}
         >
           <form id="form-step" onSubmit={handleStepSave} className="flex flex-col gap-5">
             {saveStep.error ? <ErrorNote>{saveStep.error}</ErrorNote> : null}
-            <Field label="Titolo" required>
-              {(props) => (
-                <TextInput
-                  {...props}
-                  value={stepForm.title}
-                  onChange={(event) => setStepForm({ ...stepForm, title: event.target.value })}
-                  required
-                  autoFocus
-                />
-              )}
-            </Field>
-            <Field label="Descrizione">
-              {(props) => (
-                <TextArea
-                  {...props}
-                  rows={2}
-                  value={stepForm.description}
-                  onChange={(event) => setStepForm({ ...stepForm, description: event.target.value })}
-                />
-              )}
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Stato">
+            <fieldset disabled={stepSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
+              <Field label="Titolo" required>
                 {(props) => (
-                  <Select
+                  <TextInput
                     {...props}
-                    value={stepForm.status}
-                    onChange={(event) =>
-                      setStepForm({ ...stepForm, status: event.target.value as StepStatus })
-                    }
-                  >
-                    {STEP_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {STEP_STATUS_LABELS[status]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Scadenza">
-                {(props) => (
-                  <DateInput
-                    {...props}
-                    value={stepForm.dueDate}
-                    onChange={(event) => setStepForm({ ...stepForm, dueDate: event.target.value })}
+                    value={stepForm.title}
+                    onChange={(event) => setStepForm({ ...stepForm, title: event.target.value })}
+                    required
+                    autoFocus
                   />
                 )}
               </Field>
-              <Field label="Sta sotto" hint="«Nessuno» lo riporta al primo livello.">
+              <Field label="Descrizione">
                 {(props) => (
-                  <Select
+                  <TextArea
                     {...props}
-                    value={stepForm.parentStepId}
-                    onChange={(event) =>
-                      setStepForm({ ...stepForm, parentStepId: event.target.value })
-                    }
-                  >
-                    <option value="">Nessuno</option>
-                    {flatSteps
-                      .filter(
-                        ({ step }) => step.id !== stepDialog?.stepId && !forbiddenParents.has(step.id),
-                      )
-                      .map(({ step, numbering }) => (
-                        <option key={step.id} value={step.id}>
-                          {numbering} · {step.title}
-                        </option>
-                      ))}
-                  </Select>
+                    rows={2}
+                    value={stepForm.description}
+                    onChange={(event) => setStepForm({ ...stepForm, description: event.target.value })}
+                  />
                 )}
               </Field>
-              {stepDialog?.mode === "edit" ? (
-                <Field label="Posizione" hint="Fra i suoi pari livello.">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Stato">
                   {(props) => (
-                    <TextInput
+                    <Select
                       {...props}
-                      type="number"
-                      min={1}
-                      value={stepForm.order}
+                      value={stepForm.status}
                       onChange={(event) =>
-                        setStepForm({ ...stepForm, order: Number(event.target.value) || 1 })
+                        setStepForm({ ...stepForm, status: event.target.value as StepStatus })
                       }
+                    >
+                      {STEP_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {STEP_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Scadenza">
+                  {(props) => (
+                    <DateInput
+                      {...props}
+                      value={stepForm.dueDate}
+                      onChange={(event) => setStepForm({ ...stepForm, dueDate: event.target.value })}
                     />
                   )}
                 </Field>
-              ) : null}
-            </div>
+                <Field label="Sta sotto" hint="«Nessuno» lo riporta al primo livello.">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={stepForm.parentStepId}
+                      onChange={(event) =>
+                        setStepForm({ ...stepForm, parentStepId: event.target.value })
+                      }
+                    >
+                      <option value="">Nessuno</option>
+                      {flatSteps
+                        .filter(
+                          ({ step }) => step.id !== stepDialog?.stepId && !forbiddenParents.has(step.id),
+                        )
+                        .map(({ step, numbering }) => (
+                          <option key={step.id} value={step.id}>
+                            {numbering} · {step.title}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
+                </Field>
+                {stepDialog?.mode === "edit" ? (
+                  <Field label="Posizione" hint="Fra i suoi pari livello.">
+                    {(props) => (
+                      <TextInput
+                        {...props}
+                        type="number"
+                        min={1}
+                        value={stepForm.order}
+                        onChange={(event) =>
+                          setStepForm({ ...stepForm, order: Number(event.target.value) || 1 })
+                        }
+                      />
+                    )}
+                  </Field>
+                ) : null}
+              </div>
+            </fieldset>
           </form>
         </Dialog>
 
         <Dialog
           open={logDialog !== null}
           title={logDialog?.mode === "edit" ? "Modifica voce" : "Nuova voce di work log"}
-          hasUnsavedChanges={logDialog?.mode === "create" && logForm.message.trim() !== ""}
-          onClose={() => setLogDialog(null)}
-          footer={
+          hasUnsavedChanges={!logSave.savingHere && !sameFields(logForm, logFormOpened)}
+          onClose={closeLogDialog}
+          footer={(requestClose) => (
             <>
-              <Button variant="quiet" onClick={() => setLogDialog(null)} disabled={saveLog.pending}>
+              <Button variant="quiet" onClick={requestClose} disabled={saveLog.pending}>
                 Annulla
               </Button>
               <Button
@@ -1070,66 +1113,68 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 Salva
               </Button>
             </>
-          }
+          )}
         >
           <form id="form-log" onSubmit={handleLogSave} className="flex flex-col gap-5">
             {saveLog.error ? <ErrorNote>{saveLog.error}</ErrorNote> : null}
-            <Field label="Cosa hai fatto" required={logDialog?.mode === "create"}>
-              {(props) => (
-                <TextArea
-                  {...props}
-                  rows={3}
-                  value={logForm.message}
-                  onChange={(event) => setLogForm({ ...logForm, message: event.target.value })}
-                  placeholder="Chiuse le quotazioni con tre fornitori."
-                  autoFocus
-                />
-              )}
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Tipo">
+            <fieldset disabled={logSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
+              <Field label="Cosa hai fatto" required={logDialog?.mode === "create"}>
                 {(props) => (
-                  <Select
+                  <TextArea
                     {...props}
-                    value={logForm.type}
-                    onChange={(event) =>
-                      setLogForm({ ...logForm, type: event.target.value as WorkLogType })
-                    }
-                  >
-                    {WORKLOG_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </Select>
+                    rows={3}
+                    value={logForm.message}
+                    onChange={(event) => setLogForm({ ...logForm, message: event.target.value })}
+                    placeholder="Chiuse le quotazioni con tre fornitori."
+                    autoFocus
+                  />
                 )}
               </Field>
-              <Field label="Step">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Tipo">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={logForm.type}
+                      onChange={(event) =>
+                        setLogForm({ ...logForm, type: event.target.value as WorkLogType })
+                      }
+                    >
+                      {WORKLOG_TYPES.map((type) => (
+                        <option key={type.value} value={type.value}>
+                          {type.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="Step">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={logForm.stepId}
+                      onChange={(event) => setLogForm({ ...logForm, stepId: event.target.value })}
+                    >
+                      <option value="">Nessuno</option>
+                      {flatSteps.map(({ step, numbering }) => (
+                        <option key={step.id} value={step.id}>
+                          {numbering} · {step.title}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+              <Field label="Tag" hint="Separati da virgola.">
                 {(props) => (
-                  <Select
+                  <TextInput
                     {...props}
-                    value={logForm.stepId}
-                    onChange={(event) => setLogForm({ ...logForm, stepId: event.target.value })}
-                  >
-                    <option value="">Nessuno</option>
-                    {flatSteps.map(({ step, numbering }) => (
-                      <option key={step.id} value={step.id}>
-                        {numbering} · {step.title}
-                      </option>
-                    ))}
-                  </Select>
+                    value={logForm.tags}
+                    onChange={(event) => setLogForm({ ...logForm, tags: event.target.value })}
+                  />
                 )}
               </Field>
-            </div>
-            <Field label="Tag" hint="Separati da virgola.">
-              {(props) => (
-                <TextInput
-                  {...props}
-                  value={logForm.tags}
-                  onChange={(event) => setLogForm({ ...logForm, tags: event.target.value })}
-                />
-              )}
-            </Field>
+            </fieldset>
           </form>
         </Dialog>
 

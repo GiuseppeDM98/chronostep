@@ -14,6 +14,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { emptyLedger, sessionLogId, settleRead } from "../src/lib/readLedger.ts";
+import { sameFields } from "../src/lib/formState.ts";
+import { createLostSaves, describeLostSave, lostSaveLabel, lostSavesOf } from "../src/lib/lostSaves.ts";
 import {
   blankTitleCount,
   buildCaptureContext,
@@ -1697,6 +1699,101 @@ check("la route distingue il guasto dal rifiuto in entrambe le sue porte", () =>
   assert.match(source, /decides \? await response\.json\(\) : null\)/);
   assert.ok(!/accounts:lookup[\s\S]{0,600}json\(\)\.catch/.test(source), "il corpo di Google dietro un catch");
   assert.match(source, /if \(outcome\.kind === "unusable"\)/);
+});
+
+// A dialog asks before discarding when its form is not what it was opened with: every field counts.
+check("un modulo è «com'era» solo se ogni campo è quello dell'apertura", () => {
+  const opened = { title: "Fenicottero", status: "todo", dueDate: "", order: 1 };
+  assert.equal(sameFields({ ...opened }, opened), true);
+  assert.equal(sameFields({ ...opened, title: "Fenicottero " }, opened), false, "uno spazio è una modifica");
+  assert.equal(sameFields({ ...opened, status: "done" }, opened), false, "uno stato cambiato conta");
+  assert.equal(sameFields({ ...opened, dueDate: "2027-01-15" }, opened), false, "una scadenza conta");
+  assert.equal(sameFields({ ...opened, order: 2 }, opened), false, "un numero conta");
+  assert.equal(sameFields({ ...opened, projectId: "p1" } as typeof opened, opened), false, "un campo in più conta");
+});
+
+// «Annulla» in a form's footer must go through the dialog's own way out, or it discards unasked.
+check("l'«Annulla» di una finestra con un modulo passa da requestClose, e ogni modulo si confronta intero", () => {
+  const dialog = readFileSync(new URL("../src/components/Dialog.tsx", import.meta.url), "utf8");
+  assert.match(dialog, /footer\(requestClose\)/, "Dialog non passa requestClose al piede");
+  assert.match(dialog, /const requestClose = useCallback\(\(\) => \{\s+if \(hasUnsavedChanges\) \{\s+setConfirmingDiscard\(true\);\s+return;/, "requestClose non chiede più");
+  // Every opening records what the form held, or an untouched form reads as edited: every
+  // `setXForm(` that is not a field's own update is followed by its snapshot, same argument.
+  const detail = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  for (const form of ["Task", "Step", "Log"]) {
+    const lower = form.toLowerCase();
+    const openings = (detail.match(new RegExp(`set${form}Form\\((?!\\{\\s*\\.\\.\\.${lower}Form)`, "g")) ?? []).length;
+    const recorded = (detail.match(new RegExp(`set${form}Form\\((\\w+)\\);\\s+set${form}FormOpened\\(\\1\\);`, "g")) ?? []).length;
+    assert.ok(openings >= 1 && recorded === openings, `${form}: ${openings} aperture, ${recorded} con l'istantanea`);
+    assert.match(detail, new RegExp(`hasUnsavedChanges=\\{!${lower}Save\\.savingHere && !sameFields\\(${lower}Form, ${lower}FormOpened\\)\\}`), `${form}: il confronto non è fra il modulo e la sua apertura`);
+  }
+  const list = readFileSync(new URL("../src/app/tasks/page.tsx", import.meta.url), "utf8");
+  assert.match(list, /const formIsDirty = !sameFields\(form, emptyForm\);/);
+  assert.match(list, /hasUnsavedChanges=\{!createSave\.savingHere && formIsDirty\}/);
+  // A save speaks to the opening it left from, and a lost failure waits to be read.
+  const hook = readFileSync(new URL("../src/hooks/useFormDialogSave.ts", import.meta.url), "utf8");
+  assert.match(hook, /if \(mounted\.current && turnRef\.current === mine\) return saved;/, "un salvataggio non guarda più da quale apertura è partito");
+  assert.match(hook, /if \(uid\) lostSaves\.add\(uid, `\$\{what\}: \$\{reason\}`\);/, "un salvataggio perso non arriva più sopra le pagine, con nome e motivo");
+  assert.match(dialog, /if \(askingRef\.current && event\.target instanceof HTMLInputElement\)/, "con la fascia aperta Invio torna a inviare il modulo");
+  for (const [file, forms] of [["../src/app/tasks/page.tsx", 1], ["../src/app/tasks/[id]/page.tsx", 3]] as const) {
+    const page = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.equal((page.match(/hasUnsavedChanges=\{/g) ?? []).length, forms, `${file}: finestre con un modulo`);
+    assert.equal((page.match(/hasUnsavedChanges=\{!\w+Save\.savingHere && !sameFields\(|const formIsDirty = !sameFields\(/g) ?? []).length, forms, `${file}: un modulo non è confrontato intero`);
+    // A save speaks to the opening it left from: no handler closes a dialog on a bare `run`.
+    assert.equal((page.match(/Save\.save\(/g) ?? []).length >= forms, true, `${file}: un salvataggio non passa da useFormDialogSave`);
+    assert.doesNotMatch(page, /await (create|saveTask|saveStep|saveLog)\.run\(/, `${file}: un salvataggio di un modulo chiama run da solo`);
+    assert.equal((page.match(/footer=\{\(requestClose\) =>/g) ?? []).length, forms, `${file}: un piede non riceve requestClose`);
+    assert.equal((page.match(/<Button variant="quiet"\s+onClick=\{requestClose\}|variant="quiet"\n\s+onClick=\{requestClose\}/g) ?? []).length, forms, `${file}: un «Annulla» non chiama requestClose`);
+  }
+});
+
+// A save that failed with its dialog gone is kept above the pages: for its account, until dismissed.
+check("un salvataggio perso resta finché non viene letto, ed è solo del suo account", () => {
+  const store = createLostSaves();
+  let told = 0;
+  const stop = store.subscribe(() => { told += 1; });
+  const empty = store.all();
+  store.add("ada", "Step «Fenicottero»: rifiutato");
+  assert.notEqual(store.all(), empty, "dopo una nota l'elenco è lo stesso oggetto: chi guarda non la vede");
+  store.add("bruno", "Task «Ornitorinco»: rifiutato");
+  store.add("ada", "Voce del registro di «Fenicottero»: rifiutato");
+  assert.equal(told, 3, "chi guarda non viene avvisato a ogni nota");
+  assert.deepEqual(lostSavesOf(store.all(), "ada").map((note) => note.text), ["Step «Fenicottero»: rifiutato", "Voce del registro di «Fenicottero»: rifiutato"]);
+  assert.deepEqual(lostSavesOf(store.all(), "bruno").length, 1, "un account vede le note di un altro");
+  assert.deepEqual(lostSavesOf(store.all(), null), [], "senza nessuno dentro non si mostra niente");
+  assert.equal(store.all(), store.all(), "lo stesso elenco finché niente cambia");
+  // Dismissing one leaves the others, the one that slides into its place included.
+  const [first, second] = lostSavesOf(store.all(), "ada");
+  store.dismiss(first.id);
+  store.dismiss(first.id);
+  assert.deepEqual(lostSavesOf(store.all(), "ada"), [second], "togliere una nota due volte ne toglie due");
+  assert.equal(lostSavesOf(store.all(), "bruno").length, 1);
+  const before = store.all();
+  store.dismiss(second.id);
+  assert.notEqual(store.all(), before, "dopo aver tolto una nota l'elenco è lo stesso oggetto");
+  stop();
+  store.add("ada", "x");
+  assert.equal(told, 6, "chi ha smesso di guardare viene ancora avvisato");
+});
+
+check("la nota di un salvataggio perso dice che cosa e perché, senza le parole del database", () => {
+  const firebase = (code: string) => Object.assign(new Error("evaluation error at L150:22 for 'get' @ L150, Null value"), { name: "FirebaseError", code });
+  const fallback = "Non sono riuscito a salvare lo step.";
+  assert.equal(describeLostSave(firebase("permission-denied"), fallback), `${fallback} Il database ha rifiutato il salvataggio.`);
+  assert.equal(describeLostSave(firebase("unavailable"), fallback), `${fallback} La connessione non c'era.`);
+  assert.equal(describeLostSave(firebase("internal"), fallback), fallback, "le parole del database finiscono nella nota");
+  assert.equal(describeLostSave(new Error("Questo account è in sola lettura."), fallback), "Questo account è in sola lettura.");
+  assert.equal(describeLostSave("boh", fallback), fallback);
+  assert.equal(lostSaveLabel("Step", "  Aprire la\ncommessa ", "Preventivo"), "Step «Aprire la commessa» di «Preventivo»");
+  assert.equal(lostSaveLabel("Voce del registro", "", "Preventivo"), "Voce del registro di «Preventivo»");
+  assert.equal(lostSaveLabel("Nuovo task", "   "), "Nuovo task");
+  const long = lostSaveLabel("Task", "🦩".repeat(200));
+  assert.equal(Array.from(long).length, "Task «»".length + 61, "un titolo lungo non è tagliato a sessanta caratteri");
+  assert.ok(long.endsWith("🦩…»"), "il taglio ha spezzato un carattere");
+  // The shell is what shows them, and to the account signed in.
+  const shell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /<LostSaveNotes uid=\{user\.uid\} \/>/);
+  assert.match(shell, /lostSavesOf\(all, uid\)/);
 });
 
 const failed = results.filter((result) => !result.ok);

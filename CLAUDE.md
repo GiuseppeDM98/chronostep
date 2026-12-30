@@ -173,11 +173,14 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/components/WorldPicker.tsx` | The choice of a theme, and what its save has to say |
 | `src/components/WorldOrnament.tsx` | The drawn ornaments of the themes that have one: all in the markup, each shown by its theme's stylesheet in the place the rule names; rendered by the home verdict alone |
 | `src/hooks/useTimer.tsx` | The running session, localStorage, cross-tab sync |
+| `src/hooks/useFormDialogSave.ts` | A save belongs to the opening of the dialog it left from: when it lands it closes that dialog only, a failure whose dialog or page is gone goes to `lostSaves` with what it was about, and `savingHere` stops the discard question and disables the form's fields while it is being sent |
+| `src/lib/lostSaves.ts` | Saves that failed with their dialog gone, kept above the pages: each for the account that made it, until dismissed; the shell shows them stuck to the top of the window. `describeLostSave` and `lostSaveLabel` write what the note says |
 | `src/hooks/useAsyncAction.ts` | One async action at a time, with `pending` and a visible `error`; `isMounted()` for what an action does after it ends to things outside its page (a navigation) |
 | `src/hooks/useNow.ts` | A clock that moves, so a tab left open overnight is not stuck on yesterday |
 | `src/components/CaptureQuestions.tsx` | The question form: ready answers, «Altro, lo scrivo io», and a way to leave each one alone |
 | `src/components/AccountBoundary.tsx` | Remounts every page when a different account signs in; the number it keys on is `nextScreenEpoch` in `src/lib/aiAccess.ts` |
-| `src/components/Dialog.tsx` | role, aria-modal, focus trap, focus restore, scroll lock, discard confirmation |
+| `src/components/Dialog.tsx` | role, aria-modal, focus trap, focus restore, scroll lock, discard confirmation (asked by Escape, the cross, the backdrop and a form's «Annulla», through `footer(requestClose)`) |
+| `src/lib/formState.ts` | `sameFields`: a form compared whole with what it held when its dialog opened, so every field counts as an edit |
 | `src/components/controls.tsx` | `Field` generates the id and wires the label — a control cannot ship unlabelled |
 
 ## Data model
@@ -195,7 +198,7 @@ covers, to prove it is not vacuous.
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
 | `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
-| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, and that a read is given up after a time |
+| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`) |
 
 ## Local development against the emulators
 ```bash
@@ -237,11 +240,16 @@ uid, its shape checked on update too, never deleted. `npm run test:rules` proves
   next reload. The bar says not to close the tab after twenty seconds; nothing says it about
   signing out. The same holds for a capture write that is waiting: a reload loses what had not
   been sent, and no list of what had.
-- **A dialog does not ask before discarding everything.** Editing an entry of the work log and
-  dismissing the dialog loses the new text without a question (`hasUnsavedChanges` is only for a
-  new entry); status, priority, due date, a step's parent and position, an entry's type, step and
-  tags are not counted as edits anywhere; «Annulla» never asks. Found by a reader on 2026-12-30,
-  older than that; since then the caret starts inside those fields.
+- **A dialog reopened on the same document while its save is on its way holds the old values**,
+  the archive not being re-read yet: saving it again writes them back over the first save.
+  While one form's save is on its way, the next dialog of that form has «Salva» and «Annulla»
+  disabled until it lands. A dialog dismissed during «Salvo…» closes without a word, with no
+  connection too: the write waits in memory and a reload loses it. A save that fails after its
+  dialog was dismissed is said above every page (`lostSaves`), in that tab and in memory only:
+  a reload, before it fails or before the note is read, and nothing says it; nor does anything
+  when the dialog was still open and its task's page turned to «Questo task non c'è più». The
+  delete confirmations still close on a bare `run`: one that ends late closes the confirmation
+  opened after it.
 - **A session forgotten running can only be recorded, not discarded, while its task exists** —
   «Scarta» appears only once a save has failed or has waited twenty seconds. The way out is to record it and delete the entry from the work log.
   Offering «Scarta» beside a stop that has not been tried is the owner's call: one wrong click

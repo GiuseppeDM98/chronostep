@@ -29,6 +29,9 @@ import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
 import { formatDueDate, formatMinutes } from "../../lib/dates";
 import { buildStepsByTask, buildTaskActivity, getTaskStepSummary } from "../../lib/insights";
+import { sameFields } from "../../lib/formState";
+import { lostSaveLabel } from "../../lib/lostSaves";
+import { useFormDialogSave } from "../../hooks/useFormDialogSave";
 import { readTaskList } from "../../lib/verdicts";
 import type { Task, TaskStatus } from "../../lib/types";
 
@@ -78,6 +81,8 @@ const TasksPage = () => {
 
   const create = useAsyncAction();
   const remove = useAsyncAction();
+  // Which opening of «Nuovo task» a save was sent from: see the hook.
+  const createSave = useFormDialogSave(create);
 
   const stepsByTask = useMemo(() => buildStepsByTask(steps), [steps]);
   const { taskActivity } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
@@ -113,10 +118,16 @@ const TasksPage = () => {
     [visibleTasks, tasks, now],
   );
 
-  const formIsDirty =
-    form.title.trim() !== "" || form.description.trim() !== "" || form.tags.trim() !== "";
+  const formIsDirty = !sameFields(form, emptyForm);
+
+  const openCreate = () => {
+    create.clearError();
+    createSave.turned();
+    setIsCreateOpen(true);
+  };
 
   const closeCreate = () => {
+    createSave.turned();
     setIsCreateOpen(false);
     setForm(emptyForm);
     create.clearError();
@@ -130,7 +141,7 @@ const TasksPage = () => {
       .map((tag) => tag.trim())
       .filter(Boolean);
 
-    const created = await create.run(
+    const created = await createSave.save(
       () =>
         createTask({
           title: form.title.trim(),
@@ -142,6 +153,7 @@ const TasksPage = () => {
           dueDate: form.dueDate || undefined,
         }),
       "Non sono riuscito a creare il task.",
+      lostSaveLabel("Nuovo task", form.title),
     );
     if (created) closeCreate();
   };
@@ -180,7 +192,7 @@ const TasksPage = () => {
             <Verdict verdict={verdict}>
               {/* Nothing to offer a read-only account: the band in the chrome has said why. */}
               {!isReadOnly ? (
-                <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
+                <Button variant="primary" onClick={openCreate}>
                   Nuovo task
                 </Button>
               ) : null}
@@ -295,11 +307,11 @@ const TasksPage = () => {
           open={isCreateOpen}
           title="Nuovo task"
           description="Il titolo basta. Tutto il resto è facoltativo."
-          hasUnsavedChanges={formIsDirty}
+          hasUnsavedChanges={!createSave.savingHere && formIsDirty}
           onClose={closeCreate}
-          footer={
+          footer={(requestClose) => (
             <>
-              <Button variant="quiet" onClick={closeCreate} disabled={create.pending}>
+              <Button variant="quiet" onClick={requestClose} disabled={create.pending}>
                 Annulla
               </Button>
               <Button
@@ -312,92 +324,94 @@ const TasksPage = () => {
                 Crea task
               </Button>
             </>
-          }
+          )}
         >
           <form id="form-nuovo-task" onSubmit={handleCreate} className="flex flex-col gap-5">
             {create.error ? <ErrorNote>{create.error}</ErrorNote> : null}
+            <fieldset disabled={createSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
 
-            <Field label="Titolo" required>
-              {(props) => (
-                <TextInput
-                  {...props}
-                  value={form.title}
-                  onChange={(event) => setForm({ ...form, title: event.target.value })}
-                  placeholder="Mandare il preventivo a Rossi"
-                  required
-                  autoFocus
-                />
-              )}
-            </Field>
-
-            <Field label="Descrizione">
-              {(props) => (
-                <TextArea
-                  {...props}
-                  rows={3}
-                  value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })}
-                />
-              )}
-            </Field>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Stato">
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={form.status}
-                    onChange={(event) => setForm({ ...form, status: event.target.value as TaskStatus })}
-                  >
-                    {TASK_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {TASK_STATUS_LABELS[status]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-
-              <Field label="Priorità">
-                {(props) => (
-                  <Select
-                    {...props}
-                    value={form.priority}
-                    onChange={(event) =>
-                      setForm({ ...form, priority: event.target.value as typeof form.priority })
-                    }
-                  >
-                    <option value="">Nessuna</option>
-                    {PRIORITIES.map((priority) => (
-                      <option key={priority.value} value={priority.value}>
-                        {priority.label}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-
-              <Field label="Scadenza">
-                {(props) => (
-                  <DateInput
-                    {...props}
-                    value={form.dueDate}
-                    onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
-                  />
-                )}
-              </Field>
-
-              <Field label="Tag" hint="Separati da virgola.">
+              <Field label="Titolo" required>
                 {(props) => (
                   <TextInput
                     {...props}
-                    value={form.tags}
-                    onChange={(event) => setForm({ ...form, tags: event.target.value })}
-                    placeholder="cliente, preventivo"
+                    value={form.title}
+                    onChange={(event) => setForm({ ...form, title: event.target.value })}
+                    placeholder="Mandare il preventivo a Rossi"
+                    required
+                    autoFocus
                   />
                 )}
               </Field>
-            </div>
+
+              <Field label="Descrizione">
+                {(props) => (
+                  <TextArea
+                    {...props}
+                    rows={3}
+                    value={form.description}
+                    onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  />
+                )}
+              </Field>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Stato">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={form.status}
+                      onChange={(event) => setForm({ ...form, status: event.target.value as TaskStatus })}
+                    >
+                      {TASK_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {TASK_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+
+                <Field label="Priorità">
+                  {(props) => (
+                    <Select
+                      {...props}
+                      value={form.priority}
+                      onChange={(event) =>
+                        setForm({ ...form, priority: event.target.value as typeof form.priority })
+                      }
+                    >
+                      <option value="">Nessuna</option>
+                      {PRIORITIES.map((priority) => (
+                        <option key={priority.value} value={priority.value}>
+                          {priority.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+
+                <Field label="Scadenza">
+                  {(props) => (
+                    <DateInput
+                      {...props}
+                      value={form.dueDate}
+                      onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
+                    />
+                  )}
+                </Field>
+
+                <Field label="Tag" hint="Separati da virgola.">
+                  {(props) => (
+                    <TextInput
+                      {...props}
+                      value={form.tags}
+                      onChange={(event) => setForm({ ...form, tags: event.target.value })}
+                      placeholder="cliente, preventivo"
+                    />
+                  )}
+                </Field>
+              </div>
+            </fieldset>
           </form>
         </Dialog>
 

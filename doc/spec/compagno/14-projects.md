@@ -403,8 +403,9 @@ late, not that somebody must be called today.
 
 ### 4.6 Screens
 
-Two pieces leave `src/app/tasks/page.tsx`, unchanged, so that two pages can use them:
-`src/components/TaskCreateDialog.tsx` (props `open`, `onClose`, `projectId?`) and
+Two pieces leave `src/app/tasks/page.tsx`, unchanged but for what is said here, so that two pages can use them:
+`src/components/TaskCreateDialog.tsx` (props `open`, `onClose`, `projectId?`; its form is compared with
+what it held at opening, not with `emptyForm`, or a project chosen beforehand reads as an edit: `sameFields`) and
 `src/components/TaskRow.tsx` (the list's row). `ChangeHistory` (07) is reused as it is. New:
 `src/components/ProjectDialog.tsx`.
 
