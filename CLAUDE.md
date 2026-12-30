@@ -14,30 +14,21 @@ that have already caught someone. Keep it concise and actionable.
 ## Current status
 
 **Latest — 2026-12-30. Erg is a costume: the desert theme has its own lettering, a slab under the
-header and a sun out of frame.** Not in production yet: it goes there with the merge of its pull
-request; then choose Erg on the live site, reload, and see the verdict in capitals. Verified
-against the emulators in both themes, light and dark, from 360 to 1920px. On the seeded
-screens Verdetto changes in the line under Erg in the theme picker and where the bullets below
-say (the tags on Oggi, a step row and a work-log entry below 640px, the own words, the four
-sentences), nowhere else.
+header and a sun out of frame.** In production since that day; on the live site only the sign-in
+wall was seen, the pages behind it are the owner's to look at (`doc/guide/temi.md`, «In
+production»). Verified against the emulators in both themes, light and dark, from 360 to 1920px.
 
-- **A costume** is a theme that changes more than colour: type tokens, rules on the `data-cs`
-  hooks, ornaments. What one may set, what it may not, the font pattern and the traps found
-  building this one: `doc/guide/temi.md` («A costume», «Erg»); the look: DESIGN.md «Worlds».
+- **A costume** changes more than colour: type tokens, rules on the `data-cs` hooks, ornaments.
+  What it may set and the traps found: `doc/guide/temi.md` («A costume», «Erg»); the look:
+  DESIGN.md «Worlds».
 - **The person's own words never take a costume's face or its capitals**, and a figure set as
-  data stays mono, also inside a label or a control (AGENTS.md); so the tag in the heading of the
-  Insights drilldown now reads as typed, and the tags under a decision on Oggi are mono, two at
-  most, in every theme.
-- **The controls of a step row no longer push a task's page sideways on a phone**: below 640px
-  they take a line of their own, and «Modifica», «Elimina» are always shown there, as on a
-  work-log entry, on a second line when they do not fit (`doc/guide/temi.md`, «Wide labels in
-  boxes sized for narrow ones»).
-- **Four sentences agree with what they count**: «Resta 1 task aperto», «Oggi scade 1 step»,
-  «Manca 1 giorno», «C'è 1 task», in every theme.
-- **Before this**: the themes themselves, in production since 2026-12-30 (`doc/guide/temi.md`, «In
-  production»); and, since 2026-12-25, Cattura asking before it proposes
-  (`doc/guide/cattura-e-sessione.md`), whose first use in production by the owner is still to be
-  heard of.
+  data stays mono, also inside a label or a control (AGENTS.md).
+- **In every theme**: the tags under a decision on Oggi are mono, two at most; below 640px the
+  controls of a step row take a line of their own and «Modifica», «Elimina» are always shown,
+  as on a work-log entry; four sentences agree with what they count («Resta 1 task aperto»).
+- **Before this**: the themes themselves (same guide); and, since 2026-12-25, Cattura asking
+  before it proposes (`doc/guide/cattura-e-sessione.md`), whose first use in production by the
+  owner is still to be heard of.
 - **Next**: the series `doc/spec/compagno/` — seventeen specs left, one session each, in the order
   of its index. The next step is `/implementa doc/spec/compagno/03-fucina.md`.
 
