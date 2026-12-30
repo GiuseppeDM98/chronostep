@@ -5,25 +5,32 @@
 /*
  * ChronoStep design tokens.
  *
- * Colour strategy: RESTRAINED. Neutrals carry the surface; colour carries one thing only —
- * judgement. Green means on track, amber means it wants attention, red means behind. Nothing is
+ * Two attributes on <html> decide the look: `data-theme` is the mode, light or dark, and
+ * `data-world` the world a person chose (src/lib/worlds.ts). The default world, Verdetto, stamps
+ * nothing. Every world defines every colour token in both modes, and `npm run test:themes` reads
+ * this file to hold them to it.
+ *
+ * Colour strategy: RESTRAINED. Neutrals carry the surface; colour carries judgement, and
+ * `--accent` a world's identity, on marks and never on a word. Green means on track, amber means it wants attention, red means behind. Nothing is
  * tinted for decoration, so when something goes coloured the user can trust it means something.
  * The primary action is therefore ink, not a brand hue: a coloured button would spend the one
  * signal the interface has.
  *
  * The type system splits by register rather than by size: Literata (serif) is the human voice —
  * verdicts, prose, descriptions, notes — and JetBrains Mono is the instrument — every duration,
- * count, date, time, status code and control label. That split is the identity; remove all the
- * content and the alternation of the two faces still reads as this product.
+ * count, date and time, in every world. Labels take the world's label face (`cs-label`,
+ * `cs-control`, at the end of the file), which in Verdetto is JetBrains Mono too: that is why a
+ * label is never set in `font-mono`, the class of a figure.
  *
  * One rule about text colour is load-bearing: THERE IS NO TEXT TOKEN THAT FAILS WCAG AA.
- * `--ink-muted` is the lightest colour any text may use and it clears 4.5:1 in both themes.
+ * `--ink-muted` is the lightest colour any text may use and it clears 4.5:1 in every world, light and dark.
  * Anything lighter exists as `--line` / `--line-strong` and may only draw rules and borders. The
  * previous build used a 2.56:1 grey for real information; making that unrepresentable in the token
  * set is the fix that survives future edits.
  */
 
-:root {
+:root,
+[data-world="verdetto"] {
   color-scheme: light;
 
   /* Surfaces — faintly cool, so the sentiment hues stay legible as signal against them. */
@@ -51,10 +58,16 @@
 
   --focus: oklch(0.55 0.17 258);
 
+  /* The world's identity, for marks and never for words. This world has none of its own: ink. */
+  --accent: oklch(0.22 0.014 260);
+
   --shadow-panel: 0 1px 2px oklch(0.22 0.014 260 / 0.06), 0 8px 24px oklch(0.22 0.014 260 / 0.05);
+  /* What a dialog lays over the page. A token of its own: ink is a light colour in the dark. */
+  --scrim: oklch(0.22 0.014 260 / 0.4);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-world="verdetto"][data-theme="dark"] {
   color-scheme: dark;
 
   --ground: oklch(0.176 0.008 260);
@@ -77,42 +90,92 @@
   --inverse-ink: oklch(0.176 0.008 260);
 
   --focus: oklch(0.72 0.15 258);
+  --accent: oklch(0.962 0.003 260);
 
   --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px oklch(0 0 0 / 0.28);
+  --scrim: oklch(0 0 0 / 0.6);
 }
 
 /*
- * The un-toggled state follows the operating system, because the honest default for a desk tool
- * used through the working day is the light the room is already in. The explicit choice is stamped
- * on <html> as data-theme and always wins over this block.
+ * The un-toggled state still follows the operating system, because the honest default for a desk
+ * tool used through the working day is the light the room is already in. It is not read here: the
+ * bootstrap in the root layout asks the OS and stamps the answer on <html> as data-theme, which is
+ * always there, so each world has two blocks and not a third copy of the dark one.
  */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
 
-    --ground: oklch(0.176 0.008 260);
-    --panel: oklch(0.214 0.009 260);
-    --sunken: oklch(0.146 0.008 260);
-    --line: oklch(0.308 0.010 260);
-    --line-strong: oklch(0.415 0.012 260);
+/*
+ * Type and shape: what a world may change besides colour. The values are the default world's, and
+ * the classes at the end of the file are the only readers.
+ */
+:root {
+  --font-display: var(--font-prose), Georgia, "Times New Roman", serif;
+  --font-label: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --verdict-size: 2.125rem;
+  --verdict-leading: 2.5rem;
+  --verdict-tracking: -0.021em;
+  --verdict-size-lg: 2.75rem;
+  --verdict-leading-lg: 3.1rem;
+  --verdict-tracking-lg: -0.024em;
+  --verdict-weight: 600;
+  --verdict-style: normal;
+  --verdict-transform: none;
+  --verdict-measure: 68ch;
+  --label-size: 0.6875rem;
+  /* 0.05em, not the 0.08em of `text-micro`: every label today also carries `tracking-wider`. */
+  --label-tracking: 0.05em;
+  --control-tracking: 0em;
+  --control-transform: none;
+}
 
-    --ink: oklch(0.962 0.003 260);
-    --ink-muted: oklch(0.738 0.008 260);
+/*
+ * A world's blocks come after every :root block: the selectors weigh the same and the later one wins.
+ * None of them starts with :root, so that the picker can put a world on a preview.
+ */
+[data-world="erg"] {
+  color-scheme: light;
+  --ground: oklch(0.885 0.038 82);
+  --panel: oklch(0.925 0.030 84);
+  --sunken: oklch(0.848 0.042 80);
+  --line: oklch(0.775 0.042 78);
+  --line-strong: oklch(0.63 0.045 75);
+  --ink: oklch(0.19 0.012 70);
+  --ink-muted: oklch(0.385 0.025 70);
+  --good: oklch(0.41 0.125 174);
+  --good-field: oklch(0.86 0.055 150);
+  /* A dark mustard, not an amber: on sand an amber dark enough to read sits too close to the red. */
+  --warn: oklch(0.455 0.096 90);
+  --warn-field: oklch(0.84 0.085 70);
+  --bad: oklch(0.43 0.16 27);
+  --bad-field: oklch(0.85 0.06 28);
+  --inverse-ground: oklch(0.19 0.012 70);
+  --inverse-ink: oklch(0.925 0.030 84);
+  --focus: oklch(0.42 0.13 255);
+  --accent: oklch(0.42 0.13 255);
+  --shadow-panel: 0 1px 2px oklch(0.19 0.012 70 / 0.08), 0 8px 24px oklch(0.19 0.012 70 / 0.07);
+  --scrim: oklch(0.19 0.012 70 / 0.4);
+}
 
-    --good: oklch(0.805 0.148 155);
-    --good-field: oklch(0.295 0.055 155);
-    --warn: oklch(0.822 0.138 78);
-    --warn-field: oklch(0.305 0.052 78);
-    --bad: oklch(0.722 0.168 22);
-    --bad-field: oklch(0.302 0.062 22);
-
-    --inverse-ground: oklch(0.962 0.003 260);
-    --inverse-ink: oklch(0.176 0.008 260);
-
-    --focus: oklch(0.72 0.15 258);
-
-    --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px oklch(0 0 0 / 0.28);
-  }
+[data-world="erg"][data-theme="dark"] {
+  color-scheme: dark;
+  --ground: oklch(0.165 0.028 262);
+  --panel: oklch(0.205 0.030 262);
+  --sunken: oklch(0.135 0.025 262);
+  --line: oklch(0.295 0.032 262);
+  --line-strong: oklch(0.42 0.035 260);
+  --ink: oklch(0.93 0.032 85);
+  --ink-muted: oklch(0.745 0.032 85);
+  --good: oklch(0.80 0.14 155);
+  --good-field: oklch(0.29 0.055 160);
+  --warn: oklch(0.83 0.135 75);
+  --warn-field: oklch(0.31 0.055 75);
+  --bad: oklch(0.73 0.165 24);
+  --bad-field: oklch(0.30 0.065 22);
+  --inverse-ground: oklch(0.93 0.032 85);
+  --inverse-ink: oklch(0.165 0.028 262);
+  --focus: oklch(0.74 0.12 245);
+  --accent: oklch(0.74 0.12 245);
+  --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px oklch(0 0 0 / 0.32);
+  --scrim: oklch(0 0 0 / 0.6);
 }
 
 @layer base {
@@ -213,5 +276,40 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* The verdict sentence. A world restyles it through the --verdict-* tokens, never by selector. */
+  .cs-verdict {
+    max-width: var(--verdict-measure);
+    font-family: var(--font-display);
+    font-size: var(--verdict-size);
+    line-height: var(--verdict-leading);
+    font-weight: var(--verdict-weight);
+    font-style: var(--verdict-style);
+    letter-spacing: var(--verdict-tracking);
+    text-transform: var(--verdict-transform);
+  }
+  @media (min-width: 640px) {
+    .cs-verdict[data-size="large"] {
+      font-size: var(--verdict-size-lg);
+      line-height: var(--verdict-leading-lg);
+      letter-spacing: var(--verdict-tracking-lg);
+    }
+  }
+  /* A word that names a thing: section headings, field labels, status chips. */
+  .cs-label {
+    font-family: var(--font-label);
+    font-size: var(--label-size);
+    line-height: 1rem;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+  /* A word that names an action or a place: buttons, nav, quiet links, the dateline. */
+  .cs-control {
+    font-family: var(--font-label);
+    letter-spacing: var(--control-tracking);
+    text-transform: var(--control-transform);
   }
 }

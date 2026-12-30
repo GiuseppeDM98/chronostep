@@ -8,7 +8,7 @@
  * several others check that the engine refuses to judge when the data cannot support a judgement.
  */
 import assert from "node:assert/strict";
-import { readInsights, readTask, readToday } from "../src/lib/verdicts.ts";
+import { readInsights, readSettings, readTask, readToday } from "../src/lib/verdicts.ts";
 import type { Step, Task, WorkLog } from "../src/lib/types.ts";
 
 const NOW = new Date(2026, 7, 27, 11, 0, 0); // giovedì 27 agosto 2026, ora locale
@@ -305,6 +305,65 @@ check("ogni titolo è una frase che finisce con un punto", () => {
     assert.ok(verdict.headline.endsWith("."), `"${verdict.headline}" non finisce con un punto`);
     assert.ok(verdict.headline.length < 70, `"${verdict.headline}" è troppo lungo per un titolo`);
   }
+});
+
+// ── Impostazioni ─────────────────────────────────────────────────────────────
+
+const SETTINGS = {
+  worldName: "Erg",
+  mode: "dark",
+  followsSystem: false,
+  kept: "account",
+  keptBefore: "account",
+  loadError: false,
+  isWorldKnown: true,
+} as const;
+
+check("impostazioni: il titolo dice tema e modalità", () => {
+  assert.equal(readSettings(SETTINGS).headline, "Stai usando Erg, in scuro.");
+  assert.equal(
+    readSettings({ ...SETTINGS, worldName: "Verdetto", mode: "light" }).headline,
+    "Stai usando Verdetto, in chiaro.",
+  );
+});
+
+check("impostazioni: ogni posto dove può stare il tema ha la sua frase", () => {
+  const prose = (kept: Parameters<typeof readSettings>[0]["kept"]) =>
+    proseOf(readSettings({ ...SETTINGS, kept }).detail);
+  assert.match(prose("account"), /salvato sul tuo account/);
+  assert.match(prose("device"), /solo su questo dispositivo: sceglilo di nuovo/);
+  assert.match(prose("unchosen"), /Non hai ancora scelto/);
+  assert.match(prose("demo"), /account di prova/);
+  // Mentre salva non è né sull'account né rifiutato: non si afferma niente, e il posto resta.
+  const saving = readSettings({ ...SETTINGS, kept: "saving", keptBefore: "unchosen" }).detail;
+  assert.deepEqual(saving.map((run) => run.kind), ["gap", "text"]);
+  assert.match(saving[0].text, /Non hai ancora scelto/);
+  assert.equal(proseOf(saving.filter((run) => run.kind !== "gap")), "Chiaro o scuro lo hai scelto tu, e vale per questo dispositivo.");
+});
+
+check("impostazioni: chi segue il sistema lo legge", () => {
+  const detail = proseOf(readSettings({ ...SETTINGS, followsSystem: true }).detail);
+  assert.match(detail, /lo decide il sistema/);
+});
+
+check("impostazioni: una lettura fallita viene prima, finché un salvataggio non riesce", () => {
+  const unread = { ...SETTINGS, loadError: true, isWorldKnown: false };
+  for (const kept of ["device", "unchosen", "saving"] as const) {
+    const verdict = readSettings({ ...unread, kept, keptBefore: "device" });
+    assert.equal(verdict.sentiment, "bad");
+    assert.match(verdict.headline, /Non riesco a leggere/);
+    assert.match(proseOf(verdict.detail), /non so se sul tuo account ce n'è un altro/);
+  }
+  // Un salvataggio è riuscito: che cosa c'è sull'account si sa, anche se il prossimo è rifiutato.
+  const saved = { ...unread, isWorldKnown: true };
+  assert.match(proseOf(readSettings({ ...saved, kept: "account" }).detail), /salvato sul tuo account/);
+  assert.match(proseOf(readSettings({ ...saved, kept: "device" }).detail), /solo su questo dispositivo/);
+  assert.equal(readSettings({ ...saved, kept: "saving" }).headline, "Stai usando Erg, in scuro.");
+});
+
+check("impostazioni: all'account di prova una lettura fallita non toglie la sua frase", () => {
+  const verdict = readSettings({ ...SETTINGS, kept: "demo", loadError: true, isWorldKnown: false });
+  assert.match(proseOf(verdict.detail), /account di prova il tema resta su questo dispositivo/);
 });
 
 const failed = results.filter((result) => !result.ok);

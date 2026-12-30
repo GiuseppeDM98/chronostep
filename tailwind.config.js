@@ -5,7 +5,7 @@
  * dedicated token instead of fading one — a faded ink is how unreadable text gets shipped.
  *
  * There is deliberately no `text-faint`. `ink-muted` is the lightest colour text may use, and it
- * clears WCAG AA in both themes; anything lighter is a rule, not a word.
+ * clears WCAG AA in every theme; anything lighter is a rule, not a word.
  *
  * @type {import('tailwindcss').Config}
  */
@@ -31,6 +31,10 @@ module.exports = {
         "inverse-ground": "var(--inverse-ground)",
         "inverse-ink": "var(--inverse-ink)",
         focus: "var(--focus)",
+        // The world's identity, on marks only: it never colours a word.
+        accent: "var(--accent)",
+        // The veil between a dialog and the page. Already see-through: see the token.
+        scrim: "var(--scrim)",
       },
       borderColor: {
         DEFAULT: "var(--line)",
@@ -38,11 +42,12 @@ module.exports = {
       fontFamily: {
         // The human voice: verdicts, prose, notes, descriptions.
         prose: ["var(--font-prose)", "Georgia", "Times New Roman", "serif"],
-        // The instrument: every duration, count, date, status code and control label.
+        // The instrument: every duration, count, date and time.
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       fontSize: {
-        // A short, obvious scale. The verdict is the only thing allowed above 2rem.
+        // A short, obvious scale. The verdict, the only thing above 2rem, takes its size from its world:
+        // the --verdict-* tokens of globals.css.
         micro: ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.08em" }],
         tiny: ["0.75rem", { lineHeight: "1.1rem" }],
         small: ["0.8125rem", { lineHeight: "1.25rem" }],
@@ -50,8 +55,6 @@ module.exports = {
         prose: ["1.0625rem", { lineHeight: "1.7rem" }],
         lead: ["1.25rem", { lineHeight: "1.75rem" }],
         title: ["1.5rem", { lineHeight: "1.9rem", letterSpacing: "-0.011em" }],
-        verdict: ["2.125rem", { lineHeight: "2.5rem", letterSpacing: "-0.021em" }],
-        "verdict-lg": ["2.75rem", { lineHeight: "3.1rem", letterSpacing: "-0.024em" }],
       },
       boxShadow: {
         panel: "var(--shadow-panel)",

@@ -114,7 +114,7 @@ own data and needs neither instruction nor praise.
 ## Accessibility & Inclusion
 
 WCAG 2.1 AA as the mandatory floor, made binding by the redesign under way: informational text at
-≥ 4.5:1 contrast in both themes, every control with a programmatically associated label, dialogs
+≥ 4.5:1 contrast in every theme, every control with a programmatically associated label, dialogs
 that are real dialogs (role, focus trap, focus restore), focus always visible, and every interaction
-reachable from the keyboard. Light and dark themes with an explicit toggle, honouring
+reachable from the keyboard. Every theme in light and dark, with an explicit toggle, honouring
 `prefers-color-scheme` as the initial state.

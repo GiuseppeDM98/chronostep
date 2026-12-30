@@ -130,6 +130,7 @@ is set in Literata.
   --focus: oklch(0.48 0.20 292);
   --accent: oklch(0.48 0.20 292);
   --shadow-panel: 0 1px 2px oklch(0.20 0.04 275 / 0.07), 0 8px 24px oklch(0.20 0.04 275 / 0.06);
+  --scrim: oklch(0.20 0.04 275 / 0.4);
 }
 
 [data-world="parsec"][data-theme="dark"] {
@@ -152,6 +153,7 @@ is set in Literata.
   --focus: oklch(0.76 0.13 300);
   --accent: oklch(0.76 0.13 300);
   --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 24px oklch(0 0 0 / 0.36);
+  --scrim: oklch(0 0 0 / 0.6);
 }
 ```
 

@@ -96,7 +96,7 @@ const Question = ({ index, question, answer, disabled, onChange }: QuestionProps
         ) : null}
         {/* Round or square boxes are the only other sign of this, and not everyone reads them. */}
         {question.multiple ? (
-          <p className="mt-1 max-w-measure font-mono text-tiny text-ink-muted">
+          <p className="mt-1 max-w-measure cs-control text-tiny text-ink-muted">
             Puoi scegliere più di una risposta.
           </p>
         ) : null}
@@ -153,7 +153,7 @@ const Question = ({ index, question, answer, disabled, onChange }: QuestionProps
           <button
             type="button"
             onClick={clear}
-            className="mt-3 font-mono text-tiny text-ink-muted underline underline-offset-4 hover:text-ink"
+            className="mt-3 cs-control text-tiny text-ink-muted underline underline-offset-4 hover:text-ink"
           >
             Togli la risposta
           </button>
@@ -185,17 +185,17 @@ const CaptureQuestions = ({ note, questions, answers, disabled, onAnswer }: Prop
   }, []);
 
   return (
-  <section className="mt-10" aria-labelledby="domande">
+  <section data-cs="section" className="mt-10" aria-labelledby="domande">
     <h2
       id="domande"
       ref={heading}
       tabIndex={-1}
-      className="font-mono text-micro uppercase tracking-wider text-ink-muted focus:outline-none"
+      className="cs-label text-ink-muted focus:outline-none"
     >
       Prima della proposta
     </h2>
     {note ? <p className="mt-3 max-w-measure font-prose text-base text-ink">{note}</p> : null}
-    <ol className="mt-3 border-t border-line">
+    <ol data-cs="rows" className="mt-3 border-t border-line">
       {questions.map((question, index) => (
         <Question
           // By position: the list is never reordered, and two questions may share their words.

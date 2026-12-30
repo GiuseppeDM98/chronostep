@@ -55,7 +55,8 @@ inventing one.
   once, each with ready answers and a free one, all of them skippable. The proposal is corrected
   row by row and does not touch the archive until you confirm it. It needs a Claude API key; without one the screen says so and the rest of the app is
   unchanged.
-- **Light and dark**, with a three-state toggle (light, dark, follow the system).
+- **Light and dark**, with a three-state toggle (light, dark, follow the system), and a **theme** to
+  choose in the settings, kept on the account.
 
 ---
 
@@ -66,7 +67,7 @@ inventing one.
 | ![Task detail](doc/screenshots/dettaglio-task.png) | ![Insights](doc/screenshots/insights.png) |
 | **Task detail** — the step tree is flat with a numbering column (1, 2, 2.1): at three levels real nesting spends almost all the width on indents. | **Insights** — quantity is drawn as the length of an ink bar, not as a coloured fill: green stays reserved for judgement. |
 | ![Oggi, dark theme](doc/screenshots/oggi-scuro.png) | ![Oggi on a phone](doc/screenshots/oggi-mobile.png) |
-| **Dark theme** — the identity is not in the black: it is in the anatomy of the verdict and in the serif/monospace pair. The theme is only a swap of OKLCH tokens. | **Phone** — desktop-first, but rows stack and the navigation scrolls instead of breaking. |
+| **Dark theme** — the identity is not in the black: it is in the anatomy of the verdict and in the serif/monospace pair. Light and dark are only a swap of OKLCH tokens. | **Phone** — desktop-first, but rows stack and the navigation scrolls instead of breaking. |
 
 ---
 
@@ -118,10 +119,11 @@ it did not move that boundary.
 
 ```bash
 npm test              # everything
-npm run test:rules    # 49 checks on the rules, in the emulator
+npm run test:rules    # 58 checks on the rules, in the emulator
 npm run test:dates    # 15 checks × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news
+npm run test:themes   # every theme, light and dark: tokens, contrast, the choice before the first paint
 npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
@@ -129,6 +131,9 @@ npm run test:capture  # what gets rejected out of what the AI answers, how the o
 one's data) **and** the app's real flows, because tightening the rules can break the cascade delete
 without breaking anything else. It also proves the demo account is read-only, in pairs: every check
 is the same write, refused for the demo account and accepted for a normal one.
+
+`test:themes` computes the contrast of every text on every surface from the stylesheet itself, for
+every theme in light and in dark, so a colour nobody has looked at cannot ship unreadable.
 
 `test:dates` replays the same assertions from four timezones: a date bug is invisible from
 Greenwich.
@@ -176,6 +181,13 @@ interface WorkLog {
   timestamp: string;         // ISO 8601: an instant
   durationMinutes?: number;
 }
+
+// What an account chose about the app itself: one document, its id is the uid.
+interface UserSettings {
+  userId: string;
+  world?: string;            // the theme
+  updatedAt: string;
+}
 ```
 
 **Two kinds of date, handled differently.** A due date is a day on the calendar and is stored as
@@ -195,17 +207,19 @@ chronostep/
 │   │   ├── capture/            # Cattura — notes in, a proposal out
 │   │   ├── api/ai/capture/     # the only server route: a proxy for the Claude API
 │   │   ├── timeline/ report/ insights/
-│   │   ├── layout.tsx          # fonts, theme, the direction contract
-│   │   └── globals.css         # OKLCH tokens, light and dark
+│   │   ├── settings/           # light or dark, and the theme
+│   │   ├── layout.tsx          # fonts, theme before paint, the direction contract
+│   │   └── globals.css         # OKLCH tokens of every theme, light and dark
 │   ├── components/
 │   │   ├── AppShell.tsx        # navigation + the running session
 │   │   ├── Verdict.tsx         # the verdict block
 │   │   ├── AccountBoundary.tsx # a new screen for each account that signs in
+│   │   ├── WorldPicker.tsx     # the choice of a theme
 │   │   ├── Dialog.tsx          # dialog with a focus trap
 │   │   ├── controls.tsx        # labelled fields, buttons with state
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   └── CaptureReview.tsx   # the proposal, before it becomes data
-│   ├── hooks/                  # auth, store, timer, theme, clock, AI access
+│   ├── hooks/                  # auth, store, timer, theme, settings, clock, AI access
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
 │       ├── dates.ts            # the two species of date
@@ -216,9 +230,11 @@ chronostep/
 │       ├── aiInterview.ts      # questions before a proposal, and their answers
 │       ├── aiAccess.ts         # "no" versus "could not ask"
 │       ├── readLedger.ts       # which read of the archive wins; a session's one log
+│       ├── worlds.ts           # the themes and the script that applies one before paint
+│       ├── colorMath.ts        # contrast and distance of OKLCH colours
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
-├── tests/                      # rules, dates, aggregation, verdicts, capture
+├── tests/                      # rules, dates, aggregation, verdicts, themes, capture
 ├── scripts/                    # emulator seed, screenshots
 ├── firestore.rules
 ├── PRODUCT.md                  # product truth
@@ -235,7 +251,7 @@ project's only server route, `/api/ai/capture`, talks to the Claude API and, to 
 token, to Google.
 
 Typography: **Literata** for the human voice (verdicts, prose, notes) and **JetBrains Mono** for the
-instrument (durations, counts, dates, statuses, control labels). The alternation between the two is
+instrument (durations, counts, dates, times); labels take the theme's own face. The alternation between the two is
 the identity: strip out all the content and the product is still recognisable.
 
 ---

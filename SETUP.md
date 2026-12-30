@@ -339,8 +339,8 @@ link". It can open every screen and read everything, and it cannot create, edit 
 ### 7.1 Where that is enforced
 
 In `firestore.rules`, and nowhere else. `isDemoAccount()` matches the demo address against the
-token's email claim, and `mayWrite()` gates every `create`, `update` and `delete` on all three
-collections. `npm run test:rules` proves it in pairs: each check is the same write, refused for the
+token's email claim, and `mayWrite()` gates every `create`, `update` and `delete` on every
+collection. `npm run test:rules` proves it in pairs: each check is the same write, refused for the
 demo account and accepted for a normal one.
 
 The interface also stops offering write controls to that account and explains why in a band across

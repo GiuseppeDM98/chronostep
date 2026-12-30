@@ -1022,7 +1022,10 @@ records it as such.
 
 - **PRODUCT.md** → Cattura: it changes what exists, with the list of what it may touch and what
   it may not (A42); the estimate and whose it is.
-- **`doc/guide/cattura.md`** (new; the knowledge is today spread over CLAUDE.md and AGENTS.md): the
+- **`doc/guide/cattura.md`** (new; the knowledge is today spread over CLAUDE.md, AGENTS.md and
+  the Cattura part of `doc/guide/cattura-e-sessione.md`, which it absorbs.
+  That file is then deleted: «Accounts sharing a tab», «The store» and the open entries that are not
+  about Cattura go to a guide of their own, and the links follow): the
   plan's parts, the three walls (schema, normalisation, confirmation), how a change is read and
   written — the «before», `changePatch`, `closingSteps`, the order of the write and why the cascade
   comes last — the prompt's rules by number with what each is for, the three outcomes of § 4.9 with

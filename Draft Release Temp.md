@@ -20,7 +20,8 @@
 - Added an opening verdict to every screen: a sentence stating how things actually stand, with the figures inside it, in place of a grid of counters. It is computed from your data and will tell you when things are going badly.
 - Added a "what to pick up next" list on the home screen, showing only what is live — overdue first, then due today — each with the time already spent on it.
 - Added a live work-session timer with an HH:MM:SS readout. It starts from any step, follows you across the app, and can be stopped from any page. A stopped session is saved once, with its task's tags, however many times the stop is pressed and whichever page you move to meanwhile; if saving fails the session stays stopped at the time you stopped it, ready to be saved again or discarded, and if the connection is missing the bar says the save is waiting for it. A session whose task has been deleted can be discarded, and a session ends when you sign out.
-- Added a light and dark theme with a three-state switch: light, dark, or follow your system.
+- Added a light and dark mode with a three-state switch: light, dark, or follow your system.
+- Added a settings page with a choice of theme. The theme is saved on your account and follows you to every device, while light or dark stays a choice of each device. The first new theme is **Erg**: sand by day, blue night. On the demo account the theme can be tried and stays on that device.
 - Added an Insights drilldown: click a priority or tag to see the tasks, steps and work logs behind it, click it again to clear. The filtered view has its own address, so it can be bookmarked and shared.
 - Added a calendar heatmap in Insights showing how much you logged on each day of the month, with totals that agree with the monthly trends below it.
 - Added a monthly trends section in Insights with total hours, top task and top tag for the last six months.
@@ -30,10 +31,11 @@
 
 ## 🔧 Improvements
 
+- The navigation has a row of its own at the top of every page, so it no longer moves around at different window sizes, and on a phone it scrolls sideways to the last section.
 - The home screen is now "Oggi" itself, instead of a landing page of links to the other sections.
 - Failed saves now say so. Previously a write that failed changed nothing and reported nothing, and the only clue was that the value had not changed.
 - Every button that saves now disables itself while it works, so a second click can no longer create a duplicate.
-- Dialogs can be dismissed with Escape or by clicking outside, and ask once before discarding unsaved changes. The previous version refused to close while a field had been edited, leaving the X button — which discarded everything without asking — as the only way out.
+- Dialogs can be dismissed with Escape or by clicking outside, and ask once before discarding unsaved changes. The previous version refused to close while a field had been edited, leaving the X button — which discarded everything without asking — as the only way out. The page behind an open dialog is dimmed.
 - A brand-new account, a filter that matches nothing, and a month with no work now explain themselves instead of showing a blank area.
 - The task list now says each task's priority, which is what it was already sorted by.
 - With no connection the app now says it could not read your data and offers to try again, instead of looking like an account with nothing in it.

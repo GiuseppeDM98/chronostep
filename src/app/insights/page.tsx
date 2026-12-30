@@ -231,7 +231,7 @@ const InsightsPageContent = () => {
         ) : null}
 
         {!isHydrated ? (
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
           <>
             <Verdict verdict={reading.verdict} />
@@ -239,11 +239,11 @@ const InsightsPageContent = () => {
             {!reading.verdict.isSparse ? (
               <>
                 {/* ── Calendario ────────────────────────────────────── */}
-                <section className="mt-12" aria-labelledby="titolo-calendario">
+                <section data-cs="section" className="mt-12" aria-labelledby="titolo-calendario">
                   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
                     <h2
                       id="titolo-calendario"
-                      className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="cs-label text-ink-muted"
                     >
                       {formatMonthKey(monthKey)}
                     </h2>
@@ -252,7 +252,7 @@ const InsightsPageContent = () => {
                         type="button"
                         onClick={() => setMonthKey(shiftMonth(monthKey, -1))}
                         aria-label="Mese precedente"
-                        className="min-h-[2rem] border border-line px-2.5 font-mono text-tiny text-ink-muted hover:text-ink"
+                        className="min-h-[2rem] border border-line px-2.5 cs-control text-tiny text-ink-muted hover:text-ink"
                       >
                         ←
                       </button>
@@ -260,7 +260,7 @@ const InsightsPageContent = () => {
                         type="button"
                         onClick={() => setMonthKey(shiftMonth(monthKey, 1))}
                         aria-label="Mese successivo"
-                        className="min-h-[2rem] border border-line px-2.5 font-mono text-tiny text-ink-muted hover:text-ink"
+                        className="min-h-[2rem] border border-line px-2.5 cs-control text-tiny text-ink-muted hover:text-ink"
                       >
                         →
                       </button>
@@ -280,7 +280,7 @@ const InsightsPageContent = () => {
                         {WEEKDAYS.map((day) => (
                           <span
                             key={day}
-                            className="pb-1 text-center font-mono text-micro uppercase tracking-wider text-ink-muted"
+                            className="pb-1 text-center cs-label text-ink-muted"
                           >
                             {day}
                           </span>
@@ -389,10 +389,10 @@ const InsightsPageContent = () => {
                 {/* ── Ripartizioni ──────────────────────────────────── */}
                 <div className="mt-12 grid gap-12 md:grid-cols-2">
                   {priorityLoad.length > 0 ? (
-                    <section aria-labelledby="titolo-priorita">
+                    <section data-cs="section" aria-labelledby="titolo-priorita">
                       <h2
                         id="titolo-priorita"
-                        className="border-b border-line pb-2 font-mono text-micro uppercase tracking-wider text-ink-muted"
+                        className="border-b border-line pb-2 cs-label text-ink-muted"
                       >
                         Carico per priorità
                       </h2>
@@ -437,10 +437,10 @@ const InsightsPageContent = () => {
                   ) : null}
 
                   {tagLoad.length > 0 ? (
-                    <section aria-labelledby="titolo-tag">
+                    <section data-cs="section" aria-labelledby="titolo-tag">
                       <h2
                         id="titolo-tag"
-                        className="border-b border-line pb-2 font-mono text-micro uppercase tracking-wider text-ink-muted"
+                        className="border-b border-line pb-2 cs-label text-ink-muted"
                       >
                         Dove è andato il tempo
                       </h2>
@@ -484,18 +484,18 @@ const InsightsPageContent = () => {
 
                 {/* ── Dettaglio della selezione ─────────────────────── */}
                 {focusResult ? (
-                  <section className="mt-12" aria-labelledby="titolo-dettaglio">
+                  <section data-cs="section" className="mt-12" aria-labelledby="titolo-dettaglio">
                     <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-line pb-2">
                       <h2
                         id="titolo-dettaglio"
-                        className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                        className="cs-label text-ink-muted"
                       >
                         Dettaglio · {focusResult.label}
                       </h2>
                       <button
                         type="button"
                         onClick={() => setFocus(null)}
-                        className="font-mono text-tiny text-ink underline underline-offset-4"
+                        className="cs-control text-tiny text-ink underline underline-offset-4"
                       >
                         Azzera
                       </button>
@@ -527,10 +527,10 @@ const InsightsPageContent = () => {
                     ) : (
                       <div className="mt-4 grid gap-8 lg:grid-cols-3">
                         <div>
-                          <h3 className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                          <h3 className="cs-label text-ink-muted">
                             Task
                           </h3>
-                          <ul className="mt-2 border-t border-line">
+                          <ul data-cs="rows" className="mt-2 border-t border-line">
                             {focusResult.matchedTasks.map((task) => (
                               <li key={task.id} className="border-b border-line py-2">
                                 <Link
@@ -545,13 +545,13 @@ const InsightsPageContent = () => {
                         </div>
 
                         <div>
-                          <h3 className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                          <h3 className="cs-label text-ink-muted">
                             Step
                           </h3>
                           {focusResult.matchedSteps.length === 0 ? (
                             <p className="mt-2 font-prose text-base text-ink-muted">Nessuno step.</p>
                           ) : (
-                            <ul className="mt-2 border-t border-line">
+                            <ul data-cs="rows" className="mt-2 border-t border-line">
                               {focusResult.matchedSteps.slice(0, 12).map((step) => (
                                 <li key={step.id} className="border-b border-line py-2">
                                   <Link
@@ -570,13 +570,13 @@ const InsightsPageContent = () => {
                         </div>
 
                         <div>
-                          <h3 className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                          <h3 className="cs-label text-ink-muted">
                             Work log
                           </h3>
                           {focusResult.matchedLogs.length === 0 ? (
                             <p className="mt-2 font-prose text-base text-ink-muted">Nessuna voce.</p>
                           ) : (
-                            <ul className="mt-2 border-t border-line">
+                            <ul data-cs="rows" className="mt-2 border-t border-line">
                               {focusResult.matchedLogs.slice(0, 12).map((log) => (
                                 <li key={log.id} className="border-b border-line py-2">
                                   <span data-numeric className="font-mono text-tiny text-ink-muted">
@@ -602,10 +602,10 @@ const InsightsPageContent = () => {
                 ) : null}
 
                 {/* ── Ultimi sei mesi ───────────────────────────────── */}
-                <section className="mt-12" aria-labelledby="titolo-trend">
+                <section data-cs="section" className="mt-12" aria-labelledby="titolo-trend">
                   <h2
                     id="titolo-trend"
-                    className="border-b border-line pb-2 font-mono text-micro uppercase tracking-wider text-ink-muted"
+                    className="border-b border-line pb-2 cs-label text-ink-muted"
                   >
                     Ultimi sei mesi
                   </h2>
@@ -631,7 +631,7 @@ const InsightsPageContent = () => {
                           ) : (
                             <div className="w-full border-t border-dashed border-line-strong" />
                           )}
-                          <span className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                          <span className="cs-label text-ink-muted">
                             {formatMonthKey(key, { month: "short" })}
                           </span>
                         </li>
@@ -642,10 +642,10 @@ const InsightsPageContent = () => {
 
                 {/* ── In arrivo ─────────────────────────────────────── */}
                 {upcoming.length > 0 ? (
-                  <section className="mt-12" aria-labelledby="titolo-arrivo">
+                  <section data-cs="section" className="mt-12" aria-labelledby="titolo-arrivo">
                     <h2
                       id="titolo-arrivo"
-                      className="border-b border-line pb-2 font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="border-b border-line pb-2 cs-label text-ink-muted"
                     >
                       Nelle prossime tre settimane
                     </h2>
@@ -689,7 +689,7 @@ const InsightsPage = () => (
     fallback={
       <AppShell>
         <main className="mx-auto w-full max-w-5xl px-6 py-10">
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         </main>
       </AppShell>
     }

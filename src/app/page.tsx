@@ -108,11 +108,11 @@ const TodayPage = () => {
               Non sono riuscito a leggere i tuoi dati, quindi quello che vedi sotto potrebbe non
               essere aggiornato.
             </p>
-            <p className="mt-1 font-mono text-tiny text-ink-muted">{loadError}</p>
+            <p className="mt-1 cs-control text-tiny text-ink-muted">{loadError}</p>
             <button
               type="button"
               onClick={() => void refresh()}
-              className="mt-2 font-mono text-tiny font-medium text-ink underline underline-offset-4"
+              className="mt-2 cs-control text-tiny font-medium text-ink underline underline-offset-4"
             >
               Riprova
             </button>
@@ -120,7 +120,7 @@ const TodayPage = () => {
         ) : null}
 
         {!isHydrated ? (
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
           <>
             <Verdict verdict={reading.verdict} dateline={dateline} size="large">
@@ -144,7 +144,7 @@ const TodayPage = () => {
                 {aiAccess.allowed && aiAccess.reason !== "unreachable" ? (
                   <Link
                     href="/capture"
-                    className="font-mono text-tiny text-ink-muted no-underline hover:text-ink"
+                    className="cs-control text-tiny text-ink-muted no-underline hover:text-ink"
                   >
                     Parti dalle tue note →
                   </Link>
@@ -153,14 +153,14 @@ const TodayPage = () => {
             </Verdict>
 
             {decisions.length > 0 ? (
-              <section className="mt-10" aria-labelledby="prossime-decisioni">
+              <section data-cs="section" className="mt-10" aria-labelledby="prossime-decisioni">
                 <h2
                   id="prossime-decisioni"
-                  className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                  className="cs-label text-ink-muted"
                 >
                   Da qui si riparte
                 </h2>
-                <ul className="mt-4 border-t border-line">
+                <ul data-cs="rows" className="mt-4 border-t border-line">
                   {decisions.map((decision) => (
                     <li key={decision.id} className="border-b border-line">
                       {/*
@@ -174,6 +174,7 @@ const TodayPage = () => {
                       >
                         <span
                           aria-hidden="true"
+                          data-cs="marker"
                           className={`mt-2 h-2 w-2 shrink-0 ${
                             decision.sentiment === "bad"
                               ? "bg-bad"
@@ -233,16 +234,16 @@ const TodayPage = () => {
             ) : null}
 
             {restOfTheDesk.length > 0 ? (
-              <section className="mt-12" aria-labelledby="resto">
+              <section data-cs="section" className="mt-12" aria-labelledby="resto">
                 <div className="flex items-baseline justify-between gap-4">
-                  <h2 id="resto" className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                  <h2 id="resto" className="cs-label text-ink-muted">
                     Il resto, senza fretta
                   </h2>
-                  <Link href="/tasks" className="font-mono text-tiny text-ink-muted no-underline hover:text-ink">
+                  <Link href="/tasks" className="cs-control text-tiny text-ink-muted no-underline hover:text-ink">
                     Tutti i task →
                   </Link>
                 </div>
-                <ul className="mt-4 border-t border-line">
+                <ul data-cs="rows" className="mt-4 border-t border-line">
                   {restOfTheDesk.map((task) => {
                     const minutes = taskActivity.get(task.id)?.totalMinutes ?? 0;
                     return (

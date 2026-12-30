@@ -93,7 +93,8 @@ Asked and answered in the re-reading of the series, 2026-12-25:
 
 ## Adopted by the planner, reversible
 
-Each is stated in full, with its reason, in § 3 of its spec. Reversing one is the owner's word and
+Each is stated in full, with its reason, in § 3 of its spec, and, once that is implemented and
+deleted, in its guide or in `git log -- doc/spec/compagno/`. Reversing one is the owner's word and
 a line here. A1–A90 were adopted while planning; A91 on, in the re-reading of 2026-12-25, mostly
 where a spec was silent about a case.
 
@@ -149,12 +150,13 @@ rule R4 then applies from 05 on.
 ## Shared contracts
 
 A contract is named here once; a spec that uses it writes the same name, signature and file. The
-full signature, with its types, is in § 4 of the spec that introduces it.
+full signature, with its types, is in § 4 of the spec that introduces it, or, once that is implemented and
+deleted, in the file of the column «File».
 
 | # | Contract | File | Introduced | Used by |
 |---|---|---|---|---|
-| K1 | `WORLDS`, `WorldId`, `DEFAULT_WORLD`, `WORLD_META`, `readWorld(value): WorldId`, `APPEARANCE_BOOTSTRAP`, `worldAfterRead(input): WorldId`, `whereWorldIsKept(input): WorldKept` | `src/lib/worlds.ts` | 01 | 02, 03, 04 |
-| K2 | The token names every world defines in both modes: `--ground --panel --sunken --line --line-strong --ink --ink-muted --good --good-field --warn --warn-field --bad --bad-field --inverse-ground --inverse-ink --focus --accent --shadow-panel`. World-private tokens are declared only by their world: Fucina `--armour --armour-ink --armour-muted --armour-line --armour-sunken --gold --chamfer --notch`; Parsec `--radius-control --radius-field --radius-panel --ring-gap` | `src/app/globals.css` | 01 (private: 03, 04) | every spec that draws |
+| K1 | `WORLDS`, `WorldId`, `DEFAULT_WORLD`, `WORLD_META`, `readWorld(value): WorldId`, `APPEARANCE_BOOTSTRAP`, `readDeviceWorld(read, thisTab): DeviceWorld`, `worldAfterRead(input): WorldId`, `whereWorldIsKept(input): WorldKept` | `src/lib/worlds.ts` | 01 | 02, 03, 04 |
+| K2 | The token names every world defines in both modes: `--ground --panel --sunken --line --line-strong --ink --ink-muted --good --good-field --warn --warn-field --bad --bad-field --inverse-ground --inverse-ink --focus --accent --shadow-panel --scrim`. World-private tokens are declared only by their world: Fucina `--armour --armour-ink --armour-muted --armour-line --armour-sunken --gold --chamfer --notch`; Parsec `--radius-control --radius-field --radius-panel --ring-gap` | `src/app/globals.css` | 01 (private: 03, 04) | every spec that draws |
 | K3 | Component classes `cs-verdict`, `cs-label`, `cs-control`, `cs-ornament` (03); hooks `data-cs="header|wordmark|nav|verdict|dateline|section|rows|marker|auth|dialog|title|button|field|note"`, `compact` and `day` (04), `data-size`, `data-variant`, `data-ornament`, `data-part`; `WorldOrnament` (03), whose rules name the place as well as the drawing. **A label is never `font-mono`; a figure always is.** Words over a list take `cs-label`; hints and keys take `cs-control`; a sentence takes `font-prose`; only the figure or the date inside them is `font-mono`. The person's own words never take a costume's face or its capitals (A8, A94) | `globals.css`, components | 01 (ornament: 03; `compact`, `day`: 04) | every spec that draws |
 | K4 | `UserSettings { userId; world?; remindAfterDays?; workdayMinutes?; vocabulary?; mutedTerms?; updatedAt }`; `useSettings(): SettingsStore` — `settings`, `isLoaded`, `loadError`, `canSave`, `retry()`, `save(patch)`, which takes the patch into `settings` when it succeeds, `addToList(field, entry)`, and from 12 `revise(change)`; collection `userSettings/{uid}`. A list is changed with `addToList` or `revise`, never with `save` | `src/lib/types.ts`, `src/hooks/useSettings.tsx` | 01 (`revise`: 12) | 07, 08, 12, 16, 17 |
 | K5 | `Course { startedOn?; closedOn?; waitingFor?; waitingSince?; remindOn?; estimateMinutes?; estimateBy? }` on `Task` and `Step`; `StepStatus` gains `blocked`; the label of `blocked` is «In attesa» | `src/lib/types.ts` | 07 | 08, 09, 13–19 |
@@ -183,7 +185,7 @@ column says how many findings were taken and how many choices the spec gained.
 
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
-| [01 theme system](./01-theme-system.md) | L | Opus · medium | to do · re-read: 15 findings, 5 choices | **Before** the merge: `firebase deploy --only firestore:rules`. After it: choose Erg on the live site, reload, open a second device |
+| 01 theme system: implemented on 2026-12-30, its guide is `doc/guide/temi.md` | | | to be merged | **Before** the merge the owner runs `firebase deploy --only firestore:rules`: the new code reads `userSettings`, which the old rules refuse (with the old rules everything works and only `/settings` shows a read error). After the merge the session looks at the live site with the demo account: the sign-in wall renders, `/settings` shows no read error, Erg survives a reload. Then the owner, with his own account: choose Erg, reload, open the app on a second device. When all is done this row goes, and so does «Not in production yet» in CLAUDE.md |
 | [02 Erg](./02-erg.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
 | [03 Fucina](./03-fucina.md) | M | Fable · medium | to do · re-read: 19 findings, 3 choices | — |
 | [04 Parsec](./04-parsec.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
@@ -205,8 +207,9 @@ column says how many findings were taken and how many choices the spec gained.
 
 When a spec is implemented its row leaves this table in the same commit; an owner's step that is
 still to do stays here, alone, until it is done. Wherever a rules change is deployed before a
-merge it is not a courtesy: every collection is read in the one `Promise.all` of the archive, so
-with the old rules the new code cannot load any screen.
+merge it is not a courtesy: a new collection of the archive is read in its one `Promise.all`, so with
+the old rules the new code cannot load any screen. `userSettings` is read apart: there only the
+settings fail.
 
 ## Rules of the series
 
@@ -235,7 +238,8 @@ with the old rules the new code cannot load any screen.
 - **R8 · The assets of this folder are temporary.** `assets/worlds-mock.html` is deleted by spec
   04, `assets/progress-sketches.svg` by spec 15; each rewrites this rule for what is left.
 - **R9 · The session that implements the last spec left deletes this index and the folder**, and
-  says in CLAUDE.md that the series is complete. Specs 17, 18 and 19 all carry the instruction,
+  says in CLAUDE.md that the series is complete. It also takes the pictures of README.md again from
+  the seed (`doc/screenshots/`): they show the header of August, and each spec moves it further. Specs 17, 18 and 19 all carry the instruction,
   because any of them may be the last.
 - **R10 · A spec that sends the model something new** (a field of the archive, a picture, the
   vocabulary, the projects) updates in the same commit the sentence under the notes field of
@@ -279,5 +283,5 @@ of the series, and a spec places what it adds by it.
 `/pianifica rileggi doc/spec/compagno` was run in a new session, on the code at `d385b49`:
 eighteen readers, one per spec, and one across them; every finding checked on the code before it
 was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
-is re-read again only if it changes shape — a spec rewritten or added. The next step is
-`/implementa doc/spec/compagno/01-theme-system.md`.
+is re-read again only if it changes shape — a spec rewritten or added. 01 was implemented on
+2026-12-30; the next step is `/implementa doc/spec/compagno/02-erg.md`.

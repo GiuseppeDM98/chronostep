@@ -105,7 +105,7 @@ const ReportPage = () => {
         ) : null}
 
         {!isHydrated ? (
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
           <>
             <Verdict verdict={verdict}>
@@ -172,19 +172,19 @@ const ReportPage = () => {
                   <tr className="border-b border-line-strong">
                     <th
                       scope="col"
-                      className="pb-2 font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="pb-2 cs-label text-ink-muted"
                     >
                       Task
                     </th>
                     <th
                       scope="col"
-                      className="pb-2 text-right font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="pb-2 text-right cs-label text-ink-muted"
                     >
                       Voci
                     </th>
                     <th
                       scope="col"
-                      className="pb-2 text-right font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="pb-2 text-right cs-label text-ink-muted"
                     >
                       Tempo
                     </th>
@@ -240,7 +240,7 @@ const ReportPage = () => {
                   <tr>
                     <th
                       scope="row"
-                      className="pt-3 text-left font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="pt-3 text-left cs-label text-ink-muted"
                     >
                       Totale
                     </th>

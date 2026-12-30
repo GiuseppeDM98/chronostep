@@ -28,17 +28,18 @@ verification every change goes through.
   refusal from a check that failed; pure, so `test:capture` drives them
 - `src/app/timeline|report|insights/page.tsx` — Insights carries the priority/tag drilldown, driven
   by `?tag=` / `?priorita=` so a filtered view can be linked to
-- `src/app/layout.tsx` — fonts, pre-paint theme script, the direction contract
-- `src/app/globals.css` — OKLCH tokens, light and dark, plus browser-surface theming
+- `src/app/settings/page.tsx` — Impostazioni: light or dark on this device, the theme on the account
+- `src/app/layout.tsx` — fonts, the pre-paint script of `worlds.ts`, the direction contract
+- `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, plus
+  browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, running session), `Verdict`,
-  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `AccountBoundary` (a new
+  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`, `AccountBoundary` (a new
   screen for each account)
-- `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useAsyncAction`, `useNow`,
-  `useAiAccess`
+- `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useSettings`, `useRadioGroup`,
+  `useAsyncAction`, `useNow`, `useAiAccess`
 - `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
-  `aiAccess`, `readLedger`, `demoAccount`, `types`,
-  `firebaseClient`
-- `tests/` — rules, dates, insights, verdicts, capture · `scripts/` — emulator seed, screenshots
+  `aiAccess`, `readLedger`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
+- `tests/` — rules, dates, insights, verdicts, themes, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
@@ -59,7 +60,9 @@ that touches either.
 
 **Never add a write path that skips `ensureCanWrite`.** Every write method in the store calls it,
 and it is what stops the read-only demo account from writing through a control nobody remembered to
-hide. `ensureUserId` alone is not enough: it proves who you are, not that you may write.
+hide. `ensureUserId` alone is not enough: it proves who you are, not that you may write. The writes
+outside the store are those of `useSettings`: they check `canSave` themselves and, for the demo
+account, resolve without writing, because the choice is kept on the device.
 
 **Never let the server write to Firestore.** `/api/ai/capture` returns a plan, or the questions that
 come before one; the client writes it.
@@ -102,13 +105,23 @@ been stopped and not yet saved is still `running` in storage, and is not work in
 the id, so an unlabelled control is not expressible.
 
 **Never introduce a text colour lighter than `--ink-muted`.** It is the lightest colour text may
-use and it clears WCAG AA in both themes. Anything lighter is `--line`, and lines are not words.
+use and it clears WCAG AA in every theme, light and dark (`test:themes`). Anything lighter is
+`--line`, and lines are not words.
+
+**Never set a label in `font-mono`.** It is the face of figures, in every theme; a label takes the
+theme's own. In order, the first that fits: a small uppercase label is `cs-label`; anything else in
+uppercase, and the verdict's dateline, is `cs-control`; a value from the data (with `data-numeric`)
+or the person's own words (a tag, a title on a metadata line) stays `font-mono`; any other word — a
+button, a link, a hint — is `cs-control`. `test:themes` holds the uppercase and the `data-numeric`
+halves.
 
 **Colour means judgement, nothing else.** Green = on track, amber = wants attention, red = behind.
+`--accent` is a theme's identity: on a mark (the active nav item), never on a word.
 The primary action is ink. A green button would make every green thing ambiguous.
 
 **Every async action gets `useAsyncAction`.** It disables the control while in flight and renders
-the failure. There is no server to notice a swallowed write.
+the failure. There is no server to notice a swallowed write. The one control that stays enabled is the
+radio of a theme: choosing twice is a change of mind, and disabling it would drop the keyboard focus.
 
 **`useSearchParams` needs a Suspense boundary.** It opts the route into client rendering; without
 the boundary the build fails on the statically rendered page. Insights wraps its content for exactly
@@ -120,10 +133,11 @@ union — TypeScript still rejects `result.error`. Write `if (result.ok === fals
 if `strict` is ever turned on.
 
 ## Data model
-Collections: `tasks`, `steps`, `workLogs`. Every document carries `userId`.
+Collections: `tasks`, `steps`, `workLogs`, `userSettings`. Every document carries `userId`.
 - `Task`: status, priority, tags, `dueDate` (`YYYY-MM-DD`), timestamps
 - `Step`: `order` (sibling-scoped), optional `parentStepId`, status, `dueDate`
 - `WorkLog`: `type` (`start` | `stop` | `note`), `timestamp` (ISO instant), tags, `durationMinutes`
+- `UserSettings`: one per account, its id is the uid; `world` (the theme), `updatedAt`
 
 Statuses: `TaskStatus` = todo | in_progress | done | blocked. `StepStatus` drops `blocked` — a step
 is meant to be immediately actionable, and blockage is a task-level fact.
@@ -148,7 +162,8 @@ unchanged `userId` and `taskId`. `create` verifies the referenced task is yours 
 Every write verb also passes `mayWrite()`, which refuses the public demo account — that is where
 read-only is real, and the only place it can be. Reads deliberately skip it.
 
-Any new collection follows the same shape, and any rules change runs `npm run test:rules`. Deploying
+Any new collection follows the same shape, except one document per account named by its uid
+(`userSettings`), whose ownership is the path; and any rules change runs `npm run test:rules`. Deploying
 one is `firebase deploy --only firestore:rules`; read the propagation trap below before you verify
 what you deployed.
 
@@ -166,8 +181,8 @@ editorial priority of that screen. Changing it changes the product.
 npm run emulators                                  # Auth + Firestore
 npm run seed                                       # account + fixtures relative to today
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
-node scripts/screenshots.mjs                       # every route × theme × width
-npm test                                           # rules, dates, insights, verdicts, capture
+node scripts/screenshots.mjs                       # every route × light/dark × width
+npm test                                           # dates, insights, verdicts, themes, capture, rules
 ```
 Cattura works against the emulators as long as `ANTHROPIC_API_KEY` is in `.env`: the route verifies
 the ID token against the Auth emulator when `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`, and the call
@@ -175,7 +190,7 @@ to Anthropic is real either way.
 
 ## Commands
 `npm run dev` · `build` · `start` · `test` · `test:rules` · `test:dates` · `test:insights` ·
-`test:verdicts` · `test:capture` · `emulators` · `seed`
+`test:verdicts` · `test:themes` · `test:capture` · `emulators` · `seed`
 
 `scripts/seed-demo.mjs` fills the **public demo account of a real project** and is deliberately not
 an npm script: it requires `--yes`, and typing its whole path is friction in proportion to what it
@@ -183,6 +198,10 @@ does. It only works while the demo account can still write — see SETUP.md sect
 
 `npm run lint` is broken, and was before this feature: `next lint` was removed in Next 16. Nothing
 replaces it, so `npm run build` is the only static gate — it type-checks.
+
+How themes work, how to add one and their traps: [doc/guide/temi.md](./doc/guide/temi.md). What was
+settled about Cattura and the running session, and what was never measured:
+[doc/guide/cattura-e-sessione.md](./doc/guide/cattura-e-sessione.md).
 
 ## Setup gotchas
 - `.env` holds real credentials and is gitignored. It has never been committed.
@@ -229,7 +248,7 @@ Each of these cost an hour to diagnose and gives no useful error.
 
 - **No suite writes through the store, so drive a real write after touching `useTaskStore`.** For
   four months `ensureCanWrite` called itself and every write in the app overflowed the stack while
-  all five suites stayed green (found 2026-12-25). `test:capture` now reads that one line from the
+  all the suites stayed green (found 2026-12-25). `test:capture` now reads that one line from the
   source; it does not mount the hook. In the browser, against the emulators: create a task, change a
   step's status, confirm a Cattura proposal, then read the documents back from Firestore.
 - **The suites read dates in Italian because `tests/register-hooks.mjs` says so**, not because the
@@ -254,7 +273,7 @@ Each of these cost an hour to diagnose and gives no useful error.
   `AccountBoundary` remounts every page and goes to the home page when a *different* account
   signs in, so local state in a new page needs nothing. Not covered: state kept *above* it (a
   provider, a module variable) has to answer for the account itself, as the store does with
-  `belongsTo`, `useTimer` with the session's `userId` and `accessCache` by uid; and a closure of
+  `belongsTo`, `useSettings` too, `useTimer` with the session's `userId` and `accessCache` by uid; and a closure of
   the unmounted page can still call what lives above (`router.push`, `clearTimer`) — ask
   `isMounted()` of its `useAsyncAction` before a navigation, and name the session when clearing
   the timer. Work such a page started and its account must still see the end of goes through

@@ -7,7 +7,7 @@
  * the tests install this hook: an extensionless relative specifier that fails to resolve is retried
  * with `.ts`.
  *
- * Registered by tests/register-hooks.mjs, which `test:insights`, `test:verdicts` and `test:capture` pass via `node --import`.
+ * Registered by tests/register-hooks.mjs, which `test:insights`, `test:verdicts`, `test:themes` and `test:capture` pass via `node --import`.
  */
 export async function resolve(specifier, context, nextResolve) {
   try {

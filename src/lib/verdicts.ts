@@ -31,6 +31,7 @@ import {
 } from "./dates";
 import { buildDailyWorkLogTotals, buildTaskActivity } from "./insights";
 import type { Step, Task, WorkLog } from "./types";
+import type { WorldKept } from "./worlds";
 
 export type Sentiment = "good" | "warn" | "bad" | "neutral";
 
@@ -43,7 +44,9 @@ export type Run =
   /** A number, a duration, a percentage, a tag: set in the mono face. Never a word. */
   | { kind: "figure"; text: string; sentiment?: Sentiment }
   /** Prose that carries judgement — "oggi", "in ritardo". Serif face, judgement colour. */
-  | { kind: "emphasis"; text: string; sentiment?: Sentiment };
+  | { kind: "emphasis"; text: string; sentiment?: Sentiment }
+  /** The room of a sentence that is not being said just now: drawn invisible, and never read. */
+  | { kind: "gap"; text: string };
 
 export type Verdict = {
   /** One sentence, ending in a full stop. The renderer paints that stop in `sentiment`. */
@@ -950,6 +953,58 @@ export const readSlice = (
     headline: `${formatMinutes(minutes)} ${label}.`,
     sentiment: "neutral",
     detail,
+    isSparse: false,
+  };
+};
+
+// ─── Impostazioni ────────────────────────────────────────────────────────────
+
+export type SettingsInput = {
+  worldName: string;
+  mode: "light" | "dark";
+  followsSystem: boolean;
+  kept: WorldKept;
+  /** What `kept` was before a save began, so that its sentence leaves its room behind. */
+  keptBefore: WorldKept;
+  loadError: boolean;
+  /** Whether the account's theme is known: read, or saved from here after a read that failed. */
+  isWorldKnown: boolean;
+};
+
+const KEPT_SENTENCE: Record<WorldKept, string> = {
+  account: "Il tema è salvato sul tuo account e ti segue su ogni dispositivo. ",
+  // Nothing is claimed while the save is going: it is neither on the account nor refused.
+  saving: "",
+  device:
+    "Il tema per ora è solo su questo dispositivo: sceglilo di nuovo per salvarlo sul tuo account. ",
+  unchosen:
+    "Non hai ancora scelto un tema: quello che scegli si salva sul tuo account e ti segue su ogni dispositivo. ",
+  demo: "Su questo account di prova il tema resta su questo dispositivo. ",
+};
+
+export const readSettings = (input: SettingsInput): Verdict => {
+  // The demo account keeps nothing on the server: what a failed read hides is not its theme.
+  if (input.loadError && !input.isWorldKnown && input.kept !== "demo") {
+    return {
+      headline: "Non riesco a leggere le impostazioni del tuo account.",
+      sentiment: "bad",
+      detail: [text("Il tema è quello di questo dispositivo: non so se sul tuo account ce n'è un altro.")],
+      isSparse: false,
+    };
+  }
+  const kept = KEPT_SENTENCE[input.kept];
+  const modeWord = input.mode === "dark" ? "scuro" : "chiaro";
+  return {
+    headline: `Stai usando ${input.worldName}, in ${modeWord}.`,
+    sentiment: "neutral",
+    detail: [
+      ...(kept ? [text(kept)] : [{ kind: "gap" as const, text: KEPT_SENTENCE[input.keptBefore] }]),
+      text(
+        input.followsSystem
+          ? "Chiaro o scuro lo decide il sistema, e vale per questo dispositivo."
+          : "Chiaro o scuro lo hai scelto tu, e vale per questo dispositivo.",
+      ),
+    ],
     isSparse: false,
   };
 };

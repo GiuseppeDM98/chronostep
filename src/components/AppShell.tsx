@@ -200,14 +200,15 @@ const RunningSessionBar = () => {
     <button
       type="button"
       onClick={() => clearTimer({ startedAt: timerState.startedAt })}
-      className="min-h-[2.25rem] border border-current px-3 py-1.5 font-mono text-tiny font-medium"
+      className="min-h-[2.25rem] border border-current px-3 py-1.5 cs-control text-tiny font-medium"
     >
       Scarta sessione
     </button>
   );
 
   return (
-    <div className="bg-inverse-ground text-inverse-ink">
+    // On an inverted ground the focus colour of most looks is too close to it to be seen.
+    <div className="bg-inverse-ground text-inverse-ink [--focus:var(--inverse-ink)]">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
         <span className="flex items-center gap-2.5">
           <span
@@ -243,7 +244,7 @@ const RunningSessionBar = () => {
                 onClick={handleStop}
                 disabled={saving || waiting}
                 aria-busy={saving || undefined}
-                className="min-h-[2.25rem] bg-inverse-ink px-4 py-1.5 font-mono text-tiny font-medium text-inverse-ground transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="min-h-[2.25rem] bg-inverse-ink px-4 py-1.5 cs-control text-tiny font-medium text-inverse-ground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {saving ? "Salvo…" : stopped ? "Salva la sessione" : "Ferma e registra"}
               </button>
@@ -324,9 +325,9 @@ const AuthWall = () => {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-16">
-      <p className="font-mono text-micro uppercase tracking-[0.2em] text-ink-muted">ChronoStep</p>
-      <h1 className="mt-4 font-prose text-verdict font-semibold text-ink">
+    <main data-cs="auth" className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-16">
+      <p className="cs-control text-micro uppercase tracking-[0.2em] text-ink-muted">ChronoStep</p>
+      <h1 className="cs-verdict mt-4 max-w-none text-ink">
         {mode === "signin" ? "Bentornato" : "Crea il tuo diario"}
         <span aria-hidden="true" className="text-ink-muted">
           .
@@ -370,7 +371,7 @@ const AuthWall = () => {
 
         <button
           type="button"
-          className="self-start font-mono text-tiny text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
+          className="self-start cs-control text-tiny text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
           onClick={() => {
             setMode(mode === "signin" ? "signup" : "signin");
             clearError();
@@ -391,7 +392,7 @@ const AuthWall = () => {
         two different accounts.
       */}
       <aside className="mt-12 border-t border-line pt-6">
-        <h2 className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+        <h2 className="cs-label text-ink-muted">
           Account di prova
         </h2>
         <p className="mt-2 font-prose text-base text-ink">
@@ -427,7 +428,7 @@ const ReadOnlyBand = () => {
   if (!isReadOnly) return null;
 
   return (
-    <div className="border-b border-line bg-warn-field">
+    <div data-cs="note" className="border-b border-line bg-warn-field">
       <div className="mx-auto w-full max-w-6xl px-6 py-2.5">
         <p className="font-prose text-base text-ink">
           {READ_ONLY_MESSAGE}{" "}
@@ -455,7 +456,7 @@ const AppShell = ({ children }: { children: ReactNode }) => {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center">
-        <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">
+        <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">
           Verifico la sessione…
         </p>
       </main>
@@ -466,44 +467,34 @@ const AppShell = ({ children }: { children: ReactNode }) => {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-panel">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
-          <Link href="/" className="font-mono text-micro uppercase tracking-[0.2em] text-ink no-underline">
+      <header data-cs="header" className="border-b border-line bg-panel">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-6 pt-3 sm:gap-4">
+          <Link
+            href="/"
+            data-cs="wordmark"
+            className="cs-control shrink-0 text-micro uppercase tracking-[0.2em] text-ink no-underline"
+          >
             ChronoStep
           </Link>
-
-          {/*
-            The nav scrolls sideways on a narrow screen instead of wrapping. Wrapping turned the
-            links into a column one line per link tall, and pushed the wordmark away from the
-            account controls.
-          */}
-          <nav
-            aria-label="Sezioni"
-            className="order-last flex w-full items-center gap-x-5 overflow-x-auto sm:order-none sm:w-auto sm:flex-1 sm:overflow-visible"
-          >
-            {NAV_LINKS.map((link) => {
-              const active = isActive(link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`shrink-0 border-b-2 py-1 font-mono text-tiny no-underline transition-colors ${
-                    active
-                      ? "border-ink font-medium text-ink"
-                      : "border-transparent text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="flex flex-1 items-center justify-end gap-4 sm:flex-none">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-4">
             <ThemeToggle />
+            <Link
+              href="/settings"
+              title="Impostazioni"
+              aria-current={isActive("/settings") ? "page" : undefined}
+              className={`cs-control grid h-8 w-8 shrink-0 place-items-center text-tiny no-underline transition-colors hover:text-ink sm:block sm:h-auto sm:w-auto ${
+                isActive("/settings") ? "font-medium text-ink" : "text-ink-muted"
+              }`}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4 sm:hidden">
+                <path d="M2 5h6M12 5h2M2 11h2M8 11h6" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+                <circle cx="10" cy="5" r="2" fill="none" stroke="currentColor" strokeWidth="1.25" />
+                <circle cx="6" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.25" />
+              </svg>
+              <span className="sr-only sm:not-sr-only">Impostazioni</span>
+            </Link>
             <span
-              className="hidden font-mono text-tiny text-ink-muted sm:inline"
+              className="hidden min-w-0 truncate font-mono text-tiny text-ink-muted sm:block"
               title={user.email ?? user.uid}
             >
               {user.email ?? user.uid}
@@ -511,12 +502,49 @@ const AppShell = ({ children }: { children: ReactNode }) => {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="font-mono text-tiny text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
+              className="cs-control shrink-0 text-tiny text-ink-muted underline underline-offset-4 transition-colors hover:text-ink"
             >
               Esci
             </button>
           </div>
         </div>
+
+        {/*
+          The nav has a row of its own at every width and scrolls sideways inside it: wrapping turned
+          the links into a column one line per link tall. The fixed height leaves the focus ring its
+          room, because a box that scrolls sideways also clips what sticks out above and below; the
+          scroll padding does the same at the sides. No scrollbar: where one takes room, it takes the ring's.
+        */}
+        <nav
+          aria-label="Sezioni"
+          data-cs="nav"
+          onFocus={(event) => {
+            // The browser leaves a link that is only partly in view where it is, ring cut. Keyboard
+            // focus only: scrolling under a pointer would take the link away in the middle of a click.
+            if (event.target.matches(":focus-visible")) {
+              event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          }}
+          className="mx-auto flex h-10 w-full max-w-6xl items-center gap-x-5 scroll-px-6 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {NAV_LINKS.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 border-b-2 py-1 cs-control text-tiny no-underline transition-colors ${
+                  active
+                    ? "border-accent font-medium text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
       </header>
 
       <ReadOnlyBand />
