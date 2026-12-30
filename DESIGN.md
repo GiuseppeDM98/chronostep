@@ -816,9 +816,10 @@ focusable, the close button, in a dialog with no such field; on close it goes ba
 when that is still on the page and the dialog was not dismissed by a click on the backdrop. A held Enter counts once, except in a textarea. The page behind is
 scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it visible: ink at 40% in the
 light, black at 60% in the dark, where ink is a light colour. Header, body and footer are
-separated by 1px rules. When the form holds unsaved edits, **every** dismissal — Escape, backdrop,
-close button — routes through the same amber confirmation band, offering both answers explicitly
-("Scarta le modifiche" / "Continua a modificare").
+separated by 1px rules. When the caller says the form holds unsaved edits, a dismissal by Escape, backdrop or
+close button routes through the same amber confirmation band, offering both answers explicitly
+("Scarta le modifiche" / "Continua a modificare"). The callers count a typed text, not every field,
+and a form's own «Annulla» closes at once (CLAUDE.md, «Known risks»).
 
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label

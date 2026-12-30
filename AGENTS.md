@@ -126,7 +126,8 @@ and ornaments, never a word. A green button would make every green thing ambiguo
 
 **Never put `clip-path` on something that takes focus.** It clips the focus ring. A cut corner is
 drawn by a pseudo-element behind the control (`doc/guide/temi.md`, «A costume»); `test:themes`
-refuses it in the stylesheet on a `Button`.
+refuses a rule that lands on `[data-cs="button"]` itself; one written on another selector of
+the same element (`[data-variant]`, `button`) it does not see.
 
 **Every async action gets `useAsyncAction`.** It disables the control while in flight and renders
 the failure. There is no server to notice a swallowed write. The one control that stays enabled is the

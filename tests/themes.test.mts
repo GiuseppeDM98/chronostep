@@ -491,6 +491,12 @@ check("lo strumento di Fucina si mostra solo nel verdetto di Oggi", () => {
   assert.deepEqual(naming.filter((selector) => !selector.includes('[data-cs="verdict"][data-size="large"]')), []);
   const hidden = rules.find((rule) => rule.selectors.includes(".cs-ornament"));
   assert.equal(hidden?.declarations.get("display"), "none", "manca la regola che nasconde ogni ornamento");
+  // A rule that shows an ornament without naming which one would show them all, wherever they are.
+  const showing = rules
+    .filter((rule) => rule.declarations.has("display") && rule.declarations.get("display") !== "none")
+    .flatMap((rule) => rule.selectors)
+    .filter((selector) => /\.cs-ornament|\[data-ornament/.test(selector));
+  assert.deepEqual(showing.filter((selector) => !/\[data-ornament="[a-z-]+"\]/.test(selector)), []);
 });
 
 // A surface that re-maps `--ink` changes what selected text is drawn in, and not the field under it.
