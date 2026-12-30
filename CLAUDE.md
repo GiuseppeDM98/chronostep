@@ -29,6 +29,13 @@ and dark, 360 to 1920px.
   form opens with the caret in its first field (a confirmation opens on its close button), and
   closing one gives the focus back to the button that opened it, when that is still on the page
   and the close was not a click on the backdrop (AGENTS.md, «Tooling traps»).
+- **The form dialogs**, in production since 2026-12-30 (merge `2a3ec6a`): closing one that
+  holds any edit asks first (Escape, the cross, the backdrop, «Annulla»; a reload or the
+  browser's Back does not); a save that lands late speaks only to its own
+  dialog, and one that fails with its dialog gone is said in a note at the top of the window
+  (`useFormDialogSave`, `lostSaves`; «Known risks» for what is left). On the live site the
+  session saw the sign-in wall and that the served script carries the note's words; the
+  dialogs themselves are behind the sign-in, the owner's to use there.
 - **Before this**: the themes themselves and Erg as a costume, in production since 2026-12-30
   (same guide, «In production»), Erg's pages behind the sign-in still the owner's to look at there;
   and, since 2026-12-25, Cattura asking before it proposes (`doc/guide/cattura-e-sessione.md`),
