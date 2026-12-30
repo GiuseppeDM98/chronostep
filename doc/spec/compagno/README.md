@@ -185,7 +185,6 @@ column says how many findings were taken and how many choices the spec gained.
 
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
-| 01 theme system: implemented on 2026-12-30, its guide is `doc/guide/temi.md` | | | to be merged | **Before** the merge the owner runs `firebase deploy --only firestore:rules`: the new code reads `userSettings`, which the old rules refuse (with the old rules everything works and only `/settings` shows a read error). After the merge the session looks at the live site with the demo account: the sign-in wall renders, `/settings` shows no read error, Erg survives a reload. Then the owner, with his own account: choose Erg, reload, open the app on a second device. When all is done this row goes, and so does «Not in production yet» in CLAUDE.md |
 | [02 Erg](./02-erg.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
 | [03 Fucina](./03-fucina.md) | M | Fable · medium | to do · re-read: 19 findings, 3 choices | — |
 | [04 Parsec](./04-parsec.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
@@ -283,5 +282,5 @@ of the series, and a spec places what it adds by it.
 `/pianifica rileggi doc/spec/compagno` was run in a new session, on the code at `d385b49`:
 eighteen readers, one per spec, and one across them; every finding checked on the code before it
 was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
-is re-read again only if it changes shape — a spec rewritten or added. 01 was implemented on
-2026-12-30; the next step is `/implementa doc/spec/compagno/02-erg.md`.
+is re-read again only if it changes shape — a spec rewritten or added. 01 is in
+production since 2026-12-30; the next step is `/implementa doc/spec/compagno/02-erg.md`.
