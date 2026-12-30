@@ -281,7 +281,7 @@ of the series, and a spec places what it adds by it.
 `/pianifica rileggi doc/spec/compagno` was run in a new session, on the code at `d385b49`:
 eighteen readers, one per spec, and one across them; every finding checked on the code before it
 was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
-is re-read again only if it changes shape — a spec rewritten or added. 01 is in
-production since 2026-12-30; 02 was implemented on 2026-12-30 and its spec deleted in that commit
+is re-read again only if it changes shape — a spec rewritten or added. 01 and 02 are in
+production since 2026-12-30; the spec of 02 was deleted in the commit that implemented it
 (`git log -- doc/spec/compagno/02-erg.md`); the next step is
 `/implementa doc/spec/compagno/03-fucina.md`.

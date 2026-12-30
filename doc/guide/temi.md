@@ -173,8 +173,7 @@ title is 1.125rem in capitals.
   figure of the task list breaks in two than in Verdetto (three against two).
 - **Its direction contract** is the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
   never in source: the comment in `layout.tsx` is the default world's.
-- In production since: not yet. The first use on the live site is to choose Erg, reload, and see
-  the verdict in capitals once the font has arrived.
+- In production since 2026-12-30: see «In production» below.
 
 ## Traps
 
@@ -205,7 +204,11 @@ title is 1.125rem in capitals.
   On the live site the session saw the sign-in wall in both worlds; the owner, asked to choose Erg
   with his own account, reload and open a second device, answered «Tutto bene». Not tried there:
   the demo account, and that the rules refuse another account's settings (`test:rules` holds both).
-- **Erg as a costume**: see «Erg» above.
+- **Erg as a costume**: since 2026-12-30 (merge `fabc7b9`); no rules to deploy. On the live site
+  the session saw, without signing in, the sign-in wall with Erg chosen on the device: the heading
+  in capitals in Julius Sans One with its file loaded, the sun, no sideways scroll; and the same
+  wall in Verdetto as it was. Not seen there: any page behind the sign-in — the owner's to look
+  at: choose Erg, reload, and see the verdict in capitals.
 
 ## Known limits
 
