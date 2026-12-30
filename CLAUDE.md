@@ -14,8 +14,10 @@ that have already caught someone. Keep it concise and actionable.
 ## Current status
 
 **Latest — 2026-12-30. The app has themes: a settings page to choose one, kept on the account, and
-a header of two rows.** Not in production yet: `firebase deploy --only firestore:rules` comes first
-(`doc/spec/compagno/README.md`, «State»).
+a header of two rows.** In production since 2026-12-30 (merge `ffb4025`), the Firestore rules deployed
+before it. On the live site the session saw the sign-in wall in both worlds; the owner, asked to
+choose Erg with his own account, reload and open a second device, answered «Tutto bene». Not tried
+there: the demo account, and that the new rules refuse another account (`test:rules` holds both).
 
 - **Two choices, kept in two places.** Light, dark or the system's is the device's; the theme, a
   *world* in the code, is the account's (`userSettings/<uid>`) and follows it to every device. How
