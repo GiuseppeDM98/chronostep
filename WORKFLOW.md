@@ -212,7 +212,7 @@ where a document quotes the interface (AGENTS.md). Rule 6 has no exception here.
 | --- | --- |
 | Collaudo count (first gate) | `node ~/.claude/processi-collaudo.mjs`: zero, or the gates do not start. The services to look for are the Firebase emulators and `next dev` |
 | Build and types | `npm run build`, the only static gate: it type-checks |
-| Unit and rules tests | `npm test`: `test:dates`, `test:insights`, `test:verdicts`, `test:capture`, `test:rules`, in that order (`package.json`) |
+| Unit and rules tests | `npm test`: `test:dates`, `test:insights`, `test:verdicts`, `test:themes`, `test:capture`, `test:rules`, in that order (`package.json`) |
 | Lint | none. `npm run lint` is broken: `next lint` was removed in Next 16 and nothing replaces it (AGENTS.md → Commands) |
 | Dependencies (rule 8) | `npm ci`, then `npm audit`, compared with `doc/guide/dipendenze.md` (0 advisories on 2026-12-25) |
 
@@ -272,10 +272,12 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   `orologio` is set after seeding, and the seed, the before and the after happen on the same day.
   `/tasks/preventivo-rossi` is one of its tasks.
 - **The pages**: `/` (Oggi), `/tasks`, `/tasks/preventivo-rossi`, `/timeline`, `/report`,
-  `/insights`, `/capture`. `/today` only redirects to `/`. The Insights drilldown has its own
+  `/insights`, `/capture`, `/settings`. `/today` only redirects to `/`. The Insights drilldown has its own
   address: `?tag=`, `?priorita=`.
-- **Two themes**: the choice sits in `localStorage` under `chronostep.theme` (`light`, `dark`). A
-  change that touches colour is captured in both. Locale `it-IT`, zone `Europe/Rome`, as in
+- **Light and dark**: the choice sits in `localStorage` under `chronostep.theme` (`light`, `dark`).
+- **The themes**: `chronostep.world` in `localStorage` (`erg`; absent is Verdetto), as long as the
+  account has chosen none: its own choice wins as soon as it is read, so seed again first. A change that touches colour
+  is captured in light and dark of every theme. Locale `it-IT`, zone `Europe/Rome`, as in
   `scripts/screenshots.mjs`.
 - **A running session** is started with the real «Avvia» button, never by writing
   `chronostep.timer.v1`: Auth persists to IndexedDB, so a forged entry has no uid and is dropped.

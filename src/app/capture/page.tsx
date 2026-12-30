@@ -579,8 +579,8 @@ const CapturePage = () => {
           has already said everything there is to say.
         */}
         {accessState !== "allowed" ? null : (
-        <section className="mt-10" aria-labelledby="note">
-          <h2 id="note" className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+        <section data-cs="section" className="mt-10" aria-labelledby="note">
+          <h2 id="note" className="cs-label text-ink-muted">
             Le tue note
           </h2>
           <div className="mt-3 max-w-measure">
@@ -719,14 +719,14 @@ const CapturePage = () => {
         ) : null}
 
         {written && written.failures.length > 0 ? (
-          <section className="mt-10" aria-labelledby="non-scritto">
+          <section data-cs="section" className="mt-10" aria-labelledby="non-scritto">
             <h2
               id="non-scritto"
-              className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+              className="cs-label text-ink-muted"
             >
               Non è stato scritto
             </h2>
-            <ul className="mt-3 border-t border-line">
+            <ul data-cs="rows" className="mt-3 border-t border-line">
               {written.failures.map((failure) => (
                 <li key={failure} className="border-b border-line py-3">
                   <p className="max-w-measure font-prose text-base text-ink">{failure}</p>
@@ -737,7 +737,7 @@ const CapturePage = () => {
         ) : null}
 
         {written && written.failures.length === 0 ? (
-          <p className="mt-6 font-mono text-tiny text-ink-muted">
+          <p className="mt-6 cs-control text-tiny text-ink-muted">
             <Link href="/tasks" className="underline underline-offset-4">
               Vai ai task →
             </Link>
@@ -749,7 +749,7 @@ const CapturePage = () => {
             <div ref={review} tabIndex={-1} className="focus:outline-none">
             {answeredWith ? (
               <section aria-label="Le tue risposte" className="mb-8 mt-12 max-w-prose">
-                <h2 className="font-mono text-tiny uppercase tracking-wider text-ink-muted">
+                <h2 className="cs-control text-tiny uppercase tracking-wider text-ink-muted">
                   Le tue risposte
                 </h2>
                 <dl className="mt-3 space-y-2 font-prose text-small">

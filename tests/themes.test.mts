@@ -1,0 +1,353 @@
+/**
+ * Theme verification: every world, light and dark, read from the stylesheet itself.
+ *
+ * Run with: npm run test:themes
+ *
+ * A world is easy to get wrong where nobody looks: one mode of one world, one surface, one hue
+ * that a colour-blind reader cannot tell from the next. So the figures here are computed from
+ * `globals.css` as it ships. The suite also holds the pre-paint script, the reading of a stored
+ * choice, and the rule that a label and a figure are never the same class.
+ */
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import { contrastRatio, okDistance, parseOklch, toHex, type Oklch } from "../src/lib/colorMath.ts";
+import {
+  APPEARANCE_BOOTSTRAP,
+  WORLDS,
+  WORLD_META,
+  readDeviceWorld,
+  readWorld,
+  whereWorldIsKept,
+  worldAfterRead,
+  type WorldId,
+} from "../src/lib/worlds.ts";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+const results: Array<{ name: string; ok: boolean; detail?: string }> = [];
+const check = (name: string, run: () => void) => {
+  try {
+    run();
+    results.push({ name, ok: true });
+  } catch (error) {
+    results.push({ name, ok: false, detail: (error as Error).message.split("\n").slice(0, 3).join(" ") });
+  }
+};
+
+// ── Il foglio di stile ───────────────────────────────────────────────────────
+
+type Mode = "light" | "dark";
+const MODES: Mode[] = ["light", "dark"];
+
+const TOKENS = [
+  "ground", "panel", "sunken", "line", "line-strong", "ink", "ink-muted",
+  "good", "good-field", "warn", "warn-field", "bad", "bad-field",
+  "inverse-ground", "inverse-ink", "focus", "accent", "shadow-panel", "scrim",
+];
+
+/** The selectors a token block may have. `:root` is the default world under another name. */
+const BLOCK_SELECTOR = /^(?::root|\[data-world="([a-z]+)"\])(\[data-theme="dark"\])?$/;
+
+const readBlocks = (css: string): Map<string, Map<string, string>> => {
+  const blocks = new Map<string, Map<string, string>>();
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, selectors, body] of bare.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    for (const selector of selectors.split(",")) {
+      const match = BLOCK_SELECTOR.exec(selector.trim());
+      if (!match) continue;
+      const key = `${match[1] ?? "verdetto"} ${match[2] ? "dark" : "light"}`;
+      const block = blocks.get(key) ?? new Map<string, string>();
+      for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) block.set(name, value.trim());
+      blocks.set(key, block);
+    }
+  }
+  return blocks;
+};
+
+const blocks = readBlocks(readFileSync(join(repoRoot, "src/app/globals.css"), "utf8"));
+
+const colorOf = (world: WorldId, mode: Mode, name: string): Oklch => {
+  const value = blocks.get(`${world} ${mode}`)?.get(name);
+  const color = value ? parseOklch(value) : null;
+  assert.ok(color, `${world} ${mode}: --${name} manca o non è oklch()`);
+  return color;
+};
+
+const everyLook = (run: (world: WorldId, mode: Mode, color: (name: string) => Oklch) => void) => {
+  for (const world of WORLDS) for (const mode of MODES) run(world, mode, (name) => colorOf(world, mode, name));
+};
+
+check("ogni tema definisce tutti i token, in chiaro e in scuro", () => {
+  for (const world of WORLDS) {
+    for (const mode of MODES) {
+      const block = blocks.get(`${world} ${mode}`);
+      assert.ok(block, `${world} ${mode}: il blocco non c'è`);
+      const missing = TOKENS.filter((token) => !block.has(token));
+      assert.deepEqual(missing, [], `${world} ${mode}: mancano ${missing.join(", ")}`);
+    }
+  }
+});
+
+check("il foglio di stile non ha temi che il registro non conosce", () => {
+  const inSheet = new Set([...blocks.keys()].map((key) => key.split(" ")[0]));
+  assert.deepEqual([...inSheet].sort(), [...WORLDS].sort());
+});
+
+check("i blocchi dei temi stanno dopo ogni blocco :root, o non cambierebbero niente", () => {
+  const bare = readFileSync(join(repoRoot, "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const lastRoot = [...bare.matchAll(/^[ \t]*:root[^{]*\{/gm)].at(-1)?.index ?? -1;
+  const firstWorld = [...bare.matchAll(/^[ \t]*\[data-world="(?!verdetto)[^{]*\{/gm)][0]?.index ?? -1;
+  assert.ok(lastRoot >= 0 && firstWorld > lastRoot, `:root a ${lastRoot}, primo tema a ${firstWorld}`);
+});
+
+check("ogni testo passa WCAG AA su ogni superficie dove può stare", () => {
+  const TEXT = ["ink", "ink-muted", "good", "warn", "bad"];
+  const pairs: Array<[string, string, number]> = [
+    ...TEXT.flatMap((text) =>
+      ["ground", "panel", "sunken"].map((surface): [string, string, number] => [text, surface, 4.5]),
+    ),
+    ...["good-field", "warn-field", "bad-field"].map((field): [string, string, number] => ["ink", field, 4.5]),
+    ["ink-muted", "warn-field", 4.5],
+    ["ink-muted", "bad-field", 4.5],
+    ["bad", "bad-field", 4.5],
+    ["inverse-ink", "inverse-ground", 4.5],
+    ["focus", "ground", 3],
+    ["focus", "panel", 3],
+  ];
+  everyLook((world, mode, color) => {
+    for (const [text, surface, least] of pairs) {
+      const ratio = contrastRatio(color(text), color(surface));
+      assert.ok(ratio >= least, `${world} ${mode}: ${text} su ${surface} è ${ratio.toFixed(2)}, serve ${least}`);
+    }
+  });
+});
+
+check("le tinte del giudizio restano distinte fra loro, dall'inchiostro e dall'identità", () => {
+  const pairs: Array<[string, string, number]> = [
+    ["good", "warn", 15],
+    ["good", "bad", 15],
+    ["warn", "bad", 12],
+    ["good", "ink", 10],
+    ["warn", "ink", 10],
+    ["bad", "ink", 10],
+    ["warn", "ink-muted", 9],
+    ["good-field", "ground", 3],
+    ["warn-field", "ground", 3],
+    ["bad-field", "ground", 3],
+  ];
+  everyLook((world, mode, color) => {
+    const own = okDistance(color("accent"), color("ink")) > 0;
+    const accents = own
+      ? ["good", "warn", "bad"].map((hue): [string, string, number] => ["accent", hue, 12])
+      : [];
+    for (const [a, b, least] of [...pairs, ...accents]) {
+      const distance = okDistance(color(a), color(b));
+      assert.ok(distance >= least, `${world} ${mode}: ${a} e ${b} distano ${distance.toFixed(1)}, serve ${least}`);
+    }
+  });
+});
+
+check("il colore dato al browser è quello dello sfondo", () => {
+  everyLook((world, mode, color) => {
+    const right = toHex(color("ground"));
+    assert.equal(WORLD_META[world].themeColor[mode], right, `${world} ${mode}: --ground è ${right}`);
+  });
+});
+
+check("la matematica dei colori: nero su bianco è 21, il bianco è #ffffff", () => {
+  const ratio = contrastRatio({ l: 0, c: 0, h: 0 }, { l: 1, c: 0, h: 0 });
+  assert.ok(Math.abs(ratio - 21) <= 0.01, `nero su bianco è ${ratio}`);
+  assert.equal(toHex({ l: 1, c: 0, h: 0 }), "#ffffff");
+});
+
+// ── Prima del primo disegno ──────────────────────────────────────────────────
+
+type Boot = { stored?: Record<string, string>; osDark?: boolean; blocked?: boolean };
+
+const boot = ({ stored = {}, osDark = false, blocked = false }: Boot) => {
+  const root: Record<string, string> = {};
+  const appended: Array<Record<string, string>> = [];
+  const element = (attributes: Record<string, string>) => ({
+    attributes,
+    setAttribute: (name: string, value: string) => {
+      attributes[name] = value;
+    },
+  });
+  const matchMedia = () => ({ matches: osDark });
+  runInNewContext(APPEARANCE_BOOTSTRAP, {
+    window: { matchMedia },
+    localStorage: {
+      getItem: (key: string) => {
+        if (blocked) throw new Error("dati dei siti bloccati");
+        return stored[key] ?? null;
+      },
+    },
+    document: {
+      documentElement: element(root),
+      createElement: () => element({}),
+      head: { appendChild: (child: { attributes: Record<string, string> }) => appended.push(child.attributes) },
+    },
+  });
+  return { root, appended };
+};
+
+const BOOTS: Array<{ name: string; given: Boot; mode: Mode; world?: WorldId }> = [
+  { name: "scuro scelto → scuro", given: { stored: { "chronostep.theme": "dark" } }, mode: "dark" },
+  { name: "niente di scelto e sistema scuro → scuro", given: { osDark: true }, mode: "dark" },
+  { name: "niente di scelto e sistema chiaro → chiaro", given: {}, mode: "light" },
+  { name: "chiaro scelto e sistema scuro → chiaro", given: { stored: { "chronostep.theme": "light" }, osDark: true }, mode: "light" },
+  { name: "Erg scelto → Erg", given: { stored: { "chronostep.world": "erg" } }, mode: "light", world: "erg" },
+  { name: "Erg scelto, in scuro → Erg", given: { stored: { "chronostep.world": "erg" }, osDark: true }, mode: "dark", world: "erg" },
+  { name: "un tema sconosciuto → nessun attributo", given: { stored: { "chronostep.world": "nope" } }, mode: "light" },
+  { name: "dati dei siti bloccati → chiaro, senza errori", given: { blocked: true }, mode: "light" },
+];
+
+for (const { name, given, mode, world } of BOOTS) {
+  check(`all'avvio: ${name}`, () => {
+    const { root, appended } = boot(given);
+    assert.equal(root["data-theme"], mode);
+    assert.equal(root["data-world"], world);
+    assert.deepEqual(appended, [{ name: "theme-color", content: WORLD_META[world ?? "verdetto"].themeColor[mode] }]);
+  });
+}
+
+// ── La scelta ────────────────────────────────────────────────────────────────
+
+check("un tema che l'app non conosce è il tema di sempre", () => {
+  for (const value of ["nope", null, undefined, 7, "", "toString"]) assert.equal(readWorld(value), "verdetto");
+  assert.equal(readWorld("erg"), "erg");
+});
+
+check("letto l'account: vince il suo tema, e quello di un altro non resta", () => {
+  const read = (saved: unknown, deviceOwner: string | null, onScreen: WorldId = "erg") =>
+    worldAfterRead({ saved, onScreen, deviceOwner, uid: "alice" });
+  assert.equal(read("verdetto", "alice"), "verdetto");
+  assert.equal(read("erg", "bob", "verdetto"), "erg");
+  assert.equal(read(undefined, "alice"), "erg");
+  assert.equal(read(undefined, null), "erg");
+  assert.equal(read(undefined, "bob"), "verdetto");
+  assert.equal(read("nope", "alice"), "erg");
+  assert.equal(read("nope", "bob"), "verdetto");
+});
+
+check("il tema del dispositivo e di chi è si leggono dallo stesso posto", () => {
+  // Another tab has already given the device to bob, while this one still shows alice's Erg.
+  const thisTab = { onScreen: "erg" as WorldId, deviceOwner: "alice" };
+  const stored: Record<string, string> = { "chronostep.world.owner": "bob" };
+  const device = readDeviceWorld((key) => stored[key] ?? null, thisTab);
+  assert.deepEqual(device, { onScreen: "verdetto", deviceOwner: "bob" });
+  assert.equal(worldAfterRead({ saved: undefined, ...device, uid: "bob" }), "verdetto");
+  // With site data blocked the tab still knows whose world it shows.
+  const blocked = readDeviceWorld(() => { throw new Error("SecurityError"); }, thisTab);
+  assert.equal(worldAfterRead({ saved: undefined, ...blocked, uid: "bob" }), "verdetto");
+});
+
+check("dove sta il tema: si dice solo ciò che è vero", () => {
+  const kept = (saved: unknown, onScreen: WorldId, canSave = true, saving = false) =>
+    whereWorldIsKept({ saved, onScreen, canSave, saving });
+  assert.equal(kept("erg", "erg"), "account");
+  assert.equal(kept("verdetto", "erg", true, true), "saving");
+  assert.equal(kept(undefined, "erg"), "device");
+  assert.equal(kept(undefined, "verdetto"), "unchosen");
+  assert.equal(kept(undefined, "erg", false), "demo");
+  assert.equal(kept("erg", "verdetto"), "device");
+  // Riletto mentre un salvataggio aspettava, poi rifiutato: non è «mai scelto».
+  assert.equal(kept("", "verdetto"), "device");
+});
+
+// ── Un'etichetta non è una cifra ─────────────────────────────────────────────
+
+const sources = (readdirSync(join(repoRoot, "src"), { recursive: true, withFileTypes: true }))
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx"))
+  .map((entry) => join(entry.parentPath, entry.name));
+
+/** Every JSX opening tag of the app: where it is, whether it is marked as a figure, its classes. */
+const elements = sources.flatMap((path) => {
+  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: Array<{ where: string; numeric: boolean; classes: string }> = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const attribute = (name: string) =>
+        node.attributes.properties.find(
+          (property): property is ts.JsxAttribute => ts.isJsxAttribute(property) && property.name.getText() === name,
+        );
+      found.push({
+        where: `${relative(repoRoot, path)}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
+        numeric: attribute("data-numeric") !== undefined,
+        classes: attribute("className")?.initializer?.getText() ?? "",
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+});
+
+/** Every string and template of the sources: a class list may be a constant, outside any tag. */
+const strings = sources.flatMap((path) => {
+  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: Array<{ where: string; text: string }> = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+      found.push({
+        where: `${relative(repoRoot, path)}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
+        text: node.getText(),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+});
+
+check("nessun colore dell'app è sfumato con la barra: su questi token non disegna niente", () => {
+  const names = TOKENS.filter((token) => token !== "shadow-panel").join("|");
+  const faded = new RegExp(`(?:^|[\\s"'\`:])[a-z-]+-(?:${names})/(?:\\d|\\[)`);
+  assert.match('"bg-ink/40"', faded);
+  assert.deepEqual(strings.filter(({ text }) => faded.test(text)).map(({ where }) => where), []);
+});
+
+check("il velo dietro le finestre scurisce la pagina e la lascia vedere", () => {
+  for (const world of WORLDS) {
+    for (const mode of MODES) {
+      const value = blocks.get(`${world} ${mode}`)?.get("scrim") ?? "";
+      const alpha = Number(/\/\s*([\d.]+)\)$/.exec(value)?.[1]);
+      assert.ok(alpha >= 0.3 && alpha <= 0.8, `${world} ${mode}: --scrim è ${value}`);
+      assert.ok(colorOf(world, mode, "scrim").l < colorOf(world, mode, "ground").l, `${world} ${mode}: schiarisce`);
+    }
+  }
+});
+
+check("nessuna etichetta in maiuscolo usa il carattere delle cifre", () => {
+  assert.ok(strings.length > 100, "non ho letto i sorgenti");
+  const wrong = [...strings, ...elements.map(({ where, classes }) => ({ where, text: classes }))].filter(
+    ({ text }) => /\bfont-mono\b/.test(text) && /\buppercase\b/.test(text),
+  );
+  assert.deepEqual([...new Set(wrong.map(({ where }) => where))], []);
+});
+
+check("i bottoni prendono il carattere delle etichette", () => {
+  const controls = readFileSync(join(repoRoot, "src/components/controls.tsx"), "utf8");
+  const button = controls.slice(controls.indexOf("export const Button"), controls.indexOf("// ─── Status"));
+  assert.match(button, /className=\{`[^`]*\bcs-control\b/);
+  assert.doesNotMatch(button, /\bfont-mono\b/);
+});
+
+check("ogni cifra segnata come tale ha il carattere delle cifre", () => {
+  const figures = elements.filter(({ numeric }) => numeric);
+  assert.ok(figures.length > 20, `ho trovato solo ${figures.length} cifre`);
+  assert.deepEqual(figures.filter(({ classes }) => !/\bfont-mono\b/.test(classes)).map(({ where }) => where), []);
+});
+
+const failed = results.filter((result) => !result.ok);
+console.log("");
+for (const result of results) {
+  console.log(`   ${result.ok ? "PASS" : "FAIL"}  ${result.name}`);
+  if (!result.ok) console.log(`         ${result.detail}`);
+}
+console.log(`\n  ${results.length - failed.length}/${results.length} verifiche superate\n`);
+process.exit(failed.length > 0 ? 1 : 0);

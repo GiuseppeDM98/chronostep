@@ -31,6 +31,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   addDoc,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -356,6 +357,69 @@ await check(DEMO, "un account senza email nel token scrive normalmente", () => {
   const tokenless = testEnv.authenticatedContext("erin").firestore();
   return assertSucceeds(addDoc(collection(tokenless, "tasks"), task("erin", { title: "Di Erin" })));
 });
+
+// ── Impostazioni dell'account ─────────────────────────────────────────────────
+const SETTINGS = "IMPOSTAZIONI — un documento per account, col nome del suo uid";
+await seed();
+
+const settings = (userId, overrides = {}) => ({ userId, world: "erg", updatedAt: NOW, ...overrides });
+
+await check(SETTINGS, "alice legge le proprie impostazioni prima che esistano", () =>
+  assertSucceeds(getDoc(doc(alice, "userSettings", "alice"))));
+
+await check(SETTINGS, "alice crea e poi aggiorna le proprie impostazioni", async () => {
+  await assertSucceeds(setDoc(doc(alice, "userSettings", "alice"), settings("alice"), { merge: true }));
+  await assertSucceeds(
+    setDoc(doc(alice, "userSettings", "alice"), settings("alice", { world: "verdetto" }), { merge: true }),
+  );
+});
+
+await check(SETTINGS, "alice aggiunge due parole, una scrittura l'una, e ci sono entrambe", async () => {
+  for (const word of ["fenicottero", "ornitorinco"]) {
+    await assertSucceeds(
+      setDoc(
+        doc(alice, "userSettings", "alice"),
+        { userId: "alice", vocabulary: arrayUnion(word), updatedAt: NOW },
+        { merge: true },
+      ),
+    );
+  }
+  const saved = (await getDoc(doc(alice, "userSettings", "alice"))).data();
+  if (JSON.stringify(saved.vocabulary) !== '["fenicottero","ornitorinco"]') {
+    throw new Error(`il vocabolario è ${JSON.stringify(saved.vocabulary)}`);
+  }
+});
+
+await check(SETTINGS, "bob NON legge le impostazioni di alice", () =>
+  assertFails(getDoc(doc(bob, "userSettings", "alice"))));
+
+await check(SETTINGS, "bob NON scrive le impostazioni di alice, nemmeno firmandosi", async () => {
+  await assertFails(setDoc(doc(bob, "userSettings", "alice"), settings("alice"), { merge: true }));
+  await assertFails(setDoc(doc(bob, "userSettings", "alice"), settings("bob"), { merge: true }));
+});
+
+await check(SETTINGS, "senza accesso NON si legge né si scrive", async () => {
+  await assertFails(getDoc(doc(anon, "userSettings", "alice")));
+  await assertFails(setDoc(doc(anon, "userSettings", "alice"), settings("alice"), { merge: true }));
+});
+
+await check(SETTINGS, "alice NON salva a nome di bob, né un tema di 41 caratteri", async () => {
+  await assertFails(setDoc(doc(alice, "userSettings", "alice"), settings("bob"), { merge: true }));
+  await assertFails(
+    setDoc(doc(alice, "userSettings", "alice"), settings("alice", { world: "x".repeat(41) }), { merge: true }),
+  );
+  await assertSucceeds(
+    setDoc(doc(alice, "userSettings", "alice"), settings("alice", { world: "x".repeat(40) }), { merge: true }),
+  );
+});
+
+await check(SETTINGS, "il demo legge le proprie impostazioni ma NON le scrive", async () => {
+  await assertSucceeds(getDoc(doc(demo, "userSettings", "demoUser")));
+  await assertFails(setDoc(doc(demo, "userSettings", "demoUser"), settings("demoUser"), { merge: true }));
+});
+
+await check(SETTINGS, "controllo positivo — dana scrive le proprie", () =>
+  assertSucceeds(setDoc(doc(dana, "userSettings", "dana"), settings("dana"), { merge: true })));
 
 // ── Report ─────────────────────────────────────────────────────────────────────
 await testEnv.cleanup();

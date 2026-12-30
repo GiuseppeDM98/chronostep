@@ -826,8 +826,8 @@ type ChangeHistoryProps = {
   button «Salva», off while the figure is not an integer from 1 to 30 or is the stored one;
   `useSettings().save({ remindAfterDays })` through `useAsyncAction`, a failure in an `ErrorNote`.
   Hidden when `!canSave`; disabled until `isLoaded` and while `loadError` is set. The detail of
-  `readSettings` on a read error is «Il tema è quello di questo dispositivo; il resto non l'ho potuto
-  leggere.» Oggi and the task page then use the default.
+  `readSettings` on a read error is «Il tema è quello di questo dispositivo: non so se sul tuo account
+  ce n'è un altro.» while the account's theme is not known (`isWorldKnown`), and not for the demo account. Oggi and the task page then use the default.
 
 ### 4.6 Verdicts (`src/lib/verdicts.ts`)
 

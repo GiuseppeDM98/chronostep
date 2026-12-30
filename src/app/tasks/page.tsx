@@ -174,7 +174,7 @@ const TasksPage = () => {
         ) : null}
 
         {!isHydrated ? (
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
           <>
             <Verdict verdict={verdict}>
@@ -208,7 +208,7 @@ const TasksPage = () => {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setStatusFilter(filter.value)}
-                      className={`border-b-2 py-1 font-mono text-tiny transition-colors ${
+                      className={`border-b-2 py-1 cs-control text-tiny transition-colors ${
                         active
                           ? "border-ink font-medium text-ink"
                           : "border-transparent text-ink-muted hover:text-ink"
@@ -222,7 +222,7 @@ const TasksPage = () => {
             </div>
 
             {visibleTasks.length > 0 ? (
-              <ul className="mt-8 border-t border-line">
+              <ul data-cs="rows" className="mt-8 border-t border-line">
                 {visibleTasks.map((task) => {
                   const progress = getTaskStepSummary(stepsByTask, task.id);
                   const minutes = taskActivity.get(task.id)?.totalMinutes ?? 0;
@@ -251,7 +251,7 @@ const TasksPage = () => {
                         {/* The list is sorted by priority; without the word, the order had no
                             reason anybody could read. */}
                         {task.priority ? (
-                          <p className="mt-1.5 font-mono text-tiny text-ink-muted">
+                          <p className="mt-1.5 cs-control text-tiny text-ink-muted">
                             Priorità {PRIORITY_NAMES[task.priority]}
                           </p>
                         ) : null}
@@ -277,7 +277,7 @@ const TasksPage = () => {
                           <button
                             type="button"
                             onClick={() => setPendingDelete(task)}
-                            className="font-mono text-tiny text-ink-muted underline underline-offset-4 transition-opacity hover:text-bad focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                            className="cs-control text-tiny text-ink-muted underline underline-offset-4 transition-opacity hover:text-bad focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             Elimina
                           </button>

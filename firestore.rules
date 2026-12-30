@@ -129,6 +129,11 @@ service cloud.firestore {
         (data.get('durationMinutes', null) == null || data.durationMinutes is number);
     }
 
+    function validSettings(data) {
+      return data.userId == request.auth.uid &&
+        (data.get('world', null) == null || (data.world is string && data.world.size() <= 40));
+    }
+
     match /tasks/{taskId} {
       allow read: if ownsResource(resource.data);
       allow delete: if mayWrite() && ownsResource(resource.data);
@@ -169,6 +174,18 @@ service cloud.firestore {
                        ownsResource(request.resource.data) &&
                        keepsOwner() &&
                        request.resource.data.taskId == resource.data.taskId;
+    }
+
+    // One document per account, named by the uid. The id is the ownership: nobody else's uid can
+    // match, and a read of a document that does not exist yet is allowed because nothing here
+    // reads `resource`.
+    // Unlike the other collections, the shape is checked on update too: the document is always
+    // written with merge and every field is optional, so an older document stays writable.
+    match /userSettings/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if mayWrite() && request.auth.uid == uid &&
+                               validSettings(request.resource.data);
+      allow delete: if false;
     }
   }
 }

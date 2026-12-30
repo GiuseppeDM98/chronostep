@@ -420,7 +420,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     return (
       <AppShell>
         <main className="mx-auto w-full max-w-6xl px-6 py-10">
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">
             Leggo il task…
           </p>
         </main>
@@ -432,7 +432,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     return (
       <AppShell>
         <main className="mx-auto w-full max-w-3xl px-6 py-16">
-          <h1 className="font-prose text-verdict font-semibold text-ink">
+          <h1 className="cs-verdict max-w-none text-ink">
             Questo task non c&apos;è più
             <span aria-hidden="true" className="text-ink-muted">
               .
@@ -462,7 +462,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       <h1 className="font-prose text-title text-ink">{task.title}</h1>
       <StatusChip status={task.status} />
       {task.dueDate ? (
-        <span data-numeric className="text-ink-muted">
+        <span data-numeric className="font-mono text-ink-muted">
           scade {formatDueDate(task.dueDate, { day: "numeric", month: "long" })}
         </span>
       ) : null}
@@ -518,11 +518,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
         <div className="mt-12 grid gap-12 lg:grid-cols-[1.15fr_1fr]">
           {/* ── Step ───────────────────────────────────────────────────── */}
-          <section aria-labelledby="titolo-step">
+          <section data-cs="section" aria-labelledby="titolo-step">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
               <h2
                 id="titolo-step"
-                className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                className="cs-label text-ink-muted"
               >
                 Step
               </h2>
@@ -547,7 +547,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                   <button
                     type="button"
                     onClick={() => openStepDialog("create")}
-                    className="font-mono text-tiny text-ink underline underline-offset-4"
+                    className="cs-control text-tiny text-ink underline underline-offset-4"
                   >
                     Aggiungi
                   </button>
@@ -606,7 +606,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         {isTimerStep || step.dueDate ? (
                           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-3">
                             {isTimerStep ? (
-                              <span className="font-mono text-micro uppercase tracking-wider text-good">
+                              <span className="cs-label text-good">
                                 in corso
                               </span>
                             ) : null}
@@ -635,7 +635,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                               "Non sono riuscito a cambiare lo stato.",
                             )
                           }
-                          className="w-[7.5rem] border border-line bg-panel px-1.5 py-1 font-mono text-micro uppercase tracking-wider text-ink-muted disabled:opacity-50"
+                          className="w-[7.5rem] border border-line bg-panel px-1.5 py-1 cs-label text-ink-muted disabled:opacity-50"
                         >
                           {STEP_STATUSES.map((status) => (
                             <option key={status} value={status}>
@@ -649,7 +649,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                             <button
                               type="button"
                               onClick={() => handleStart(step)}
-                              className="font-mono text-micro uppercase tracking-wider text-ink-muted underline underline-offset-4 hover:text-ink"
+                              className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
                             >
                               Avvia
                             </button>
@@ -668,7 +668,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                             type="button"
                             onClick={() => openStepDialog("edit", step)}
                             aria-label={`Modifica ${step.title}`}
-                            className="font-mono text-micro uppercase tracking-wider text-ink-muted underline underline-offset-4 hover:text-ink"
+                            className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
                           >
                             Modifica
                           </button>
@@ -676,7 +676,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                             type="button"
                             onClick={() => setPendingStepDelete(step)}
                             aria-label={`Elimina ${step.title}`}
-                            className="font-mono text-micro uppercase tracking-wider text-ink-muted underline underline-offset-4 hover:text-bad"
+                            className="cs-label text-ink-muted underline underline-offset-4 hover:text-bad"
                           >
                             Elimina
                           </button>
@@ -692,15 +692,15 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           </section>
 
           {/* ── Work log ───────────────────────────────────────────────── */}
-          <section aria-labelledby="titolo-log">
+          <section data-cs="section" aria-labelledby="titolo-log">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
               <h2
                 id="titolo-log"
-                className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                className="cs-label text-ink-muted"
               >
                 Work log
                 {reading.minutesSpent > 0 ? (
-                  <span data-numeric className="ml-3 normal-case tracking-normal text-ink">
+                  <span data-numeric className="ml-3 font-mono normal-case tracking-normal text-ink">
                     {formatMinutes(reading.minutesSpent)} in tutto
                   </span>
                 ) : null}
@@ -713,7 +713,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                     saveLog.clearError();
                     setLogDialog({ mode: "create" });
                   }}
-                  className="font-mono text-tiny text-ink underline underline-offset-4"
+                  className="cs-control text-tiny text-ink underline underline-offset-4"
                 >
                   Aggiungi
                 </button>
@@ -772,14 +772,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                               saveLog.clearError();
                               setLogDialog({ mode: "edit", logId: log.id });
                             }}
-                            className="font-mono text-micro uppercase tracking-wider text-ink-muted underline underline-offset-4 hover:text-ink"
+                            className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
                           >
                             Modifica
                           </button>
                           <button
                             type="button"
                             onClick={() => setPendingLogDelete(log.id)}
-                            className="font-mono text-micro uppercase tracking-wider text-ink-muted underline underline-offset-4 hover:text-bad"
+                            className="cs-label text-ink-muted underline underline-offset-4 hover:text-bad"
                           >
                             Elimina
                           </button>

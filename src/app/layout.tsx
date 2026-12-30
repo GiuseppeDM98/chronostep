@@ -1,13 +1,14 @@
 /**
  * RootLayout — document shell.
  *
- * Holds the two typefaces, the pre-paint theme resolution, and the direction contract that every
+ * Holds the two typefaces, the pre-paint appearance (world and mode, src/lib/worlds.ts), and the direction contract that every
  * later edit is audited against.
  */
 import "./globals.css";
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Literata, JetBrains_Mono } from "next/font/google";
 import { ReactNode } from "react";
+import { APPEARANCE_BOOTSTRAP } from "../lib/worlds";
 import Providers from "./providers";
 
 // The human voice. Literata is drawn for extended screen reading, which is what a verdict
@@ -20,8 +21,8 @@ const literata = Literata({
   variable: "--font-prose",
 });
 
-// The instrument. Every duration, count, date, status code and control label is set in this face,
-// which is what keeps columns of figures comparable down the page.
+// The instrument. Every duration, count, date and time is set in this face, which is what keeps
+// columns of figures comparable down the page. Labels take the world's own face (globals.css).
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   display: "swap",
@@ -34,30 +35,6 @@ export const metadata: Metadata = {
   description: "Diario operativo: task, step annidati e tempo registrato.",
   icons: { icon: "/favicon.svg" },
 };
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#22242a" },
-  ],
-};
-
-/**
- * Resolves the theme before first paint.
- *
- * Runs blocking in <head> on purpose: reading the stored preference from an effect would paint the
- * system theme first and then swap, and a full-page flash on every load is worse than the few
- * milliseconds this costs. Wrapped in try/catch because a browser with site data blocked throws on
- * localStorage access, and a theme preference is never worth a blank page.
- */
-const THEME_BOOTSTRAP = `
-try {
-  var stored = localStorage.getItem("chronostep.theme");
-  if (stored === "light" || stored === "dark") {
-    document.documentElement.setAttribute("data-theme", stored);
-  }
-} catch (e) {}
-`;
 
 /**
  * The direction contract, emitted as a real HTML comment.
@@ -90,7 +67,12 @@ verdict, DESIGN.md, and every shipping raster carrying its provenance
 const RootLayout = ({ children }: { children: ReactNode }) => (
   <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
     <head>
-      <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+      {/*
+        Blocking on purpose: reading the stored choice from an effect would paint the default first
+        and then swap, and a full-page flash on every load is worse than the few milliseconds this
+        costs. It also makes the theme-color <meta>, which is why the layout declares none.
+      */}
+      <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOTSTRAP }} />
     </head>
     <body className="min-h-screen bg-ground text-ink antialiased">
       <div hidden dangerouslySetInnerHTML={{ __html: DIRECTION_CONTRACT }} />

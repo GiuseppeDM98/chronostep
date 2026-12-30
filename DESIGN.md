@@ -18,6 +18,8 @@ colors:
   inverse-ground: "oklch(0.22 0.014 260)"
   inverse-ink: "oklch(0.975 0.003 260)"
   focus: "oklch(0.55 0.17 258)"
+  accent: "oklch(0.22 0.014 260)"
+  scrim: "oklch(0.22 0.014 260 / 0.4)"
 typography:
   display:
     fontFamily: "Literata, Georgia, 'Times New Roman', serif"
@@ -58,12 +60,17 @@ typography:
     fontWeight: 500
     lineHeight: "1.1rem"
     fontFeature: "tnum 1"
+  control:
+    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: "1.1rem"
   label:
     fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
     fontSize: "0.6875rem"
     fontWeight: 400
     lineHeight: "1rem"
-    letterSpacing: "0.08em"
+    letterSpacing: "0.05em"
 rounded:
   none: "0px"
   focus: "2px"
@@ -80,27 +87,27 @@ components:
   button-primary:
     backgroundColor: "{colors.inverse-ground}"
     textColor: "{colors.inverse-ink}"
-    typography: "{typography.figure}"
+    typography: "{typography.control}"
     rounded: "{rounded.none}"
     padding: "8px 16px"
     height: "2.5rem"
   button-secondary:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
-    typography: "{typography.figure}"
+    typography: "{typography.control}"
     rounded: "{rounded.none}"
     padding: "8px 16px"
     height: "2.5rem"
   button-quiet:
     textColor: "{colors.ink-muted}"
-    typography: "{typography.figure}"
+    typography: "{typography.control}"
     rounded: "{rounded.none}"
     padding: "8px 16px"
     height: "2.5rem"
   button-danger:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.bad}"
-    typography: "{typography.figure}"
+    typography: "{typography.control}"
     rounded: "{rounded.none}"
     padding: "8px 16px"
     height: "2.5rem"
@@ -147,6 +154,18 @@ components:
     rounded: "{rounded.none}"
     padding: "20px 24px"
     width: "42rem"
+  theme-option:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.lead}"
+    rounded: "{rounded.none}"
+    padding: "12px"
+  mode-segment-selected:
+    backgroundColor: "{colors.inverse-ground}"
+    textColor: "{colors.inverse-ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.none}"
+    height: "2rem"
 ---
 
 # Design System: ChronoStep
@@ -164,23 +183,60 @@ no KPI row, no card grid, and no chart competing with the sentence above it.
 The world is a cool near-neutral ground with no cards. Regions are divided by 1px rules and by
 whitespace, not by floating panels; the only elevated surface in the whole build is the modal
 dialog. Two typefaces carry the whole hierarchy: Literata is the human voice (verdicts, prose,
-descriptions, notes) and JetBrains Mono is the instrument (every duration, count, date, time, status
-code and control label). Strip out all the content and the alternation of those two faces still
-reads as this product.
+descriptions, notes) and JetBrains Mono is the instrument (every duration, count, date and time).
+Labels and controls take the label face, which here is JetBrains Mono too. Strip out all the content
+and the alternation of those two faces still reads as this product.
 
 Colour is spent on one job only: judgement. Green means on track, amber means it wants attention,
-red means behind. Nothing is tinted for decoration and nothing is tinted for identity, which is why
-the primary action is ink rather than a brand hue — a coloured button would spend the single signal
-the interface has. Both themes are first-class: light and dark are complete token sets, and the
-un-toggled state follows the operating system.
+red means behind. Nothing is tinted for decoration, and a world's identity colour may only draw a
+mark, never a word or a fill, which is why the primary action is ink rather than a brand hue — a
+coloured button would spend the single signal the interface has. Light and dark are both
+first-class: each is a complete token set in every world, and the un-toggled state follows the
+operating system.
 
 **Key Characteristics:**
 - Conclusion first: dateline, verdict sentence, one 68ch paragraph, then the work.
 - No cards, no nested containers; 1px rules and whitespace divide everything.
-- Serif for voice, mono for every figure and control label — the split is the identity.
-- Colour means judgement only; the primary action is ink.
+- Serif for voice, mono for every figure, the world's label face for labels and controls — the split
+  is the identity.
+- Colour means judgement; a world's identity marks and never colours a word; the primary action is
+  ink.
 - Square corners everywhere except the focus ring (2px) and two circular dots.
 - No text colour lighter than `ink-muted`; anything lighter may only draw a rule.
+
+## Worlds
+
+A **world** is a look a person chooses in the settings, where the interface calls it «Tema»; light
+or dark is the **mode**, «Modalità». There are two worlds: **Verdetto**, the default, and **Erg**,
+sand by day and blue night. Two attributes on `<html>` decide what is on screen: `data-theme` holds
+the mode, always there and already resolved to light or dark, and `data-world` holds the world,
+absent for the default.
+
+**This document describes Verdetto.** The front matter holds its light values, and wherever the
+prose names a material — the cool ground, the white panel, the near-black navy, the size of a
+verdict — that is Verdetto's answer. The roles, the rules and the components hold in every world.
+
+**What a world may change** is tokens, and nothing else:
+- **Colour:** every colour token, `shadow-panel` and `scrim`, all of them, in light and in dark. `accent` is
+  the world's identity. In Verdetto it equals `ink`, because this world has no hue of its own; in
+  Erg it is a blue.
+- **Type and shape:** the display face, size, leading, tracking, weight, style, case and measure of
+  the verdict sentence (`--font-display`, `--verdict-*`); the label face, with the size and tracking
+  of a label and the tracking and case of a control (`--font-label`, `--label-*`, `--control-*`).
+  They are defined once, with Verdetto's values, and Erg changes none of them.
+
+Three classes are the only readers of the type and shape tokens: `cs-verdict` for the verdict
+sentence and the two headings set like one, `cs-label` for a word that names a thing, `cs-control`
+for a word that names an action or a place.
+
+**What a world may not change:** the face of a figure and of the person's own words (JetBrains Mono)
+and the face of prose (Literata); what green, amber and red mean; the contrast floors — 4.5:1 for
+text on every surface it sits on, 3:1 for the focus ring on `ground` and `panel` — and the distance
+that keeps the judgement hues apart from one another, from `ink` and from the accent; the layout and
+the components. `npm run test:themes` reads the stylesheet and holds the tokens, the contrasts and
+the distances.
+
+How a theme is chosen, stored and added is in [doc/guide/temi.md](./doc/guide/temi.md).
 
 ## Colors
 
@@ -188,11 +244,14 @@ A cool near-neutral ground with three judgement hues held at text weight, plus a
 faint fields for the rare moment a judgement needs a background.
 
 ### Primary
-- **Ink** — the near-black cool navy that carries all primary text, the active nav underline, the
-  filled bars in the load charts, and, inverted, every primary button and the running-session bar.
-  It is the closest thing this system has to a brand colour, and it is deliberately not a hue.
+- **Ink** — the near-black cool navy that carries all primary text, the underline of the selected
+  status filter, the border of the selected theme, the filled bars in the load charts, and,
+  inverted, every primary button and the running-session bar. It is the closest thing Verdetto has
+  to a brand colour, and it is deliberately not a hue.
+- **Accent** — the world's identity colour, equal to `ink` in Verdetto. It draws one mark, the
+  active nav item's bottom border. It never colours a word and never fills a surface.
 - **Inverse Ground / Inverse Ink** — the same pair flipped. Used only by the primary button, the
-  selected theme-toggle segment, and the running-session bar, so an inverted surface always means
+  selected mode-toggle segment, and the running-session bar, so an inverted surface always means
   "this is the action" or "this is live right now".
 
 ### Secondary
@@ -213,16 +272,20 @@ Fields never appear on their own as decoration.
 - **Line / Line Strong** — the 1px dividers that do all the structural work, the input border, the
   scrollbar thumb, and the neutral column in the six-month chart. `line-strong` is also the hover
   border on an input.
-- **Ink Muted** — supporting prose, labels, metadata, placeholders. It clears 4.5:1 on both `ground`
-  and `panel` in both themes.
-- **Focus** — a blue reserved exclusively for the focus ring, the caret, and the focused input
-  border. It is not a judgement colour and never carries meaning.
+- **Ink Muted** — supporting prose, labels, metadata, placeholders. It clears 4.5:1 on
+  `ground`, `panel` and `sunken` in every world, light and dark.
+- **Focus** — a blue for the focus ring, the caret, and the focused input border, and for nothing
+  else. It is not a judgement colour and never carries meaning. In Erg the accent is the same blue:
+  the two tokens stay separate, each with its own job. In the running-session bar the ring takes
+  `inverse-ink`, because on the inverted ground the focus colour falls below 3:1 in every look but
+  Verdetto's light one.
 
 ### Named Rules
 
 **The Judgement-Only Rule.** Colour in this interface means exactly one thing: how something stands.
 Green on track, amber wants attention, red behind. If a colour is not answering that question, it is
-`ink`, `ink-muted`, or a rule.
+`ink`, `ink-muted`, a rule, `focus`, or `accent` on a mark that names the world — never on a word,
+never as a fill.
 
 **The Muted Floor Rule.** `ink-muted` is the lightest colour any text may take. There is no
 `text-faint` token and none may be added. Anything lighter (`line`, `line-strong`) may draw a rule
@@ -239,8 +302,10 @@ instead of fading one; a faded ink is how unreadable text gets shipped.
 
 ## Typography
 
-**Display / Body Font:** Literata (with Georgia, Times New Roman, serif)
-**Label / Figure Font:** JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace)
+**Display Font:** the world's; in Verdetto Literata (with Georgia, Times New Roman, serif)
+**Body Font:** Literata (with Georgia, Times New Roman, serif), in every world
+**Label Font:** the world's; in Verdetto JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace)
+**Figure Font:** JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in every world
 
 **Character:** Literata is drawn for extended screen reading, which is exactly what a verdict
 paragraph is, and it holds its colour at 44px without turning into a magazine masthead. JetBrains
@@ -248,24 +313,31 @@ Mono, with tabular figures forced on, keeps columns of durations comparable down
 faces do not split by size; they split by **register**.
 
 ### Hierarchy
+The verdict's and the labels' values are Verdetto's: they are the tokens a world may change.
+
 - **Display** (600, 2.75rem / 3.1rem, -0.024em): the home verdict at `sm` and up. One per screen.
 - **Headline** (600, 2.125rem / 2.5rem, -0.021em): the verdict on every other screen, the home
-  verdict below `sm`, and the auth wall's greeting.
+  verdict below `sm`, the auth wall's greeting, and the task page's "not found" heading.
 - **Title** (400, 1.5rem / 1.9rem, -0.011em): dialog titles and the task detail `<h1>`.
 - **Lead** (400, 1.25rem / 1.75rem): a decision row's label; the running elapsed clock, in mono.
 - **Body** (400, 1.0625rem / 1.7rem): the verdict paragraph, capped at 68ch. The only real body copy.
 - **Body Small** (400, 0.9375rem / 1.55rem): input text, error notes, in-row prose.
 - **Small** (0.8125rem / 1.25rem): mono selects, date inputs, tag readouts.
-- **Figure** (mono, 500, 0.75rem / 1.1rem, tabular): every duration, count, date, button label, nav
-  item, metadata line.
-- **Label** (mono, 0.6875rem / 1rem, +0.08em, uppercase): section headings above a list, field
-  labels, status chips. The wordmark uses the same size at +0.2em.
+- **Figure** (mono, 500, 0.75rem / 1.1rem, tabular): every duration, count, date and data value in a
+  metadata line.
+- **Control** (label face, 0.75rem / 1.1rem, 500 on a button and on the active nav item): button
+  labels, nav items, quiet links, the dateline, hints beside a heading.
+- **Label** (label face, 0.6875rem / 1rem, +0.05em, uppercase): section headings above a list, field
+  labels, status chips. The wordmark is a control at the same size, uppercase at +0.2em.
 
 ### Named Rules
 
 **The Two Registers Rule.** Literata is the voice; JetBrains Mono is the instrument. A duration,
-count, date, time, status code or control label is mono. A word is serif. Setting a word like "oggi"
-in mono is monospace as costume.
+count, date or time is always JetBrains Mono, in every world, and so are a data value and the
+person's own words set as data (a `#tag`, the step a log entry belongs to). A label or a control
+takes the world's label face, which in Verdetto is JetBrains Mono: it is set with `cs-label` or
+`cs-control`, never with `font-mono`, the class of a figure. A word in a sentence is serif. Setting
+a word like "oggi" in mono is monospace as costume.
 
 **The Split Quantity Rule.** A counted quantity splits: the digit is mono, the noun is prose
 ("**3** cose scadute"). `countRuns()` in `src/lib/verdicts.ts` enforces this, and every counted
@@ -283,9 +355,9 @@ coloured heading. The stop is `aria-hidden` because it is a visual reading, not 
 
 A single centred column, no grid framework. Three container widths are in use and each means
 something: **6xl (72rem)** for screens whose content is lists that benefit from width (Oggi, Task,
-task detail, and the app chrome); **4xl (56rem)** for the reading screens (Timeline, Report); **lg
-(32rem)** for the auth wall. Gutters are `px-6` (24px) at every width, and page bodies open with
-`py-10` (40px).
+task detail, and the app chrome); **4xl (56rem)** for the reading screens (Timeline, Report) and the
+settings; **lg (32rem)** for the auth wall. Gutters are `px-6` (24px) at every width, and page
+bodies open with `py-10` (40px).
 
 The vertical rhythm is coarse and consistent: 48px between chapters of a screen, 40px between the
 verdict block and the first section, 16px between a heading and its list, 4–12px between a label and
@@ -296,9 +368,11 @@ as a ruled table without a table's chrome. Row hover is a `sunken` wash across t
 
 Responsive behaviour uses one breakpoint, 640px, and only for real reflows: the verdict steps from
 2.125rem to 2.75rem on the home screen; a decision row's metadata drops beneath its title below the
-breakpoint; the header nav takes a full row and scrolls horizontally rather than wrapping into a
-column one line per link tall; the user's email is hidden. There is no mobile-only navigation
-pattern and no hamburger — the same six links are always present.
+breakpoint; the theme options go from two columns to one; in the header the user's email is hidden
+and the word «Impostazioni» becomes an icon. The header does not reflow: it is two rows at every
+width, 87px in all, and the nav scrolls horizontally in the lower one rather than wrapping into a
+column one line per link tall. There is no mobile-only navigation pattern and no hamburger — the
+same six links are always present.
 
 The verdict paragraph is capped at 68ch, inside the 65–75ch reading band. Nothing else in the app is
 measure-capped, because nothing else is prose at length.
@@ -330,7 +404,7 @@ else in this interface would be a card, and there are no cards.
 
 **The Inversion Rule.** When something must dominate the screen it inverts (`inverse-ground` on
 `inverse-ink`) rather than lifting. That is how the primary button, the live session bar, and the
-selected theme segment all read as foreground without a single pixel of blur.
+selected mode segment all read as foreground without a single pixel of blur.
 
 ## Shapes
 
@@ -340,19 +414,22 @@ takes a 2px radius so it does not read as a hard box on inline text; the live-se
 the pending spinner are circles by nature; the scrollbar thumb is a pill so it does not collide
 visually with the square UI it scrolls.
 
-Borders are always 1px and always a neutral (`line` at rest, `line-strong` for emphasis or hover,
-`focus` when focused, `bad` on a destructive or error surface). The active nav item is marked by a
-2px bottom border in `ink` — the only 2px border in the system.
+Borders are 1px and a neutral (`line` at rest, `line-strong` for emphasis or hover,
+`focus` when focused, `bad` on a destructive or error surface). Three marks of a selection are 2px:
+the active nav item's bottom border, in `accent`; the selected status filter's bottom border on the
+task list, in `ink`; and the selected theme's border, in `ink`, all round. There are no others.
 
 Iconography is drawn SVG on a 12px or 16px viewBox with `currentColor` strokes at 1.25–1.5px: the
-four status glyphs (empty square, half-filled, solid, crossed), the three theme icons, and the
-dialog close. Icons are geometric and stroke-based; nothing is filled for decoration, and no icon
-font or glyph character stands in for one.
+four status glyphs (empty square, half-filled, solid, crossed), the three mode icons, the settings
+icon that stands in for its word below 640px, and the dialog close. Icons are geometric and
+stroke-based; nothing is filled for decoration, and no icon font or glyph character stands in for
+one.
 
 ## Components
 
 ### Buttons
-- **Shape:** square (0 radius), minimum height 2.5rem, `px-4 py-2`, mono label at 0.75rem/500.
+- **Shape:** square (0 radius), minimum height 2.5rem, `px-4 py-2`, label in the world's label
+  face at 0.75rem/500.
 - **Primary:** inverted — `inverse-ground` fill, `inverse-ink` label. Hover drops to 90% opacity.
   Never a hue.
 - **Secondary (default):** transparent on `panel` with a 1px `line-strong` border and `ink` label;
@@ -364,24 +441,25 @@ font or glyph character stands in for one.
   Disabled is 50% opacity with `cursor-not-allowed`.
 
 ### Chips
-- **Status chip:** a drawn glyph plus a mono uppercase label at 0.6875rem/+0.08em, tinted with the
-  status colour. No background, no border, no pill. The glyph carries the status independently of
-  colour, so it survives greyscale and colour blindness.
+- **Status chip:** a drawn glyph plus an uppercase label in the label face at 0.6875rem/+0.05em,
+  tinted with the status colour. No background, no border, no pill. The glyph carries the status
+  independently of colour, so it survives greyscale and colour blindness.
 - **Tag:** `#tag` in mono at 0.75rem, `ink-muted`, no container. Tags are the user's own vocabulary
   and are never restyled by meaning. Overflow renders as `+N` in the same style.
 
 ### Cards / Containers
 There are none. Regions are sections separated by a bottom rule in `line` and by vertical rhythm.
 Lists are ruled top and per-row. The only bounded surfaces in the build are the header (`panel` with
-a bottom rule), the dialog, and the error note.
+a bottom rule), the dialog, the error note, and the theme options of the settings page: `panel` with
+a border because each one is a radio button, not a card that holds content.
 
 ### Inputs / Fields
 - **Style:** full-width, `panel` fill, 1px `line` border, square, `px-3 py-2.5`, body-small serif.
   Selects and date inputs switch to mono at 0.8125rem, because their values are data.
 - **Label:** always rendered by `Field`, which generates the id and wires `htmlFor`/`id` itself, so
-  a control cannot ship with a label that is merely adjacent. Mono uppercase micro in `ink-muted`; a
-  required field appends a `bad` asterisk. An optional hint sits below in serif tiny, wired through
-  `aria-describedby`.
+  a control cannot ship with a label that is merely adjacent. Uppercase micro in the label face, in
+  `ink-muted`; a required field appends a `bad` asterisk. An optional hint sits below in serif tiny,
+  wired through `aria-describedby`.
 - **Hover / Focus:** border moves to `line-strong` on hover and `focus` on focus; the global
   `:focus-visible` ring is a 2px `focus` outline at 2px offset, and the caret is `focus`.
 - **Placeholder:** `ink-muted` at full opacity.
@@ -402,7 +480,8 @@ than `bad` because nothing is wrong; it is a condition to know about before tryi
 failure. It lives in the chrome for the same reason the session bar does: it is true of the whole
 application, not of whichever screen is open. While it shows, the screens below it render no write
 controls at all rather than disabled ones — except where disabling carries the meaning better, as a
-step's status menu does, because its value is information worth reading.
+step's status menu does, because its value is information worth reading. The mode and the theme can
+still be chosen: the choice stays on the device and writes nothing to the account.
 
 ### Review Row (Cattura)
 A ruled row that is also a form: a checkbox, then the proposed value in an editable control rather
@@ -419,40 +498,76 @@ A ruled list of fieldsets, one per question, shown only when the model asks befo
 legend is the question at body size with its mono number; under it, in `ink-muted`, one clause on
 what the answer changes, so no question reads as idle. The answers are native radios or checkboxes
 at 1rem with `accent-ink` and a visible serif label; a question that takes several answers says so
-in a mono line, because round or square boxes are not a sentence. The last option is always «Altro,
-lo scrivo io», which opens a text input beneath it. Nothing here is required: a question with
-anything ticked grows a mono «Togli la risposta» link, because a radio cannot be unticked and
-leaving a question alone is a promise the screen makes. When the questions arrive, focus moves to
-their heading.
-The primary action is held until one answer exists and a sentence beneath it says so; the secondary
-skips the questions, the quiet one goes back to the notes, which stay locked while questions are
-open — the answers are about that text — with a sentence under them saying so and what going back
-costs.
+in a line in the label face, because round or square boxes are not a sentence. The last option is
+always «Altro, lo scrivo io», which opens a text input beneath it. Nothing here is required: a
+question with anything ticked grows a «Togli la risposta» link in the label face, because a radio
+cannot be unticked and leaving a question alone is a promise the screen makes. When the questions
+arrive, focus moves to their heading. The primary action is held until one answer exists and a
+sentence beneath it says so; the secondary skips the questions, the quiet one goes back to the
+notes, which stay locked while questions are open — the answers are about that text — with a
+sentence under them saying so and what going back costs.
 
 ### Navigation
-Six permanent links in mono at 0.75rem inside a `panel` header with a bottom rule. The active item
-carries `aria-current="page"`, a 2px `ink` bottom border and medium weight; inactive items are
-`ink-muted` with a transparent border and raise to `ink` on hover. Below 640px the nav takes a full
-row of its own and scrolls horizontally. The wordmark is mono micro uppercase at +0.2em.
+A `panel` header with a bottom rule, in two rows at every width (87px in all). The upper row neither
+wraps nor scrolls: the wordmark at the left (label face, micro, uppercase at +0.2em), then at the
+right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
+that shortens, and it is hidden below 640px; «Impostazioni» is not one of the nav links, and below
+640px it is a 16px drawn icon in a 2rem square that keeps the word for assistive technology.
+
+The lower row is the nav: six permanent links in the label face at 0.75rem, 40px tall. The active
+item carries `aria-current="page"`, a 2px `accent` bottom border and medium weight in `ink`;
+inactive items are `ink-muted` with a transparent border and raise to `ink` on hover. Where the
+links do not fit, the row scrolls sideways inside itself with no scrollbar, and a link reached with
+the keyboard is scrolled wholly into view, focus ring included. On the settings page no nav link is
+active: «Impostazioni» carries `aria-current` and medium weight, with no border.
+
+### Mode Toggle
+Three segments in one 1px `line` box — system, light, dark — named «Modalità». They behave as radio
+buttons: one stop for Tab, then the arrows, which move and choose at once. The selected segment is
+inverted; the others are `ink-muted` and raise to `ink`. In the header each is an icon in a 2rem
+square with the name on the control; on the settings page the same toggle shows «Sistema», «Chiaro»
+and «Scuro» beside the icons.
+
+### Settings Page and Theme Picker
+Verdict first, like every screen: the sentence names the theme and the mode in use, the paragraph
+says where each is kept. Two ruled sections follow, «Modalità» with the hint «questo dispositivo»
+and «Tema» with «il tuo account» — «questo dispositivo» for the read-only account, whose choice stays
+there.
+
+The picker is a radio group with one option per world, in two columns from 640px and one below. An
+option is a `panel` button holding two 2.75rem preview strips, light above dark, then the name in
+serif lead and one line in serif tiny. Each strip is drawn with that world's own tokens whatever is
+on screen around it: its `ground`, the letters «Aa» in `ink`, a `line-strong` rule, and three 8px
+squares in green, amber and red. An option at rest has a 1px `line` border, `line-strong` on hover;
+the selected one a 2px `ink` border, and its padding gives the pixel back so nothing moves.
+
+The group is one Tab stop and the arrows choose, as in the mode toggle. A choice is on screen at
+once and saved after, and the options are **never disabled while the save is going**: a disabled one
+would drop the focus and with it the next arrow key. The page claims only what is true of the save:
+nothing while it is going, a line of prose when it is still unconfirmed after twenty seconds, and an
+error note with «Riprova» when it is refused, with the chosen theme left on screen.
 
 ### Dialog
-`role="dialog"` with `aria-modal`, labelled by its title and described by its optional line. An ink
-backdrop at 40%, a `panel` surface with a 1px `line` border and `shadow-panel`, capped at
-`calc(100dvh - 3rem)` with an internally scrolling body so a long form stays reachable on a short
-viewport. Focus is trapped on Tab, moved to the first focusable on open, and restored to the opener
-on close; the page behind is scroll-locked. Header, body and footer are separated by 1px rules. When
-the form holds unsaved edits, **every** dismissal — Escape, backdrop, close button — routes through
-the same amber confirmation band, offering both answers explicitly ("Scarta le modifiche" /
-"Continua a modificare").
+`role="dialog"` with `aria-modal`, labelled by its title and described by its optional line. A
+`panel` surface with a 1px `line` border and `shadow-panel`, capped at `calc(100dvh - 3rem)` with an
+internally scrolling body so a long form stays reachable on a short viewport. Focus is trapped on
+Tab, moved to the first focusable on open, and restored to the opener on close; the page behind is
+scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it visible: ink at 40% in the
+light, black at 60% in the dark, where ink is a light colour. Header, body and footer are
+separated by 1px rules. When the form holds unsaved edits, **every** dismissal — Escape, backdrop,
+close button — routes through the same amber confirmation band, offering both answers explicitly
+("Scarta le modifiche" / "Continua a modificare").
 
 ### Verdict Block (signature)
-The opening of every screen and the component the system is named for. A mono tiny dateline; then
-the sentence at headline or display size in `ink`, capped at 68ch, with its final full stop alone
-taking the judgement colour; then the supporting paragraph at 68ch in `ink-muted`, assembled from
-typed runs. A run is `text` (serif prose), `figure` (a number, duration, percentage or tag in mono,
-optionally judgement-coloured) or `emphasis` (a judged *word*, serif, judgement-coloured). The block
-closes with a bottom rule in `line` and may carry one primary action beneath it. It is the page's
-`<h1>` unless something else already names the page.
+The opening of every screen and the component the system is named for. A tiny dateline in the label
+face; then the sentence at headline or display size in `ink`, capped at 68ch, with its final full
+stop alone taking the judgement colour; then the supporting paragraph at 68ch in `ink-muted`,
+assembled from typed runs. A run is `text` (serif prose), `figure` (a number, duration, percentage
+or tag in mono, optionally judgement-coloured) or `emphasis` (a judged *word*, serif,
+judgement-coloured). The block closes with a bottom rule in `line` and may carry one primary action
+beneath it. It is the page's `<h1>` unless something else already names the page. A `gap` is
+the room of a sentence that is not being said just now, invisible and unread, so that what is below
+does not move under the pointer: the settings page uses it while a choice of theme is being saved.
 
 ### Running Session Bar (signature)
 A full-bleed inverted bar in the app chrome, above every page's dateline. A pulsing `good` dot, the
@@ -472,8 +587,10 @@ in the same place.
 
 ### Do:
 - **Do** open every screen with the verdict block: dateline, one sentence, one 68ch paragraph.
-- **Do** set every duration, count, date, time, status code and control label in JetBrains Mono, and
-  mark it `data-numeric` so tabular figures apply.
+- **Do** set every duration, count, date and time in JetBrains Mono, and mark it `data-numeric` so
+  tabular figures apply.
+- **Do** set every label with `cs-label` and every control, link or hint with `cs-control`, so it
+  takes the world's label face.
 - **Do** split a counted quantity through `countRuns()` — mono digit, serif noun.
 - **Do** keep all text at `ink` or `ink-muted`; use `line` / `line-strong` for rules only.
 - **Do** draw magnitude as a filled `ink` bar on a `sunken` track, or as column height.
@@ -482,8 +599,8 @@ in the same place.
 - **Do** pass `pending` to every button that fires an async write; it disables, announces
   `aria-busy`, and shows a spinner.
 - **Do** pair every status colour with its drawn glyph, so status survives greyscale.
-- **Do** ship both themes: any new token needs a value in `:root`, in `:root[data-theme="dark"]`,
-  and in the `prefers-color-scheme` block.
+- **Do** ship every world in light and dark: any new colour token needs a value in each world's two
+  blocks, and `npm run test:themes` fails without it.
 - **Do** divide regions with 1px `line` rules and vertical rhythm.
 - **Do** draw every icon as inline SVG on `currentColor`.
 
@@ -491,6 +608,8 @@ in the same place.
 - **Don't** add a text colour lighter than `ink-muted`, and don't add a `text-faint` token.
 - **Don't** use colour to encode quantity; no heat ramps, no graduated greens.
 - **Don't** set prose words in the mono face — `figure` is a number, never a word.
+- **Don't** set a label or a control in `font-mono`; that class belongs to figures and data.
+- **Don't** put `accent` on a word or a fill; it marks, and today it marks only the active nav item.
 - **Don't** introduce cards or nested containers; nothing gets a border *and* a fill *and* a shadow.
 - **Don't** colour the primary action. It is ink, inverted; a hue there spends the judgement signal.
 - **Don't** apply `shadow-panel` to anything but the dialog.

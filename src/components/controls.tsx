@@ -43,7 +43,7 @@ export const Field = ({ label, hint, required, labelHidden = false, children }: 
       <label
         htmlFor={id}
         className={
-          labelHidden ? "sr-only" : "font-mono text-micro uppercase tracking-wider text-ink-muted"
+          labelHidden ? "sr-only" : "cs-label text-ink-muted"
         }
       >
         {label}
@@ -63,23 +63,29 @@ const controlClasses =
   "w-full border border-line bg-panel px-3 py-2.5 font-prose text-base text-ink transition-colors placeholder:text-ink-muted hover:border-line-strong focus:border-focus";
 
 export const TextInput = (props: InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...props} className={`${controlClasses} ${props.className ?? ""}`} />
+  <input {...props} data-cs="field" className={`${controlClasses} ${props.className ?? ""}`} />
 );
 
 export const TextArea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea {...props} className={`${controlClasses} resize-y ${props.className ?? ""}`} />
+  <textarea {...props} data-cs="field" className={`${controlClasses} resize-y ${props.className ?? ""}`} />
 );
 
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select
     {...props}
+    data-cs="field"
     className={`${controlClasses} font-mono text-small ${props.className ?? ""}`}
   />
 );
 
 /** A date control. Values are plain `YYYY-MM-DD` day keys, in and out — see src/lib/dates.ts. */
 export const DateInput = (props: InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...props} type="date" className={`${controlClasses} font-mono text-small ${props.className ?? ""}`} />
+  <input
+    {...props}
+    type="date"
+    data-cs="field"
+    className={`${controlClasses} font-mono text-small ${props.className ?? ""}`}
+  />
 );
 
 // ─── Button ──────────────────────────────────────────────────────────────────
@@ -121,13 +127,15 @@ export const Button = ({
 }: ButtonProps) => (
   <button
     {...rest}
+    data-cs="button"
+    data-variant={variant}
     type={type}
     form={form}
     onClick={onClick}
     // `pending` disables as well as announces: a live button during a write is how duplicates happen.
     disabled={disabled || pending}
     aria-busy={pending || undefined}
-    className={`inline-flex min-h-[2.5rem] items-center justify-center gap-2 px-4 py-2 font-mono text-tiny font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+    className={`inline-flex min-h-[2.5rem] items-center justify-center gap-2 px-4 py-2 cs-control text-tiny font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
   >
     {pending ? (
       <>
@@ -184,7 +192,7 @@ const StatusGlyph = ({ status }: { status: TaskStatus }) => (
 
 export const StatusChip = ({ status }: { status: TaskStatus }) => (
   <span
-    className={`inline-flex items-center gap-1.5 font-mono text-micro uppercase tracking-wider ${STATUS_TONE[status]}`}
+    className={`inline-flex items-center gap-1.5 cs-label ${STATUS_TONE[status]}`}
   >
     <StatusGlyph status={status} />
     {TASK_STATUS_LABELS[status]}
@@ -200,13 +208,13 @@ export const StatusChip = ({ status }: { status: TaskStatus }) => (
  * the user finds out later, or never. Every write path in the UI renders one of these.
  */
 export const ErrorNote = ({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) => (
-  <div role="alert" className="border border-bad bg-bad-field px-4 py-3">
+  <div role="alert" data-cs="note" className="border border-bad bg-bad-field px-4 py-3">
     <p className="font-prose text-base text-ink">{children}</p>
     {onRetry ? (
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 font-mono text-tiny font-medium text-ink underline underline-offset-4"
+        className="mt-2 cs-control text-tiny font-medium text-ink underline underline-offset-4"
       >
         Riprova
       </button>

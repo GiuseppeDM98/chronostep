@@ -121,7 +121,7 @@ const TimelinePage = () => {
         ) : null}
 
         {!isHydrated ? (
-          <p className="font-mono text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
+          <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
           <>
             <Verdict verdict={verdict}>
@@ -182,11 +182,11 @@ const TimelinePage = () => {
 
             <div className="mt-10 flex flex-col gap-10">
               {groups.map((group) => (
-                <section key={group.dayKey} aria-labelledby={`giorno-${group.dayKey}`}>
+                <section data-cs="section" key={group.dayKey} aria-labelledby={`giorno-${group.dayKey}`}>
                   <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
                     <h2
                       id={`giorno-${group.dayKey}`}
-                      className="font-mono text-micro uppercase tracking-wider text-ink-muted"
+                      className="cs-label text-ink-muted"
                     >
                       {formatDayKey(group.dayKey, {
                         weekday: "long",
@@ -240,7 +240,7 @@ const TimelinePage = () => {
                                 {/* Back into the Insights drilldown, filtered by this log's first tag. */}
                                 <Link
                                   href={`/insights?tag=${encodeURIComponent(log.tags[0])}`}
-                                  className="font-mono text-micro uppercase tracking-wider text-ink-muted no-underline hover:text-ink"
+                                  className="cs-label text-ink-muted no-underline hover:text-ink"
                                 >
                                   Vedi in Insights
                                 </Link>

@@ -1,18 +1,23 @@
 /**
- * Three-state theme control: system, light, dark.
+ * Three-state control of the mode: system, light, dark.
  *
  * A two-state toggle would silently discard "follow the OS", which is the state most people are
  * actually in and the one this app defaults to. The current mode is announced through
  * `aria-checked` on radio semantics rather than through the icon alone.
+ *
+ * It says «Modalità» and not «Tema»: a theme is a world, chosen in the settings (WorldPicker).
  */
 "use client";
 
+import { useRadioGroup } from "../hooks/useRadioGroup";
 import { useTheme, type ThemePreference } from "../hooks/useTheme";
 
-const OPTIONS: Array<{ value: ThemePreference; label: string; icon: JSX.Element }> = [
+/** `word` is what the labelled form shows; `label` names the icon where it stands alone. */
+const OPTIONS: Array<{ value: ThemePreference; label: string; word: string; icon: JSX.Element }> = [
   {
     value: "system",
     label: "Segui il sistema",
+    word: "Sistema",
     icon: (
       <>
         <rect x="2.5" y="3.5" width="11" height="8" rx="1" fill="none" stroke="currentColor" strokeWidth="1.25" />
@@ -23,6 +28,7 @@ const OPTIONS: Array<{ value: ThemePreference; label: string; icon: JSX.Element 
   {
     value: "light",
     label: "Chiaro",
+    word: "Chiaro",
     icon: (
       <>
         <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.25" />
@@ -38,6 +44,7 @@ const OPTIONS: Array<{ value: ThemePreference; label: string; icon: JSX.Element 
   {
     value: "dark",
     label: "Scuro",
+    word: "Scuro",
     icon: (
       <path
         d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"
@@ -50,29 +57,35 @@ const OPTIONS: Array<{ value: ThemePreference; label: string; icon: JSX.Element 
   },
 ];
 
-const ThemeToggle = () => {
+const VALUES = OPTIONS.map((option) => option.value);
+
+/** @param labelled - Shows each option's word beside its icon, for a page with room for it. */
+const ThemeToggle = ({ labelled = false }: { labelled?: boolean }) => {
   const { preference, setPreference } = useTheme();
+  const radio = useRadioGroup(VALUES, preference, setPreference);
 
   return (
-    <div role="radiogroup" aria-label="Tema" className="flex items-center border border-line">
+    <div role="radiogroup" aria-label="Modalità" className="flex shrink-0 items-center border border-line">
       {OPTIONS.map((option) => {
         const selected = preference === option.value;
         return (
           <button
             key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={option.label}
-            title={option.label}
-            onClick={() => setPreference(option.value)}
-            className={`grid h-8 w-8 place-items-center transition-colors ${
+            {...radio(option.value)}
+            aria-label={labelled ? undefined : option.label}
+            title={labelled ? undefined : option.label}
+            className={`transition-colors ${
+              labelled
+                ? "cs-control inline-flex h-8 items-center gap-1.5 px-3 text-tiny"
+                : "grid h-8 w-8 place-items-center"
+            } ${
               selected ? "bg-inverse-ground text-inverse-ink" : "text-ink-muted hover:text-ink"
             }`}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
               {option.icon}
             </svg>
+            {labelled ? option.word : null}
           </button>
         );
       })}

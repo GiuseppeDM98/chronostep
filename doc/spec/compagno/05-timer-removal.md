@@ -246,8 +246,10 @@ longer carries «Ferma e registra».
   spinner alone), the Read-Only Band (directly under the header; in the chrome because it is true of
   the whole application). `.impeccable/design.json` follows: the component «Running Session Bar»,
   «The Chrome-Above Rule», the `lead` purpose, «The Inversion Rule».
-- **CLAUDE.md**: «Latest» is rewritten for this session, so its title («a stopped session is saved
-  once»), «The session bar» and the «stops a session there» of «Next» go. «High-level architecture»:
+- **`doc/guide/cattura-e-sessione.md`**: «The session bar» goes, with «his first stop of a session» in
+  the last entry and the session in the title; «The store» stays. The file keeps
+  its name: spec 09 empties and deletes it.
+- **CLAUDE.md**: «Latest» is rewritten for this session. «High-level architecture»:
   `AppShell` loses the running-session bar. «Stopping the timer is two steps» goes from Load-bearing
   decisions. Main modules: the `useTimer` row, `formatElapsed` in the row of `dates.ts`,
   `sessionLogId` in that of `readLedger.ts`. Known risks: the eight session entries; the end of the

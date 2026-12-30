@@ -72,9 +72,17 @@ export interface WorkLog {
   durationMinutes?: number;
 }
 
+/** What an account has chosen about the app itself. One document per account: its id is the uid. */
+export interface UserSettings {
+  userId: EntityId;
+  /** A WorldId. Kept as a string: a newer build may have written a world this one does not know. */
+  world?: string;
+  updatedAt: IsoDateTimeString;
+}
+
 /**
- * Complete snapshot of all user data for client-side state management.
- * Used by useTaskStore to cache the entire dataset in memory.
+ * Every task, step and work log of the account, held in memory by useTaskStore.
+ * The account's settings are not here: useSettings reads and keeps them.
  */
 export type TaskStoreSnapshot = {
   tasks: Task[];

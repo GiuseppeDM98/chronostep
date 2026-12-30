@@ -29,6 +29,13 @@ const FIGURE_TONE: Record<Sentiment, string> = {
 
 const RunSpan = ({ run }: { run: Run }) => {
   if (run.kind === "text") return <>{run.text}</>;
+  if (run.kind === "gap") {
+    return (
+      <span aria-hidden="true" className="invisible">
+        {run.text}
+      </span>
+    );
+  }
   // Prose that carries judgement stays in the prose face and takes only the colour. Setting a word
   // like "oggi" in the mono face would be monospace as costume.
   if (run.kind === "emphasis") {
@@ -74,13 +81,12 @@ const Verdict = ({
   const Heading = headingAs;
 
   return (
-    <section className="border-b border-line pb-8">
-      {dateline ? <div className="font-mono text-tiny text-ink-muted">{dateline}</div> : null}
+    <section data-cs="verdict" data-size={size} className="border-b border-line pb-8">
+      {dateline ? <div data-cs="dateline" className="cs-control text-tiny text-ink-muted">{dateline}</div> : null}
 
       <Heading
-        className={`mt-3 max-w-measure font-prose font-semibold text-ink ${
-          size === "large" ? "text-verdict sm:text-verdict-lg" : "text-verdict"
-        }`}
+        data-size={size}
+        className="mt-3 cs-verdict text-ink"
       >
         {body}
         {endsWithStop ? (

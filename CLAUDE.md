@@ -13,105 +13,23 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2026-12-25. Cattura asks before it proposes, dates and priority are read the way the
-owner meant them, a failed identity check is no longer reported as a refusal, one account's screen
-is kept from the next, and a stopped session is saved once.** In production since 2026-12-25
-(merge `968fb57`): Vercel reported the deploy done, the site answers, `/api/ai/capture` answers 401
-without a token, and the published bundle carries the new screens' sentences. Nobody has signed
-in there since: the first use by the owner is the first run against real Firebase.
+**Latest — 2026-12-30. The app has themes: a settings page to choose one, kept on the account, and
+a header of two rows.** Not in production yet: `firebase deploy --only firestore:rules` comes first
+(`doc/spec/compagno/README.md`, «State»).
 
-- **Earlier the same day** (merge `6ea594b`): writes work again, Cattura runs on
-  `claude-opus-5-6`, account refusals have their own sentences, dependencies at 0 advisories
-  (`doc/guide/dipendenze.md`). The owner tried Cattura there the same day: the proposal arrived.
-  What that trial showed missing is this session's work.
-- **One round of questions, only when the notes need it.** The model answers either with a plan or
-  with up to four questions, each with ready answers and a free one; the answers travel back with
-  the same notes and the second reply is never questions: a plan, or an error that leaves the
-  answers in place. See «Load-bearing decisions» below and
-  `src/lib/aiInterview.ts`.
-- **Dates and priority.** A bare day («il 12») is the next such day for something to do and the
-  most recent one for work already done; an end date given as expected is set on the task and
-  flagged as an estimate, and the day work starts on is never taken for its deadline; a date that belongs to one piece of the work goes on that step, and the
-  review now shows and edits a step's date. Priority is the one field the model judges rather than
-  reads. These are prompt rules (`src/lib/aiPrompt.ts`): `test:capture` holds that they are
-  written, and only a call to the real model shows what it does with them.
-- **The step rows of the review were unreadable** — the status menu took the whole row and left the
-  title a few pixels wide. Fixed in `CaptureReview.tsx`; the comment there says why it happened.
-- **A check that failed is not an answer** (`src/lib/aiAccess.ts`): the route answers 503 with its
-  own sentence when it cannot verify a token — Google down, slow, cut off halfway, or refusing the
-  API key — and the screen remembers only a real answer: a 403, or a readable 2xx.
-- **What is on screen belongs to the account that put it there.** A page outlives a sign-out, so
-  when a *different* account signs in in the same tab: every page is mounted again
-  (`src/components/AccountBoundary.tsx`) — a search, a draft, an open dialog, the capture
-  proposal, an action still pending; the tab goes to the home page, because the address names
-  things of the account before; and the store hands out only what was read for the account
-  signed in now (`belongsTo` in `useTaskStore`), also when that account's own read fails. The
-  task pages used to show one account's search and drafts to the next. The same account coming
-  back finds what it left; on the capture screen a request in flight is cancelled (`sameReader`)
-  and the outcome of a write still lands (`stillOwner`). A write is known above the pages from
-  its first moment (`createPending`): a capture page mounted for its account while it is going —
-  the owner went elsewhere and came back, or another account had the tab — says so, holds
-  «Leggi le note» and shows the outcome when it ends.
-- **A proposal cannot be written while the notes are being read again** — it could, and then
-  either the new proposal vanished unseen or the same work was proposed twice. A read that never
-  comes back is given up after 75 seconds with its own sentence; the answers given stay readable
-  beside the proposal made from them; and where an answer and the notes disagree the answer wins
-  and «Da sapere» says so (a prompt rule, seen once on the real model).
-- **The session bar** (`RunningSessionBar` in `AppShell.tsx`, `useTimer`). A stop is offered only
-  when the archive has been read and the session's task is in it — before, it saved the session
-  without the task's tags; the save in progress and its error live in the timer provider, because
-  the bar is mounted again with every page; a stop is one fact — its instant is stored with the
-  session (`stoppedAt`) and its log has an id made from the session (`sessionLogId`), so saved
-  again, after a reload or the morning after, it writes the same minutes into the same document,
-  and before a second save the server is asked whether the first arrived (`hasSessionLog`): if
-  it did, nothing is written again, and if it cannot be asked, nothing is written either; between the
-  stop and its save the session is *stopped, not yet saved* — the clock stands still, the button
-  reads «Salva la sessione», Oggi and the task page no longer say you are working (`isLive`),
-  and a save that fails leaves it so, with «Scarta sessione» beside it — offered also after
-  twenty seconds of a save that is still waiting; a session found stopped
-  when the app is opened is saved again without being asked, once; the session ends as soon as
-  the log is written, without waiting for the re-read; `clearTimer` is told which session it
-  ends; a save that fails reads the archive again, and a session whose task is gone can always
-  be discarded, after one more read, also when that task was the only one or was deleted from
-  another device; deleting a task ends its session after the delete, not before; after twenty
-  seconds on «Salvo…» the bar says the save is not confirmed yet and may be waiting for the
-  connection; and a session is
-  shown only to its own account.
-- **The store** (`useTaskStore`). Every read asks the server (`getDocsFromServer`,
-  `getDocFromServer`): the cache answers a read it cannot make with nothing, and nothing looked
-  like an empty account. The re-read after a write no longer fails the write — it is tried twice
-  and then left to `loadError`, which every page shows; that holds for Cattura too, where it used
-  to read «Una parte non è stata scritta» over a plan that was all written, and for a step's
-  status, where the completion of what stands above it can no longer fail the save. Which read
-  may touch the screen is one rule, `settleRead` in
-  `src/lib/readLedger.ts`: the newest read to end decides the error, and no older read covers
-  newer data.
-- **The task list says the priority it is sorted by**, under the title.
-- **Cattura needs 30-day data retention** on the Anthropic organization and answers 400 without it.
-  A reply is read only when it finished (`readPlanReply`); the route gives up on Claude after 50
-  seconds (`withDeadline`) and on the identity check after 8, both inside Vercel's 60.
-- **Open**: nobody has measured how long a proposal takes for notes near the 8000-character limit;
-  the sentences for billing and spend cap are covered by tests on objects, and `describeApiError`
-  only by hand against a stand-in server, never by a real refusal from the API; whether the app
-  runs on Node 20 or 22 was not tried; whether the model asks too often or too rarely on the
-  owner's real notes is his to judge in use — the rule is number 13 of the system prompt. The
-  8 seconds of the identity check and the 50 of Claude leave 2 of Vercel's 60 and were never
-  measured there. A real Google outage (the 503) was only ever produced with a stand-in. The
-  browser's Back button can still lead one account to an address the account before had open:
-  it shows that account's own «not found», never the other's data. Known limits, not defects: a
-  capture with questions takes two of the thirty hourly calls; a step's date, which Cattura now
-  sets, is shown only by Oggi and the task page; with no connection the app shows an error and
-  «Riprova» rather than the last data it had.
-- **Next**: the owner tries Cattura in production on notes of his own, and stops a session there.
-- **Planned, 2026-12-25**: the series `doc/spec/compagno/` — nineteen specs, one session each,
-  in the order of its index: a choice of theme with three costumes, the timer removed, days
-  counted in working days, dated facts and worked days in place of timed hours, Cattura that
-  changes what exists from any screen, projects, a chart of a job's course, the jobs against
-  time, two rituals, recurring jobs and projects in Cattura. Nothing of it is in the code yet.
-  It was re-read the same day against the code, before the first implementation: 426 findings
-  taken into the specs, sixteen questions answered by the owner (D44–D59 in the index), spec 14
-  cut in two. The next step is `/implementa doc/spec/compagno/01-theme-system.md`. The pictures
-  of README.md moved from `docs/screenshots/` to `doc/screenshots/`: `doc/` is the one folder.
+- **Two choices, kept in two places.** Light, dark or the system's is the device's; the theme, a
+  *world* in the code, is the account's (`userSettings/<uid>`) and follows it to every device. How
+  it works, how to add one, the traps and the limits: `doc/guide/temi.md`.
+- **Two worlds**: Verdetto, the look the app always had, unchanged below the header but for the veil
+  a dialog now lays over the page; and Erg, for now only its colours.
+- **A label is no longer a figure.** Labels take `cs-label` and `cs-control`, the face of the world;
+  `font-mono` is for figures and the person's own words (AGENTS.md, DESIGN.md «Worlds»).
+- **Before this**, in production since 2026-12-25 (merge `968fb57`): Cattura asks before it
+  proposes, one account's screen is kept from the next, a stopped session is saved once. What was
+  settled then, and what nobody has measured: `doc/guide/cattura-e-sessione.md`. The owner's first
+  use of it in production is still to be heard of.
+- **Next**: the series `doc/spec/compagno/` — eighteen specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/02-erg.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -132,7 +50,10 @@ in there since: the first use by the owner is the first run against real Firebas
 - `TaskStoreProvider` mounts **once** at the root (`src/app/providers.tsx`). Pages consume it with
   `useTaskStore()`. Previously each page called the hook directly, which gave every route its own
   copy of the data and its own three Firestore reads.
-- `AppShell` is the chrome: auth wall, navigation, theme toggle, and the running-session bar.
+- `SettingsProvider` (`src/hooks/useSettings.tsx`) sits between the auth and the timer: it reads what
+  the account chose about the app and puts its theme on screen. Its writes do not pass through the
+  task store.
+- `AppShell` is the chrome: auth wall, navigation, light/dark toggle, and the running-session bar.
 - Firestore rules are the **only** boundary between two accounts' data.
 
 ## The design direction, in one line
@@ -230,7 +151,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 ## Main modules
 | Path | Responsibility |
 |---|---|
-| `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `nextDecisions` |
+| `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions` |
 | `src/lib/dates.ts` | Day keys, due dates, instants, formatting, `formatMinutes`, `formatElapsed` |
 | `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
@@ -240,7 +161,13 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/readLedger.ts` | `settleRead`: which of several reads of the archive may show its data and which its error; `sessionLogId`: the one document a stopped session is saved in |
 | `src/lib/aiReply.ts` | What the route makes of Claude's answer: `readPlanReply`, `describeRejection` for a refused request, and `withDeadline`, the one clock around the call |
 | `src/app/api/ai/capture/route.ts` | The only server route: token, allow list, frequency limit, Claude |
-| `src/hooks/useTaskStore.tsx` | All reads and writes, cascade deletes, auto-complete, `loadError`, `applyCapturePlan` |
+| `src/hooks/useTaskStore.tsx` | All reads and writes of tasks, steps and logs, cascade deletes, auto-complete, `loadError`, `applyCapturePlan` |
+| `src/lib/worlds.ts` | The themes: `WORLDS`, `WORLD_META`, the script that stamps the choice before paint, `worldAfterRead`, `whereWorldIsKept` |
+| `src/lib/colorMath.ts` | OKLCH to sRGB, WCAG contrast, distance between hues; used by `test:themes` |
+| `src/hooks/useTheme.tsx` | The mode and the world on screen, and their copy on the device |
+| `src/hooks/useRadioGroup.ts` | The keyboard of buttons that act as radios: one Tab stop, arrows, a held key counted once |
+| `src/hooks/useSettings.tsx` | The account's settings: the read at sign-in, `save`, `addToList` |
+| `src/components/WorldPicker.tsx` | The choice of a theme, and what its save has to say |
 | `src/hooks/useTimer.tsx` | The running session, localStorage, cross-tab sync |
 | `src/hooks/useAsyncAction.ts` | One async action at a time, with `pending` and a visible `error`; `isMounted()` for what an action does after it ends to things outside its page (a navigation) |
 | `src/hooks/useNow.ts` | A clock that moves, so a tab left open overnight is not stuck on yesterday |
@@ -254,15 +181,16 @@ See the README for the shapes. Every document carries `userId`. Timestamps are I
 dates are `YYYY-MM-DD`.
 
 ## Tests
-`npm test` runs five suites. Each was checked against a deliberately broken copy of the code it
+`npm test` runs six suites. Each was checked against a deliberately broken copy of the code it
 covers, to prove it is not vacuous.
 
 | Command | What it covers |
 |---|---|
-| `npm run test:rules` | 49 checks in the Firestore emulator: cross-account attacks, every real app flow (a session's log written twice under its own id included), field validation, and the demo account's read-only pairs |
+| `npm run test:rules` | 58 checks in the Firestore emulator: cross-account attacks, every real app flow (a session's log written twice under its own id included), field validation, the demo account's read-only pairs, and an account's settings |
 | `npm run test:dates` | 15 checks × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
+| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, and that a read is given up after a time |
 
 ## Local development against the emulators
@@ -270,7 +198,7 @@ covers, to prove it is not vacuous.
 npm run emulators   # Auth + Firestore
 npm run seed        # an account plus fixtures generated relative to today
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
-node scripts/screenshots.mjs   # captures every route × theme × width into .impeccable/review/
+node scripts/screenshots.mjs   # captures every route × light/dark × width, in one theme, into .impeccable/review/
 ```
 `src/lib/firebaseClient.ts` switches to the emulators on `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`.
 
@@ -279,7 +207,8 @@ Verbs are split, and `update` requires ownership of **both** the stored document
 one, plus an unchanged `userId` and `taskId`. A single OR-ed rule authorised an update by the
 incoming `userId` alone, which let anyone holding a document id (they travel in `/tasks/<id>` URLs)
 take over or destroy another account's data. `create` also verifies the referenced task is yours,
-and validates shape and size. `npm run test:rules` proves both halves.
+and validates shape and size. `userSettings` is the exception: one document per account named by its
+uid, its shape checked on update too, never deleted. `npm run test:rules` proves it all.
 
 ## Known risks and gaps
 - `useTaskStore` reads every document for the user on each refresh. Paginate before the data grows.

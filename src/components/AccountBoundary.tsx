@@ -15,8 +15,8 @@
  * A remount also settles what no page could settle for itself: a reply or a write that ends
  * after the change sets state on a component that is gone, so it can neither show the previous
  * account's result to the next one nor take something newer off the screen. What it does not
- * reach is anything kept above this component — the store, the timer — which answer for the
- * account themselves, and the address: a different account is taken to the home page, because
+ * reach is anything kept above this component — the store, the timer, the settings — which answer
+ * for the account themselves, and the address: a different account is taken to the home page, because
  * `/tasks/<an id>` or `?tag=<a tag>` names something of the account before. The browser's own
  * history is out of reach: Back can still lead to such an address, which then shows nothing of
  * that account but the name in it.

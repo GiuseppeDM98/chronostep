@@ -4,7 +4,9 @@
  * Requires the emulators seeded (npm run seed) and the dev server running against them:
  *   NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
  *
- * Signs in once, then walks every route at desktop and phone width, in both themes. Entrance
+ * Signs in once, then walks every route at desktop and phone width, light and dark.
+ * `SCREENSHOT_WORLD=erg` takes them in that theme. Seed again first: a theme saved on the
+ * account wins over it, and over the default one too. Entrance
  * transitions are disabled for the capture: an element still animating reads as a missing element
  * in a screenshot, and that gets "fixed" into a regression.
  *
@@ -26,6 +28,12 @@ const BASE = process.env.SCREENSHOT_BASE ?? "http://localhost:3000";
 const EMAIL = process.env.SEED_EMAIL ?? "demo@chronostep.local";
 const PASSWORD = process.env.SEED_PASSWORD ?? "chronostep";
 
+/** The theme to capture, by its id in src/lib/worlds.ts. Its name ends every file, or a second run
+ * would overwrite the first; the default theme adds nothing. Not desktop.png and mobile.png: a finish
+ * review looks for them by name, and they show the last run. */
+const WORLD = process.env.SCREENSHOT_WORLD ?? "";
+const SUFFIX = WORLD ? `-${WORLD}` : "";
+
 const ROUTES = [
   { path: "/", name: "oggi" },
   { path: "/tasks", name: "task" },
@@ -33,6 +41,7 @@ const ROUTES = [
   { path: "/timeline", name: "timeline" },
   { path: "/report", name: "report" },
   { path: "/insights", name: "insights" },
+  { path: "/settings", name: "impostazioni" },
 ];
 
 const VIEWPORTS = [
@@ -80,11 +89,12 @@ for (const viewport of VIEWPORTS) {
       timezoneId: "Europe/Rome",
     });
     // Stamp the theme before the app boots, the same way the layout's bootstrap script would.
-    await context.addInitScript((value) => {
+    await context.addInitScript(([mode, world]) => {
       try {
-        localStorage.setItem("chronostep.theme", value);
+        localStorage.setItem("chronostep.theme", mode);
+        if (world) localStorage.setItem("chronostep.world", world);
       } catch {}
-    }, theme);
+    }, [theme, WORLD]);
 
     const page = await context.newPage();
     await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
@@ -96,8 +106,8 @@ for (const viewport of VIEWPORTS) {
     const emailField = page.locator('input[type="email"]');
     if (await emailField.count()) {
       if (viewport.name === "desktop" && theme === "light") {
-        await captureFullPage(page, viewport.width, viewport.height, join(OUT, "accesso.png"));
-        captured.push("accesso.png");
+        await captureFullPage(page, viewport.width, viewport.height, join(OUT, `accesso${SUFFIX}.png`));
+        captured.push(`accesso${SUFFIX}.png`);
       }
       await emailField.fill(EMAIL);
       await page.locator('input[type="password"]').fill(PASSWORD);
@@ -125,9 +135,9 @@ for (const viewport of VIEWPORTS) {
           page,
           viewport.width,
           viewport.height,
-          join(OUT, "oggi-sessione-in-corso.png"),
+          join(OUT, `oggi-sessione-in-corso${SUFFIX}.png`),
         );
-        captured.push("oggi-sessione-in-corso.png");
+        captured.push(`oggi-sessione-in-corso${SUFFIX}.png`);
         // Discard it: the other captures document the idle state.
         await page.evaluate(() => {
           try {
@@ -155,7 +165,7 @@ for (const viewport of VIEWPORTS) {
         )
         .catch(() => {});
       await page.waitForTimeout(400);
-      const file = `${route.name}-${viewport.name}-${theme}.png`;
+      const file = `${route.name}-${viewport.name}-${theme}${SUFFIX}.png`;
       await captureFullPage(page, viewport.width, viewport.height, join(OUT, file));
       captured.push(file);
 

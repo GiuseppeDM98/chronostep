@@ -128,7 +128,7 @@ const Dialog = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 px-4 py-6 sm:py-12"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim px-4 py-6 sm:py-12"
       onMouseDown={(event) => {
         // Only a click that both starts and ends on the backdrop dismisses; otherwise a drag that
         // began inside a text field and released outside would throw the form away.
@@ -138,6 +138,7 @@ const Dialog = ({
       <div
         ref={panelRef}
         role="dialog"
+        data-cs="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
@@ -147,11 +148,11 @@ const Dialog = ({
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>
-            <h2 id={titleId} className="font-prose text-title text-ink">
+            <h2 id={titleId} data-cs="title" className="font-prose text-title text-ink">
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-1 font-mono text-tiny text-ink-muted">
+              <p id={descriptionId} className="mt-1 cs-control text-tiny text-ink-muted">
                 {description}
               </p>
             ) : null}
@@ -183,14 +184,14 @@ const Dialog = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="border border-line-strong px-3 py-2 font-mono text-tiny font-medium text-ink transition-colors hover:bg-sunken"
+                className="border border-line-strong px-3 py-2 cs-control text-tiny font-medium text-ink transition-colors hover:bg-sunken"
               >
                 Scarta le modifiche
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDiscard(false)}
-                className="bg-inverse-ground px-3 py-2 font-mono text-tiny font-medium text-inverse-ink transition-opacity hover:opacity-90"
+                className="bg-inverse-ground px-3 py-2 cs-control text-tiny font-medium text-inverse-ink transition-opacity hover:opacity-90"
               >
                 Continua a modificare
               </button>

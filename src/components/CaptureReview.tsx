@@ -86,9 +86,9 @@ const Toggle = ({
 };
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-10">
-    <h2 className="font-mono text-micro uppercase tracking-wider text-ink-muted">{title}</h2>
-    <ul className="mt-3 border-t border-line">{children}</ul>
+  <section data-cs="section" className="mt-10">
+    <h2 className="cs-label text-ink-muted">{title}</h2>
+    <ul data-cs="rows" className="mt-3 border-t border-line">{children}</ul>
   </section>
 );
 
@@ -115,7 +115,7 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
   const dropFlags = droppedSteps(steps, (stepIndex) => excluded.has(keyOf(stepIndex)));
 
   return (
-    <ul className="mt-2 border-t border-line">
+    <ul data-cs="rows" className="mt-2 border-t border-line">
       {steps.map((step, stepIndex) => {
         const key = keyOf(stepIndex);
         const dropped = dropFlags[stepIndex];
@@ -445,7 +445,7 @@ const CaptureReview = ({
                     {/* A task that does not exist yet is worth marking: this note lands only if
                         the proposal above it is written too. */}
                     {proposed ? (
-                      <span className="font-mono text-tiny text-ink-muted"> · task nuovo</span>
+                      <span className="cs-control text-tiny text-ink-muted"> · task nuovo</span>
                     ) : null}
                     {step ? <span className="text-ink-muted"> · {step.title}</span> : null}
                   </p>
@@ -464,7 +464,7 @@ const CaptureReview = ({
                       The duration is the one field on this screen that changes a number somebody
                       will read back as fact, so it is spelled out rather than shown as a figure.
                     */}
-                    <span className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                    <span className="cs-label text-ink-muted">
                       Durata
                     </span>
                     {/* The width is the box's, not the control's: see the comment on the step rows. */}
@@ -492,7 +492,7 @@ const CaptureReview = ({
                       )}
                     </Field>
                     </div>
-                    <span className="font-mono text-micro uppercase tracking-wider text-ink-muted">
+                    <span className="cs-label text-ink-muted">
                       Giorno
                     </span>
                     <div className="w-44">

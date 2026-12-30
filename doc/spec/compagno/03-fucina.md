@@ -126,6 +126,7 @@ mono in the fallback chain). Both `.variable` classes join the list on `<html>`.
   --focus: oklch(0.50 0.16 250);
   --accent: oklch(0.76 0.12 85);
   --shadow-panel: 0 1px 2px oklch(0.20 0.015 255 / 0.08), 0 8px 24px oklch(0.20 0.015 255 / 0.07);
+  --scrim: oklch(0.20 0.015 255 / 0.4);
   /* The armour: surfaces only. See the armoured-surface rule below. */
   --armour: oklch(0.36 0.135 24);
   --armour-ink: oklch(0.97 0.012 85);
@@ -155,6 +156,7 @@ mono in the fallback chain). Both `.variable` classes join the list on `<html>`.
   --focus: oklch(0.80 0.10 228);
   --accent: oklch(0.80 0.10 228);
   --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px oklch(0 0 0 / 0.32);
+  --scrim: oklch(0 0 0 / 0.6);
   --armour: oklch(0.25 0.08 22);
   --armour-ink: oklch(0.96 0.012 85);
   --armour-muted: oklch(0.82 0.035 55);
