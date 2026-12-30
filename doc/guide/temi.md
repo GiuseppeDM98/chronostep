@@ -83,4 +83,12 @@ The type and shape tokens (`--font-display`, `--font-label`, `--verdict-*`, `--l
 - Leaving `/settings` while a save is waiting and coming back shows «solo su questo dispositivo»
   until it lands, when the sentence corrects itself; if it is refused meanwhile, that sentence is all
   there is.
+- When a save is refused, the error under the themes is right and «Riprova» works, but the sentence
+  above can be less than exact: «Non hai ancora scelto un tema» to who had never chosen and picks
+  Verdetto; «solo su questo dispositivo» to who picks again the theme the account already has, after
+  a failed read and a «Riprova» pressed while the save was waiting. A read that crosses a save never
+  changes the theme on screen, even if the save is then refused: the next one does.
+- A save still waiting when its account signs out, another signs in and the first comes back may be
+  read as already on the account: the count of waiting saves starts again with each account. Read off
+  the code, never produced.
 - Whether a screen reader announces the line about a save not confirmed was never tried with one.

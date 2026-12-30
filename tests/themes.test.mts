@@ -255,6 +255,8 @@ check("dove sta il tema: si dice solo ciò che è vero", () => {
   assert.equal(kept(undefined, "verdetto"), "unchosen");
   assert.equal(kept(undefined, "erg", false), "demo");
   assert.equal(kept("erg", "verdetto"), "device");
+  // Riletto mentre un salvataggio aspettava, poi rifiutato: non è «mai scelto».
+  assert.equal(kept("", "verdetto"), "device");
 });
 
 // ── Un'etichetta non è una cifra ─────────────────────────────────────────────

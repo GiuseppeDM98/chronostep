@@ -64,6 +64,12 @@ type Held = {
   loadError: string | null;
 };
 
+/**
+ * A world no app knows, for «there may be one and it was not seen». Not `undefined`, which says
+ * that the account has never chosen: a refused save would then read as a choice never made.
+ */
+const WORLD_NOT_KNOWN = "";
+
 const EMPTY: Held = { uid: null, settings: {}, isLoaded: false, loadError: null };
 
 const SettingsContext = createContext<SettingsStore | null>(null);
@@ -93,7 +99,10 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     getDocFromServer(doc(db, "userSettings", uid)).then(
       (found) => {
         if (!active) return;
-        const settings = (found.data() ?? {}) as Partial<UserSettings>;
+        const settings = { ...found.data() } as Partial<UserSettings>;
+        // Even a read that asks the server carries this tab's own write still waiting. Until the
+        // server has taken it, the world in it is not the account's: `write` adds it when it is.
+        if (saves.waiting > 0) settings.world = WORLD_NOT_KNOWN;
         setHeld({ uid, settings, isLoaded: true, loadError: null });
         if (saves.waiting > 0 || saves.started !== startedBefore) return;
         setWorld(worldAfterRead({ saved: settings.world, ...currentDeviceWorld(), uid }), uid);
