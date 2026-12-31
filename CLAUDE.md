@@ -13,22 +13,23 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2026-12-30. Fucina, the third theme: an armoured header in red and gold, the main
-buttons as plates with two corners cut, a dial beside the home verdict.** In production since
-2026-12-30 (`doc/guide/temi.md`, «In production»): on the live site the session saw the sign-in
-wall only, the pages behind it are the owner's to look at. Verified against the emulators, light
-and dark, 360 to 1920px.
+**Latest — 2026-12-31. Parsec, the fourth theme, completes the themes: a charted sky behind the
+page, a wide light verdict resting on a horizon, round controls, orbits beside the home verdict.**
+Not in production yet: it goes with the merge of its commit, and what is left to do then is in the
+series index (`doc/spec/compagno/README.md`, «State»). Verified against the emulators, light and
+dark, 360 to 1920px.
 
-- **What is new for a costume**: tokens of a world's own, a surface that re-maps the shared tokens
-  inside itself, a drawn ornament (`WorldOrnament`), a cut corner on a pseudo-element:
-  `doc/guide/temi.md` («A costume», «Fucina»); the look: DESIGN.md «Worlds».
-- **The primary action is ink in every theme but Fucina**, where it is an armour plate: armour is
-  a surface colour and never a word's, and `test:themes` keeps it apart from the red of judgement
-  (AGENTS.md).
-- **In every theme**: the task's title in the session bar can be read, a dialog with a
-  form opens with the caret in its first field (a confirmation opens on its close button), and
-  closing one gives the focus back to the button that opened it, when that is still on the page
-  and the close was not a click on the backdrop (AGENTS.md, «Tooling traps»).
+- **What is new for a costume**: a world that rounds, and how the focus ring follows; numbers that
+  are decoration (CSS counters, unread by assistive technology); a sky on `<body>`; a line drawn
+  by a mask; the hooks `compact`, for a control drawn by hand, and `day`: `doc/guide/temi.md`
+  («Parsec», «Lessons a costume leaves», with its limits); the look: DESIGN.md «Worlds».
+- **Decided by the owner on 2026-12-31**: shown the build beside the mock, the orbits and the
+  horizon follow the mock and not the numbers first written for them; asked apart, «Continua a
+  modificare» wears the primary action's ring; the stars stand in the margins and never behind
+  the text. The month over the calendar of Insights has no number: asked, he left the remedy to
+  the session (same guide, «Parsec»).
+- **Erg and Fucina**, in production since 2026-12-30: the owner looked at them behind the sign-in
+  on the live site, «tutto ok» (2026-12-31).
 - **The form dialogs**, in production since 2026-12-30 (merge `2a3ec6a`): closing one that
   holds any edit asks first (Escape, the cross, the backdrop, «Annulla»; a reload or the
   browser's Back does not); a save that lands late speaks only to its own
@@ -36,12 +37,11 @@ and dark, 360 to 1920px.
   (`useFormDialogSave`, `lostSaves`; «Known risks» for what is left). On the live site the
   session saw the sign-in wall and that the served script carries the note's words; the
   dialogs themselves are behind the sign-in, the owner's to use there.
-- **Before this**: the themes themselves and Erg as a costume, in production since 2026-12-30
-  (same guide, «In production»), Erg's pages behind the sign-in still the owner's to look at there;
-  and, since 2026-12-25, Cattura asking before it proposes (`doc/guide/cattura-e-sessione.md`),
-  whose first use in production by the owner is still to be heard of.
-- **Next**: the series `doc/spec/compagno/` — sixteen specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/04-parsec.md`.
+- **Before this**: since 2026-12-25, Cattura asking before it proposes
+  (`doc/guide/cattura-e-sessione.md`), whose first use in production by the owner is still to be
+  heard of.
+- **Next**: the series `doc/spec/compagno/` — fifteen specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/05-timer-removal.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -180,7 +180,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/hooks/useRadioGroup.ts` | The keyboard of buttons that act as radios: one Tab stop, arrows, a held key counted once |
 | `src/hooks/useSettings.tsx` | The account's settings: the read at sign-in, `save`, `addToList` |
 | `src/components/WorldPicker.tsx` | The choice of a theme, and what its save has to say |
-| `src/components/WorldOrnament.tsx` | The drawn ornaments of the themes that have one: all in the markup, each shown by its theme's stylesheet in the place the rule names; rendered by the home verdict alone |
+| `src/components/WorldOrnament.tsx` | The drawn ornaments of the themes that have one: all in the markup, each shown by its theme's stylesheet in the place the rule names; rendered by the home verdict and by the sign-in wall |
 | `src/hooks/useTimer.tsx` | The running session, localStorage, cross-tab sync |
 | `src/hooks/useFormDialogSave.ts` | A save belongs to the opening of the dialog it left from: when it lands it closes that dialog only, a failure whose dialog or page is gone goes to `lostSaves` with what it was about, and `savingHere` stops the discard question and disables the form's fields while it is being sent |
 | `src/lib/lostSaves.ts` | Saves that failed with their dialog gone, kept above the pages: each for the account that made it, until dismissed; the shell shows them stuck to the top of the window. `describeLostSave` and `lostSaveLabel` write what the note says |
@@ -206,7 +206,7 @@ covers, to prove it is not vacuous.
 | `npm run test:dates` | 15 checks × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, bucket agreement, tag de-duplication |
 | `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum |
-| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
+| `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict; in Parsec nothing that glows or moves, the section number on `h2` alone and unread where the engine allows, `compact` read by that theme alone, a section headed by a date (a day of Timeline, the month of Insights) not numbered, the stars only in the margins beside the column and the class that breaks a work-log message in the five places that show one today, the orbits only in their two places, the root clipping sideways only from the width at which an ornament leaves the window), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a stopped session has one id and one instant, is cleared after its log and only it, what the session bar offers in each state of the archive, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`) |
 
 ## Local development against the emulators

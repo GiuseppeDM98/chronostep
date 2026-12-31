@@ -131,6 +131,7 @@ const TimelinePage = () => {
                 </label>
                 <select
                   id="filtro-anno"
+                  data-cs="compact"
                   value={year}
                   onChange={(event) => setYear(event.target.value)}
                   className={filterClasses}
@@ -148,6 +149,7 @@ const TimelinePage = () => {
                 </label>
                 <select
                   id="filtro-mese"
+                  data-cs="compact"
                   value={month}
                   onChange={(event) => setMonth(event.target.value)}
                   className={filterClasses}
@@ -165,6 +167,7 @@ const TimelinePage = () => {
                 </label>
                 <select
                   id="filtro-tag"
+                  data-cs="compact"
                   value={tag}
                   onChange={(event) => setTag(event.target.value)}
                   disabled={availableTags.length === 0}
@@ -182,7 +185,7 @@ const TimelinePage = () => {
 
             <div className="mt-10 flex flex-col gap-10">
               {groups.map((group) => (
-                <section data-cs="section" key={group.dayKey} aria-labelledby={`giorno-${group.dayKey}`}>
+                <section data-cs="day" key={group.dayKey} aria-labelledby={`giorno-${group.dayKey}`}>
                   <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
                     <h2
                       id={`giorno-${group.dayKey}`}
@@ -229,8 +232,9 @@ const TimelinePage = () => {
                                 su {stepTitles.get(log.stepId) ?? "step eliminato"}
                               </span>
                             ) : null}
+                            {/* A pasted address has no space to break at. */}
                             {log.message ? (
-                              <p className="mt-0.5 max-w-measure font-prose text-base text-ink-muted">
+                              <p className="mt-0.5 max-w-measure [overflow-wrap:anywhere] font-prose text-base text-ink-muted">
                                 {log.message}
                               </p>
                             ) : null}

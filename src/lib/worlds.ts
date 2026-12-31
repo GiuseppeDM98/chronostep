@@ -5,7 +5,7 @@
  * and the WORLD (`data-world`, kept on the account). The default world stamps nothing, so markup
  * with no choice in it is the markup the app always had.
  */
-export const WORLDS = ["verdetto", "erg", "fucina"] as const;
+export const WORLDS = ["verdetto", "erg", "fucina", "parsec"] as const;
 export type WorldId = (typeof WORLDS)[number];
 export const DEFAULT_WORLD: WorldId = "verdetto";
 
@@ -37,6 +37,11 @@ export const WORLD_META: Record<WorldId, WorldMeta> = {
     name: "Fucina",
     description: "Corazza rossa e oro, metallo, uno strumento",
     themeColor: { light: "#e4e6e9", dark: "#0a0f13" },
+  },
+  parsec: {
+    name: "Parsec",
+    description: "Campo profondo: stelle, orbite, un orizzonte",
+    themeColor: { light: "#edf0f6", dark: "#060714" },
   },
 };
 

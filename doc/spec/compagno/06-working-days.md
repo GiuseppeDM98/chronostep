@@ -17,7 +17,7 @@ Every distance in days the app states is in calendar days, through `daysUntilDue
   alla scadenza», which with one day reads «Manca 1 giorno alla scadenza» (`readTask` in
   `src/lib/verdicts.ts`);
 - Insights: «con ancora N giorni davanti» (`readInsights`) and «fra N giorni» in «Nelle prossime
-  tre settimane» (`src/app/insights/page.tsx:660-671`).
+  tre settimane» (`src/app/insights/page.tsx:662-673`).
 
 The task list and the rows of a task's page print dates, not distances.
 

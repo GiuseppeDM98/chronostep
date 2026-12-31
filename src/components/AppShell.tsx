@@ -21,6 +21,7 @@ import { useTaskStore } from "../hooks/useTaskStore";
 import { useTimer } from "../hooks/useTimer";
 import { Button, ErrorNote, Field, TextInput } from "./controls";
 import ThemeToggle from "./ThemeToggle";
+import WorldOrnament from "./WorldOrnament";
 
 const NAV_LINKS = [
   { href: "/", label: "Oggi" },
@@ -224,6 +225,7 @@ const RunningSessionBar = () => {
   const discard = (
     <button
       type="button"
+      data-cs="compact"
       onClick={() => clearTimer({ startedAt: timerState.startedAt })}
       className="min-h-[2.25rem] border border-current px-3 py-1.5 cs-control text-tiny font-medium"
     >
@@ -270,6 +272,7 @@ const RunningSessionBar = () => {
             <>
               <button
                 type="button"
+                data-cs="compact"
                 onClick={handleStop}
                 disabled={saving || waiting}
                 aria-busy={saving || undefined}
@@ -355,6 +358,8 @@ const AuthWall = () => {
 
   return (
     <main data-cs="auth" className="relative isolate mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-16">
+      {/* A world that draws on the sign-in wall names this place in its rule; the others stay hidden. */}
+      <WorldOrnament />
       <p className="cs-control text-micro uppercase tracking-[0.2em] text-ink-muted">ChronoStep</p>
       <h1 className="cs-verdict mt-4 max-w-none text-ink">
         {mode === "signin" ? "Bentornato" : "Crea il tuo diario"}

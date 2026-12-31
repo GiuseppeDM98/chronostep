@@ -167,12 +167,12 @@ check("la matematica dei colori: nero su bianco è 21, il bianco è #ffffff", ()
 
 // ── Il costume ───────────────────────────────────────────────────────────────
 
-type Rule = { selectors: string[]; media: string; declarations: Map<string, string> };
+type Rule = { selectors: string[]; media: string; supports: string; declarations: Map<string, string> };
 
 /**
- * Every style rule of the sheet with the `@media` it sits in ("" outside any). `readBlocks` above
- * flattens the queries away, which is right for colours and wrong for a token that may only be
- * set at one width.
+ * Every style rule of the sheet with the `@media` and the `@supports` it sits in ("" outside any).
+ * `readBlocks` above flattens the queries away, which is right for colours and wrong for a token
+ * that may only be set at one width.
  */
 const readRules = (css: string): Rule[] => {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -198,6 +198,7 @@ const readRules = (css: string): Rule[] => {
       rules.push({
         selectors: head.split(",").map((selector) => selector.trim().replace(/\s+/g, " ")),
         media: open.filter((rule) => rule.startsWith("@media")).join(" and "),
+        supports: open.filter((rule) => rule.startsWith("@supports")).join(" and "),
         declarations,
       });
       index = end;
@@ -276,6 +277,7 @@ const COSTUME_FACES: Array<{ world: WorldId; token: string; variable: string; fa
   { world: "erg", token: "--font-label", variable: "--font-erg", family: "Julius Sans One" },
   { world: "fucina", token: "--font-display", variable: "--font-fucina", family: "Saira" },
   { world: "fucina", token: "--font-label", variable: "--font-fucina-label", family: "Saira Condensed" },
+  { world: "parsec", token: "--font-display", variable: "--font-parsec", family: "Unbounded" },
 ];
 
 check("il carattere che un costume nomina è quello che il layout carica", () => {
@@ -348,13 +350,14 @@ check("le parole della persona e le cifre dentro un'etichetta o un comando tengo
   }
 });
 
-// Erg's alone: its sun is painted behind the whole page. A world that keeps its ornament inside
-// the verdict block wants the opposite, and isolates it.
-check("il verdetto di Erg non diventa un contesto a sé: il sole coprirebbe la pagina", () => {
+// The worlds whose ornament is painted behind the whole page: Erg's sun, Parsec's orbits. A world
+// that keeps its ornament inside the verdict block wants the opposite, and isolates it (Fucina).
+for (const world of ["erg", "parsec"]) check(`il verdetto di ${world} non diventa un contesto a sé: l'ornamento coprirebbe la pagina`, () => {
+  const through = new RegExp(`^\\[data-world="${world}"\\].*\\[data-cs="verdict"\\]`);
   const onVerdict = costumeRules.filter((rule) =>
     // The block itself and whatever is selected through it (`main:has(> …)`, a list inside `:is()`), not its
     // pseudo-elements. The list is joined back: `readRules` splits it on its commas.
-    ((selector) => /^\[data-world="erg"\].*\[data-cs="verdict"\]/.test(selector) && !/::(?:before|after)$/.test(selector))(rule.selectors.join(", ")),
+    ((selector) => through.test(selector) && !/::(?:before|after)$/.test(selector))(rule.selectors.join(", ")),
   );
   assert.ok(onVerdict.length >= 3, `ho trovato solo ${onVerdict.length} regole sul verdetto`);
   const wrong = onVerdict.flatMap((rule) =>
@@ -422,6 +425,7 @@ check("i token privati di un tema tengono i loro contrasti e le loro distanze", 
  */
 const PRIVATE_TOKENS: Partial<Record<WorldId, string[]>> = {
   fucina: ["armour", "armour-ink", "armour-muted", "armour-line", "armour-sunken", "gold", "chamfer", "notch", "edge"],
+  parsec: ["radius-control", "radius-field", "radius-panel", "ring-gap"],
 };
 
 /** A rule's selectors as written: `readRules` splits the list on every comma, also those inside `:is()`. */
@@ -499,6 +503,143 @@ check("lo strumento di Fucina si mostra solo nel verdetto di Oggi", () => {
   assert.deepEqual(showing.filter((selector) => !/\[data-ornament="[a-z-]+"\]/.test(selector)), []);
 });
 
+// ── Parsec ───────────────────────────────────────────────────────────────────
+
+const parsecRules = rules.filter((rule) => rule.selectors.some((selector) => selector.startsWith('[data-world="parsec"]')));
+
+// A glow is a shadow with a blur radius, a filter, or something that pulses: this world refuses all three.
+check("in Parsec niente brilla e niente si muove: nessuna sfocatura, nessuna animazione, ombre senza raggio", () => {
+  assert.ok(parsecRules.length > 20, `ho trovato solo ${parsecRules.length} regole di Parsec`);
+  const wrong: string[] = [];
+  let rings = 0;
+  for (const rule of parsecRules) {
+    for (const [property, value] of rule.declarations) {
+      const where = `${rule.selectors.join(", ")} { ${property}: ${value} }`;
+      if (/blur\(|drop-shadow\(/.test(value)) wrong.push(where);
+      if (/^(?:animation|transition)(?:-|$)/.test(property) || property === "text-shadow") wrong.push(where);
+      if (property === "box-shadow" && value !== "none") {
+        rings += 1;
+        // Each layer is a ring: no offset, no blur, a spread, a colour.
+        const layers = value.split(/,(?![^(]*\))/).map((layer) => layer.trim());
+        if (!layers.every((layer) => /^0 0 0 \d+(?:\.\d+)?px \S.*$/.test(layer))) wrong.push(where);
+      }
+    }
+  }
+  assert.ok(rings >= 2, `ho trovato solo ${rings} anelli: la prova non guarda niente`);
+  assert.deepEqual(wrong, []);
+});
+
+// A star behind a line of text reads as punctuation: each is placed from the middle of the page,
+// beyond half the 72rem column.
+check("le stelle di Parsec stanno solo ai lati della colonna", () => {
+  const sky = parsecRules.filter((rule) => rule.selectors.some((selector) => selector.endsWith(" body")) && rule.declarations.has("background-image"));
+  // A star is a gradient sized in px; a cloud is sized in rem.
+  const stars = sky.flatMap((rule) => (rule.declarations.get("background-image") ?? "").match(/radial-gradient\(\d+(?:\.\d+)?px \d+(?:\.\d+)?px at [^,]+,/g) ?? []);
+  assert.equal(stars.length, 18, `le stelle sono ${stars.length}`);
+  for (const star of stars) {
+    const placed = /at calc\(50% [+-] (\d+(?:\.\d+)?)rem\) \d+%,$/.exec(star);
+    assert.ok(placed, `una stella non è misurata dal centro: ${star}`);
+    assert.ok(Number(placed[1]) >= 37, `una stella sta nella colonna: ${star}`);
+  }
+});
+
+// What runs past the column lands on the margins, where Parsec keeps its stars: a work-log
+// message is the person's own text, and may hold a word with no space to break at. This reads the
+// class on each element that shows one, not how it is drawn: a rule that undid it would pass.
+check("dove è mostrato il messaggio di una voce del registro c'è la regola che lo fa andare a capo", () => {
+  const shown: Array<[string, RegExp, number]> = [
+    ["src/app/timeline/page.tsx", /<p className="([^"]*)">\s*\{log\.message\}/g, 1],
+    ["src/app/tasks/[id]/page.tsx", /<p className="([^"]*)">\s*\{log\.message\}/g, 1],
+    ["src/app/insights/page.tsx", /<span className="([^"]*)">\s*\{log\.message\}/g, 1],
+    ["src/app/report/page.tsx", /className="([^"]*)"\s*>\s*\{highlight\}/g, 1],
+    ["src/app/capture/page.tsx", /<p className="([^"]*)">\{failure\}/g, 1],
+  ];
+  for (const [page, pattern, expected] of shown) {
+    const source = readFileSync(join(repoRoot, page), "utf8");
+    const found = [...source.matchAll(pattern)];
+    // Counted in these five files, in this form: a second bare one added here turns this red; one in
+    // another file, or written inside other text, is not seen.
+    const rendered = source.match(/>\s*\{(?:log\.message|highlight|failure)\}/g) ?? [];
+    assert.equal(found.length, expected, `${page}: non trovo dove è mostrato il messaggio`);
+    assert.equal(rendered.length, expected, `${page}: il messaggio è mostrato ${rendered.length} volte`);
+    for (const match of found) {
+      const classes = match[1].split(" ");
+      // `anywhere`, not `break-word`: only the first counts when the block that holds it is sized.
+      assert.ok(classes.includes("[overflow-wrap:anywhere]"), `${page}: ${match[1]}`);
+      assert.ok(!classes.some((name) => name.startsWith("whitespace-nowrap") || name === "truncate"), `${page}: ${match[1]}`);
+    }
+  }
+});
+
+// The number before a section's heading is decoration: an engine that knows the alternative-text
+// syntax must not read it out, and one that does not must still draw it.
+check("il numero di sezione di Parsec sta solo sugli h2, e dove si può non viene letto", () => {
+  const numbered = parsecRules.filter((rule) => /counter\(/.test(rule.declarations.get("content") ?? ""));
+  const selector = '[data-world="parsec"] [data-cs="section"] h2.cs-label:not(.sr-only)::before';
+  assert.deepEqual([...new Set(numbered.flatMap((rule) => wholeSelectors(rule)))], [selector]);
+  const plain = numbered.filter((rule) => rule.supports === "");
+  const guarded = numbered.filter((rule) => rule.supports !== "");
+  assert.equal(plain.length, 1, "manca la regola che disegna il numero ovunque");
+  assert.doesNotMatch(plain[0].declarations.get("content") ?? "", /\/\s*""\s*$/, "fuori da @supports il numero ha già il testo alternativo");
+  assert.equal(guarded.length, 1, "manca il blocco @supports");
+  assert.match(guarded[0].supports, /^@supports \(content: "a" \/ "b"\)$/);
+  assert.match(guarded[0].declarations.get("content") ?? "", /\/\s*""\s*$/, "dentro @supports manca il testo alternativo vuoto");
+});
+
+// `compact` marks a control drawn outside the shared components. Named `button` it would turn into
+// a plate in Fucina: only the world that rounds reads it.
+check("il gancio dei controlli scritti a mano lo legge solo Parsec", () => {
+  const reading = rules.flatMap((rule) => wholeSelectors(rule)).filter((selector) => selector.includes('[data-cs="compact"]'));
+  assert.ok(reading.length >= 2, `ho trovato solo ${reading.length} selettori del gancio`);
+  assert.deepEqual(reading.filter((selector) => !selector.startsWith('[data-world="parsec"]')), []);
+});
+
+// A number before a date would read as data: a block headed by one is `day`, not a section, and keeps Fucina's tick.
+check("una sezione intitolata da una data (un giorno della Timeline, il mese di Insights) non è numerata, e in Fucina tiene il suo segno", () => {
+  const timeline = readFileSync(join(repoRoot, "src/app/timeline/page.tsx"), "utf8");
+  assert.match(timeline, /data-cs="day"/);
+  assert.doesNotMatch(timeline, /data-cs="section"/);
+  // The calendar of Insights is headed by a month: numbered, it read «01 / DICEMBRE 2026».
+  const insights = readFileSync(join(repoRoot, "src/app/insights/page.tsx"), "utf8");
+  assert.match(insights, /<section data-cs="day"[^>]*aria-labelledby="titolo-calendario"/);
+  const ticks = rules
+    .filter((rule) => rule.media === "" && rule.declarations.has("clip-path"))
+    .flatMap((rule) => wholeSelectors(rule))
+    .filter((selector) => selector.startsWith('[data-world="fucina"]') && selector.endsWith(".cs-label:not(.sr-only)::before"));
+  assert.equal(ticks.length, 1, `i segni di Fucina: ${ticks.join(" · ")}`);
+  assert.match(ticks[0], /\[data-cs="section"\]/);
+  assert.match(ticks[0], /\[data-cs="day"\]/);
+  // Forced colours take the tick away with its room: from a day's heading too, by the same selector.
+  const removed = rules
+    .filter((rule) => /forced-colors/.test(rule.media) && rule.declarations.get("display") === "none")
+    .flatMap((rule) => wholeSelectors(rule));
+  assert.ok(removed.includes(ticks[0]), `in forced-colors il segno è tolto da: ${removed.join(" · ")}`);
+});
+
+// The orbits are in the markup wherever WorldOrnament is rendered, the sign-in wall included: shown
+// anywhere but in their two places they would cross the form, or stand in its column.
+check("le orbite di Parsec si mostrano solo accanto al verdetto di Oggi e sul muro d'accesso, da una certa larghezza", () => {
+  const showing = rules.filter(
+    (rule) => rule.declarations.has("display") && rule.declarations.get("display") !== "none" && rule.selectors.some((selector) => selector.includes('[data-ornament="orbit"]')),
+  );
+  const places = showing.flatMap((rule) => wholeSelectors(rule).map((selector) => `${rule.media} · ${selector}`)).sort();
+  assert.deepEqual(places, [
+    '@media (min-width: 68.75rem) · [data-world="parsec"] [data-cs="verdict"][data-size="large"] [data-ornament="orbit"]',
+    '@media (min-width: 85rem) · [data-world="parsec"] [data-cs="auth"] [data-ornament="orbit"]',
+  ]);
+});
+
+// A root that clips cannot be scrolled sideways, not even by the browser bringing the focus into
+// view: below the width at which the orbits appear, a page widened by one long word must still scroll.
+check("la radice dell'app taglia di lato solo dalla larghezza in cui un ornamento esce dalla finestra", () => {
+  const clipping = rules.filter((rule) => /^(?:clip|hidden)$/.test(rule.declarations.get("overflow-x") ?? rule.declarations.get("overflow") ?? "") && rule.selectors.some((selector) => /\bbody > div$/.test(selector)));
+  const places = clipping.flatMap((rule) => rule.selectors.map((selector) => `${rule.media} · ${selector} · ${rule.declarations.get("overflow-x")}`)).sort();
+  assert.deepEqual(places, [
+    '@media (min-width: 68.75rem) · [data-world="parsec"] body > div · clip',
+    '@media (min-width: 75rem) · [data-world="erg"] body > div · clip',
+  ]);
+});
+
 // A surface that re-maps `--ink` changes what selected text is drawn in, and not the field under it.
 check("nella testata di Fucina il testo selezionato ha un fondo suo, su cui si legge", () => {
   const rule = rules.find((candidate) => candidate.selectors.includes('[data-world="fucina"] [data-cs="header"] ::selection'));
@@ -559,6 +700,7 @@ const BOOTS: Array<{ name: string; given: Boot; mode: Mode; world?: WorldId }> =
   { name: "Erg scelto → Erg", given: { stored: { "chronostep.world": "erg" } }, mode: "light", world: "erg" },
   { name: "Erg scelto, in scuro → Erg", given: { stored: { "chronostep.world": "erg" }, osDark: true }, mode: "dark", world: "erg" },
   { name: "Fucina scelto → Fucina", given: { stored: { "chronostep.world": "fucina" } }, mode: "light", world: "fucina" },
+  { name: "Parsec scelto, in scuro → Parsec", given: { stored: { "chronostep.world": "parsec" }, osDark: true }, mode: "dark", world: "parsec" },
   { name: "un tema sconosciuto → nessun attributo", given: { stored: { "chronostep.world": "nope" } }, mode: "light" },
   { name: "dati dei siti bloccati → chiaro, senza errori", given: { blocked: true }, mode: "light" },
 ];
@@ -578,6 +720,7 @@ check("un tema che l'app non conosce è il tema di sempre", () => {
   for (const value of ["nope", null, undefined, 7, "", "toString"]) assert.equal(readWorld(value), "verdetto");
   assert.equal(readWorld("erg"), "erg");
   assert.equal(readWorld("fucina"), "fucina");
+  assert.equal(readWorld("parsec"), "parsec");
 });
 
 check("letto l'account: vince il suo tema, e quello di un altro non resta", () => {

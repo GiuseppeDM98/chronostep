@@ -248,6 +248,53 @@
   --gold: oklch(0.88 0.05 95);
 }
 
+[data-world="parsec"] {
+  color-scheme: light;
+  --ground: oklch(0.955 0.008 255);
+  --panel: oklch(0.99 0.003 255);
+  --sunken: oklch(0.915 0.012 258);
+  --line: oklch(0.86 0.014 260);
+  --line-strong: oklch(0.70 0.02 262);
+  --ink: oklch(0.20 0.04 275);
+  --ink-muted: oklch(0.43 0.035 272);
+  --good: oklch(0.48 0.125 158);
+  --good-field: oklch(0.93 0.04 158);
+  --warn: oklch(0.49 0.115 66);
+  --warn-field: oklch(0.935 0.05 80);
+  --bad: oklch(0.50 0.185 25);
+  --bad-field: oklch(0.935 0.035 22);
+  --inverse-ground: oklch(0.20 0.04 275);
+  --inverse-ink: oklch(0.99 0.003 255);
+  --focus: oklch(0.48 0.20 292);
+  /* Ultraviolet: the active mark, the rings of the primary action and of the dateline, one orbit. */
+  --accent: oklch(0.48 0.20 292);
+  --shadow-panel: 0 1px 2px oklch(0.20 0.04 275 / 0.07), 0 8px 24px oklch(0.20 0.04 275 / 0.06);
+  --scrim: oklch(0.20 0.04 275 / 0.4);
+}
+
+[data-world="parsec"][data-theme="dark"] {
+  color-scheme: dark;
+  --ground: oklch(0.135 0.03 280);
+  --panel: oklch(0.175 0.035 280);
+  --sunken: oklch(0.105 0.025 280);
+  --line: oklch(0.27 0.04 280);
+  --line-strong: oklch(0.40 0.045 280);
+  --ink: oklch(0.95 0.012 260);
+  --ink-muted: oklch(0.76 0.03 270);
+  --good: oklch(0.81 0.145 158);
+  --good-field: oklch(0.28 0.055 160);
+  --warn: oklch(0.83 0.135 80);
+  --warn-field: oklch(0.30 0.055 78);
+  --bad: oklch(0.73 0.17 20);
+  --bad-field: oklch(0.29 0.07 18);
+  --inverse-ground: oklch(0.95 0.012 260);
+  --inverse-ink: oklch(0.135 0.03 280);
+  --focus: oklch(0.76 0.13 300);
+  --accent: oklch(0.76 0.13 300);
+  --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 24px oklch(0 0 0 / 0.36);
+  --scrim: oklch(0 0 0 / 0.6);
+}
+
 /*
  * Erg — the costume. Thin wide capitals for the verdict, labels and controls; a slab under the
  * header; bars for markers; a sun out of frame where a person lands. Nothing here colours a word:
@@ -571,8 +618,9 @@
 /* Neither the marker nor the tick before a label can take focus, so they may be clipped. */
 [data-world="fucina"] [data-cs="marker"] { width: 0.625rem; height: 0.625rem; clip-path: var(--notch); }
 [data-world="fucina"] [data-cs="rows"] { border-top-color: var(--line-strong); }
-/* A heading read only by assistive technology gets no tick. */
-[data-world="fucina"] [data-cs="section"] :is(h2, h3).cs-label:not(.sr-only)::before {
+/* A heading read only by assistive technology gets no tick. A block headed by a date (a day of
+   Timeline, the month over the calendar of Insights) has a hook of its own, `day`: it takes the tick like a section, and no number in a world that numbers sections. */
+[data-world="fucina"] :is([data-cs="section"], [data-cs="day"]) :is(h2, h3).cs-label:not(.sr-only)::before {
   content: "";
   display: inline-block;
   width: 0.55rem;
@@ -647,9 +695,257 @@
 @media (forced-colors: active) {
   [data-world="fucina"] [data-cs="verdict"] { border-bottom: 1px solid CanvasText; }
   [data-world="fucina"] [data-cs="verdict"]::after { display: none; }
-  [data-world="fucina"] [data-cs="section"] :is(h2, h3).cs-label:not(.sr-only)::before { display: none; }
+  [data-world="fucina"] :is([data-cs="section"], [data-cs="day"]) :is(h2, h3).cs-label:not(.sr-only)::before { display: none; }
   [data-world="fucina"] [data-cs="button"]::before { background-image: none; }
 }
+
+/*
+ * Parsec — the costume. A charted sky behind the page, a wide light verdict on a horizon, round
+ * controls. Nothing here glows or moves: every shadow has no blur, and there is no animation.
+ */
+[data-world="parsec"] {
+  /* The face by its name, not through next/font's variable: see Erg's block above. */
+  --font-display: "Unbounded", var(--font-prose), Georgia, serif;
+  --verdict-size: 1.55rem;
+  --verdict-leading: 2.15rem;
+  --verdict-tracking: -0.02em;
+  --verdict-size-lg: 2.15rem;
+  --verdict-leading-lg: 2.95rem;
+  --verdict-tracking-lg: -0.02em;
+  --verdict-weight: 300;
+  --verdict-measure: 24em;
+  --label-tracking: 0.2em;
+  /* Half the height of a one-line button: a pill, and a rounded plate when the label wraps. */
+  --radius-control: 1.25rem;
+  --radius-field: 0.75rem;
+  --radius-panel: 1rem;
+  /* The gap between a control and its ring: the surface the control sits on. */
+  --ring-gap: var(--ground);
+}
+@media (min-width: 640px) {
+  [data-world="parsec"] {
+    --verdict-size: 1.75rem;
+    --verdict-leading: 2.45rem;
+  }
+}
+/* Brand and four controls share one row: on a narrow window they track as in the default world. */
+@media (min-width: 48rem) {
+  [data-world="parsec"] { --control-tracking: 0.04em; }
+  [data-world="parsec"] [data-cs="wordmark"] { letter-spacing: 0.34em; }
+}
+
+/* The sky. Stars are 1px and 1.5px discs with a hard edge; the clouds are flat radial fades.
+   The clouds hang from the top of the page and from its foot by a length, not by a share of its
+   height: placed by percentage they slid out of the first viewport as a page grew longer. The
+   stars keep to the two margins beside the 72rem column, measured from the middle of the page and
+   spread down its height by percentage: behind a line of text a star read as a full stop. A
+   window with no margin has no stars.
+   Never `fixed`: that many layers would be composited again on every scroll frame. */
+[data-world="parsec"] body {
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52rem 26rem at 88% -4rem, oklch(0.90 0.05 300) 0, transparent 70%),
+    radial-gradient(40rem 22rem at 58% -8rem, oklch(0.93 0.035 225) 0, transparent 72%);
+}
+[data-world="parsec"][data-theme="dark"] body {
+  background-image:
+    radial-gradient(1px 1px at calc(50% - 37.5rem) 18%, oklch(0.9 0.02 260) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 38rem) 64%, oklch(0.8 0.03 280) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at calc(50% - 40rem) 9%, oklch(0.92 0.02 260) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 41rem) 41%, oklch(0.7 0.03 280) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 42.5rem) 83%, oklch(0.85 0.02 270) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at calc(50% + 43.5rem) 27%, oklch(0.9 0.03 290) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 38.75rem) 58%, oklch(0.75 0.03 280) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 39.5rem) 12%, oklch(0.9 0.02 260) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 44rem) 78%, oklch(0.7 0.03 280) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 44.5rem) 92%, oklch(0.85 0.02 270) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 47rem) 36%, oklch(0.8 0.02 260) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at calc(50% + 48rem) 30%, oklch(0.88 0.03 300) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 50.5rem) 71%, oklch(0.75 0.03 270) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 51rem) 6%, oklch(0.85 0.02 260) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% - 54rem) 91%, oklch(0.8 0.03 290) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 55rem) 52%, oklch(0.72 0.03 280) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at calc(50% - 58rem) 74%, oklch(0.9 0.02 270) 50%, transparent 51%),
+    radial-gradient(1px 1px at calc(50% + 57.5rem) 96%, oklch(0.78 0.03 280) 50%, transparent 51%),
+    radial-gradient(52rem 26rem at 88% -4rem, oklch(0.24 0.10 300) 0, transparent 70%),
+    radial-gradient(40rem 22rem at 58% -8rem, oklch(0.20 0.07 235) 0, transparent 72%),
+    radial-gradient(46rem 30rem at -8% calc(100% + 5.5rem), oklch(0.18 0.06 265) 0, transparent 70%);
+}
+
+[data-world="parsec"] [data-cs="header"] { background-color: transparent; }
+
+/* Round where a hand lands. These outrank the global :focus-visible radius, so the ring follows. */
+[data-world="parsec"] [data-cs="button"] { border-radius: var(--radius-control); padding-inline: 1.25rem; }
+[data-world="parsec"] [data-cs="button"][data-variant="primary"] {
+  box-shadow: 0 0 0 3px var(--ring-gap), 0 0 0 4px var(--accent);
+}
+/* A control drawn by hand, outside the shared components: only this world reads the hook. */
+[data-world="parsec"] [data-cs="compact"] { border-radius: var(--radius-control); }
+[data-world="parsec"] select[data-cs="compact"],
+[data-world="parsec"] [data-cs="field"],
+[data-world="parsec"] [data-cs="note"][role="alert"] { border-radius: var(--radius-field); }
+/* `auto`, not `hidden`: both cut the panel's children at its round corners, but in a window too low
+   for the title, the unsaved-edits band and the foot together, a hidden panel has no way to them. */
+[data-world="parsec"] [data-cs="dialog"] {
+  --ring-gap: var(--panel);
+  border-radius: var(--radius-panel);
+  overflow: auto;
+}
+/* The primary action already wears an accent ring: focus is a second one, outside it. */
+[data-world="parsec"] [data-cs="button"][data-variant="primary"]:focus-visible { outline-offset: 6px; }
+[data-world="parsec"] a:has(> [data-cs="button"]):focus-visible {
+  border-radius: var(--radius-control);
+  outline-offset: 6px;
+}
+
+/* The filled one of the two bare buttons of a dialog's unsaved-edits band is the band's primary
+   action: ringed like one, the gap being the band's own field. */
+[data-world="parsec"] [data-cs="dialog"] [data-cs="compact"][data-variant="primary"] {
+  box-shadow: 0 0 0 3px var(--warn-field), 0 0 0 4px var(--accent);
+}
+[data-world="parsec"] [data-cs="dialog"] [data-cs="compact"][data-variant="primary"]:focus-visible { outline-offset: 6px; }
+
+/* The ring is the marker's own judgement colour, read from `currentColor`: never the accent. */
+[data-world="parsec"] [data-cs="marker"] {
+  border-radius: 50%;
+  margin-inline: 4px;
+  box-shadow: 0 0 0 3px var(--ring-gap), 0 0 0 4px currentColor;
+}
+/* Under the pointer a row is washed `sunken`: the gap of its marker's ring is that surface then. */
+[data-world="parsec"] a:hover > [data-cs="marker"] { --ring-gap: var(--sunken); }
+
+/* Console numbering, on the heading that opens a section and not on the ones inside it. They count
+   the sections on screen and are decoration, not data. Where the alternative-text syntax is
+   supported, the number is hidden from assistive technology: it sits in an @supports block and not
+   in a second declaration of the same rule, which a minifier is free to merge with the first. */
+[data-world="parsec"] main { counter-reset: cs-section; }
+[data-world="parsec"] [data-cs="section"] { counter-increment: cs-section; }
+[data-world="parsec"] [data-cs="section"] h2.cs-label:not(.sr-only)::before {
+  content: counter(cs-section, decimal-leading-zero) "  /  ";
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  white-space: pre;
+}
+@supports (content: "a" / "b") {
+  [data-world="parsec"] [data-cs="section"] h2.cs-label:not(.sr-only)::before {
+    content: counter(cs-section, decimal-leading-zero) "  /  " / "";
+  }
+}
+
+/* A dateline made of words. The task page's holds a row of elements, the title among them. */
+[data-world="parsec"] [data-cs="dateline"]:not(:has(> *))::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.6rem;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+}
+
+/* The horizon the verdict rests on: one shallow arc across the window, centred like every page's
+   column. This rule is what an engine without masks draws below 1100px: an ellipse's border as
+   wide as the page's gutters allow, whose ends curl into view. The two rules after it redraw it so
+   that they do not: past the window from 1100px, short of its edges by a scrollbar below.
+   The block must not become a stacking context: the orbits are painted behind the whole page. */
+[data-world="parsec"] [data-cs="verdict"] {
+  position: relative;
+  border-bottom: 0;
+  padding-bottom: 3.25rem;
+  /* A long tag in the sentence breaks instead of pushing the page sideways: this face is wide. */
+  overflow-wrap: break-word;
+}
+[data-world="parsec"] [data-cs="verdict"]::after {
+  content: "";
+  position: absolute;
+  left: -1.5rem;
+  right: -1.5rem;
+  bottom: -2.6rem;
+  height: 4rem;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 50%;
+  pointer-events: none;
+}
+/*
+ * Below the width at which the app's root cuts what runs past the window, the arc must stay inside
+ * it: a root that clips at every width would leave a control pushed out by one very long word
+ * with no way to scroll to it. So the box is as wide as the window, less a scrollbar's width, and
+ * the line is a mask over a flat fill: the top of a far wider curve, cut clean at the box's ends.
+ */
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  @media (max-width: 68.74rem) {
+    [data-world="parsec"] [data-cs="verdict"]::after {
+      left: 50%;
+      right: auto;
+      width: calc(100vw - 1.25rem);
+      translate: -50% 0;
+      border-top: 0;
+      border-radius: 0;
+      background-color: var(--line-strong);
+      /* Twice, the prefixed one first: some of the browsers served know the mask only by that name. */
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 64' preserveAspectRatio='none'%3E%3Cpath d='M0 16.5Q50 -15.5 100 16.5' fill='none' stroke='%23000' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 64' preserveAspectRatio='none'%3E%3Cpath d='M0 16.5Q50 -15.5 100 16.5' fill='none' stroke='%23000' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+  }
+}
+
+/* The orbits: beside the home verdict, which is kept tall enough to hold them, and on the sign-in
+   wall once its column leaves them room. */
+[data-world="parsec"] [data-ornament="orbit"] {
+  z-index: -1;
+  width: 36rem;
+  height: 36rem;
+  color: var(--line-strong);
+  pointer-events: none;
+}
+[data-world="parsec"] [data-ornament="orbit"] [data-part="lit"] { stroke: var(--accent); }
+[data-world="parsec"] [data-ornament="orbit"] [data-part="body"] { fill: var(--accent); stroke: none; }
+@media (min-width: 68.75rem) {
+  /* Orbits and horizon run past the window, and the app's own root, as wide as the window, cuts
+     them there. Not <html> and <body>: with a value on <html> the `overflow: hidden` a dialog
+     puts on <body> is no longer handed to the viewport, and the page scrolls behind it. Only from
+     this width: below it a page that one long word has widened must still scroll sideways. */
+  [data-world="parsec"] body > div { overflow-x: clip; }
+  /* Wider than the window by 4rem a side, so that the ellipse's two ends are never on screen. */
+  [data-world="parsec"] [data-cs="verdict"]::after {
+    left: 50%;
+    right: auto;
+    width: calc(100vw + 8rem);
+    translate: -50% 0;
+  }
+  /* The lowest stroke of the orbits ends above the block's foot: no row runs under one. */
+  [data-world="parsec"] [data-cs="verdict"][data-size="large"] { min-height: 19rem; }
+  [data-world="parsec"] [data-cs="verdict"][data-size="large"] .cs-verdict { max-width: 19em; }
+  [data-world="parsec"] [data-cs="verdict"][data-size="large"] [data-ornament="orbit"] {
+    display: block;
+    position: absolute;
+    /* Half out of frame: 11rem past the window's edge, not the column's (72rem is the width of the
+       page's column, 1.5rem its gutter), and high enough to pass behind the header. */
+    right: calc(min(0px, (72rem - 100vw) / 2) - 12.5rem);
+    top: -13.5rem;
+  }
+}
+@media (min-width: 85rem) {
+  [data-world="parsec"] [data-cs="auth"] [data-ornament="orbit"] {
+    display: block;
+    position: fixed;
+    right: -8rem;
+    top: -12rem;
+  }
+}
+
+/*
+ * Forced colours repaint a fill in the page's own colour, which is how the horizon is drawn below
+ * 1100px, and keep a border: the verdict block gets its bottom rule back, as in the default world.
+ */
+@media (forced-colors: active) {
+  [data-world="parsec"] [data-cs="verdict"] { border-bottom: 1px solid CanvasText; }
+  [data-world="parsec"] [data-cs="verdict"]::after { display: none; }
+}
+
+/* Light at this weight thins out below 1.5rem: nothing but the verdict and a dialog's title uses it. */
+[data-world="parsec"] [data-cs="title"] { font-family: var(--font-display); font-weight: 300; }
 
 @layer base {
   html {

@@ -7,8 +7,8 @@ related_targets: []
 
 # Oggi as dressed by a world
 
-Scope: `src/app/page.tsx` as dressed by the worlds that are costumes: Erg (`data-world="erg"`) and
-Fucina (`data-world="fucina"`), one contract each below. The default world's contract stays in
+Scope: `src/app/page.tsx` as dressed by the worlds that are costumes: Erg (`data-world="erg"`),
+Fucina (`data-world="fucina"`) and Parsec (`data-world="parsec"`), one contract each below. The default world's contract stays in
 `src/app/layout.tsx`. Visitor mode: Operate.
 
 Audience and job: one operator who opens the app a few times a day to re-orient. A costume
@@ -61,6 +61,34 @@ and graduations in one colour. The primary action is a red plate with a gold edg
 
 **FORM** — `seed: none (pinned)`. The owner's words on 2026-12-25, on the first proposal: «Più
 spinta», offered as «rosso e oro anche fuori dalla testata, più linee da visore».
+
+**FINISH** — unreviewed and undocumented is unfinished; this build ends with the finish review,
+the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+## Direction contract — Parsec
+
+**THESIS** — The diary is read from orbit: far, calm, exact. It refuses the neon console: no
+glow, no motion, no black — a charted sky and thin instruments.
+
+**OWN-WORLD** — By night a violet-black field with a sparse chart of stars in the margins and three faint
+clouds; by day the white deck of a station under the same haze. A wide, light face for the
+verdict; JetBrains Mono for labels and figures; Literata for prose and the person's words. One
+accent, ultraviolet, on the active nav mark, the focus ring, the primary action's ring, the
+dateline's ring, one dashed orbit and the two bodies. Every control with a border or a fill is
+round, except the calendar's cells and the picker's cards; a text link stays text.
+
+**STORY** — Unchanged.
+
+**FIRST VIEWPORT** — A header with no fill, two rows and a hairline. A ringed dateline. The verdict
+at 2.15rem, weight 300, on one or two lines, resting on a horizon: one shallow arc wider than the
+column. To the right, half out of frame, four orbits around a small body, one of them dashed in
+the accent, crossed by a dotted course. Sections numbered `01 /`, `02 /`.
+
+**FORM** — `seed: none (pinned)`. The owner's words on 2026-12-25: a theme «super futuristico
+spaziale», and on the first proposal: «Più spinta», offered as «nebulosa più presente, più
+geometrie orbitali, etichette da plancia». On 2026-12-31, shown the build beside the mock: orbits
+and horizon «come il bozzetto»; asked apart: «Continua a modificare» «con l'anello»; the stars first «come nella spec», then,
+shown one beside a comma, «fuori dal testo».
 
 **FINISH** — unreviewed and undocumented is unfinished; this build ends with the finish review,
 the verdict, DESIGN.md, and every shipping raster carrying its provenance.

@@ -574,7 +574,9 @@ first and ends in `await rereadAfterWrite()`.
 ### 4.4 Screens
 
 - **`/tasks`**, the last section, after «Senza progetto», «Ricorrenti»
-  (`src/components/RoutineList.tsx`, `data-cs="section"`): a ruled list (`data-cs="rows"`) that no
+  (`src/components/RoutineList.tsx`, with the hook spec 14 gives the project groups of this page and
+  not `data-cs="section"`, which Parsec numbers: it would read `04 /` after three projects, on a page
+  that has no numbered section): a ruled list (`data-cs="rows"`) that no
   filter of the page touches. A row: the title; `describeCadence` and «prossima: *d*» in
   `font-prose`, the date alone in `font-mono` (`nextOccurrences(cadence, today, 1)`, day and month,
   with the year when it is not today's); «in pausa» in `ink-muted` in place of the date when not

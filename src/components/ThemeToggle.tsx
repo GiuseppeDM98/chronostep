@@ -65,13 +65,14 @@ const ThemeToggle = ({ labelled = false }: { labelled?: boolean }) => {
   const radio = useRadioGroup(VALUES, preference, setPreference);
 
   return (
-    <div role="radiogroup" aria-label="Modalità" className="flex shrink-0 items-center border border-line">
+    <div role="radiogroup" aria-label="Modalità" data-cs="compact" className="flex shrink-0 items-center border border-line">
       {OPTIONS.map((option) => {
         const selected = preference === option.value;
         return (
           <button
             key={option.value}
             {...radio(option.value)}
+            data-cs="compact"
             aria-label={labelled ? undefined : option.label}
             title={labelled ? undefined : option.label}
             className={`transition-colors ${
