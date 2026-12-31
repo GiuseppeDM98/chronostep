@@ -15,9 +15,10 @@ that have already caught someone. Keep it concise and actionable.
 
 **Latest — 2026-12-31. Parsec, the fourth theme, completes the themes: a charted sky behind the
 page, a wide light verdict resting on a horizon, round controls, orbits beside the home verdict.**
-Not in production yet: it goes with the merge of its commit, and what is left to do then is in the
-series index (`doc/spec/compagno/README.md`, «State»). Verified against the emulators, light and
-dark, 360 to 1920px.
+In production since 2026-12-31 (merge `68167b3`): on the live site the session saw the sign-in
+wall in Parsec, light and dark, without signing in; the pages behind the sign-in are the owner's
+to look at (series index, `doc/spec/compagno/README.md`, «State»). Verified against the
+emulators, light and dark, 360 to 1920px.
 
 - **What is new for a costume**: a world that rounds, and how the focus ring follows; numbers that
   are decoration (CSS counters, unread by assistive technology); a sky on `<body>`; a line drawn

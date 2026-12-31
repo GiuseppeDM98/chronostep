@@ -428,7 +428,7 @@ what moves in every world moves here too: the pending spinner, the session's dot
   not `section`, and Fucina's tick kept on a day, in forced colours too; the eighteen stars each
   beyond half the column, and the class that breaks a work-log message on each element that shows one; the orbits shown only in their two places, each
   from its width; the root clipping only from 1100px; its private tokens its own.
-- Not in production yet: it goes with the merge of the commit that adds it.
+- In production since 2026-12-31: see «In production» below.
 
 ## Lessons a costume leaves
 
@@ -511,6 +511,14 @@ what moves in every world moves here too: the pending spinner, the session's dot
   seen there: the light mode, a browser other than Chromium, and any page behind the sign-in,
   the public demo account's included: the session did not sign in. The owner looked at Fucina
   there himself, with Erg: «tutto ok» (2026-12-31).
+- **Parsec**: since 2026-12-31 (merge `68167b3`); no rules to deploy. On the live site the
+  session saw, without signing in, the sign-in wall with Parsec chosen on the device, light and
+  dark, at 1440 and 390px: `data-world="parsec"` on the page, the heading in Unbounded with its
+  file loaded, «Entra» as a pill with its ring, the orbits at the top right at 1440 and absent at
+  390, the eighteen stars placed from the middle of the page in the dark and none by day, the
+  browser's colour `#edf0f6` and `#060714`. Not seen there: a browser other than Chromium, and
+  any page behind the sign-in, the public demo account's included: the session did not sign in.
+  Those are the owner's to look at.
 
 ## Known limits
 
