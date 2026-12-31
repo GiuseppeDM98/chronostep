@@ -185,7 +185,7 @@ column says how many findings were taken and how many choices the spec gained.
 
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
-| 04 Parsec | — | — | implemented on 2026-12-31; in production with the merge of its commit | **Still to do**, after the owner's «ok, unisci»: the session waits for the deploy and looks at the live sign-in wall with Parsec chosen on the device, in both modes; the owner, as the public demo account (whose choice stays on the device) or his own, chooses each of the four worlds once, in both modes, then Verdetto again. When it is done this row leaves, and `doc/guide/temi.md` («Parsec», «In production») and CLAUDE.md «Latest» say since when |
+| 04 Parsec | — | — | in production since 2026-12-31 (merge `68167b3`); the session saw the live sign-in wall in Parsec, light and dark (`doc/guide/temi.md`, «In production») | **Still to do**, the owner's: as the public demo account (whose choice stays on the device) or his own, choose each of the four worlds once, in both modes, then Verdetto again. When he says it is done this row leaves, and the guide says what he answered |
 | [05 timer removal](./05-timer-removal.md) | M | Opus · medium | to do · re-read: 28 findings, 3 choices | **Before** the merge: stop or save any session on the live site, in each browser he uses |
 | [06 working days](./06-working-days.md) | M | Opus · medium | to do · re-read: 18 findings, 3 choices | — |
 | [07 dated facts](./07-facts.md) | L | Opus · medium | to do · re-read: 29 findings, 14 choices | **Before** the merge: the rules. After it: move one deadline on the live site and read «Storia» |
@@ -281,8 +281,8 @@ eighteen readers, one per spec, and one across them; every finding checked on th
 was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
 is re-read again only if it changes shape — a spec rewritten or added. 01, 02 and 03 are in
 production since 2026-12-30; the owner looked at Erg and at Fucina behind the sign-in on the live
-site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 was implemented on
-2026-12-31 and closes the themes; what is left of it is in «State» above. The specs of 02, 03 and 04
+site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 is in production since
+2026-12-31 and closes the themes; what is left of it, the owner's look behind the sign-in, is in «State» above. The specs of 02, 03 and 04
 were deleted in the commits that implemented them (`git log -- doc/spec/compagno/02-erg.md`,
 `git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`); the next
 step is `/implementa doc/spec/compagno/05-timer-removal.md`.
