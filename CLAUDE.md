@@ -29,8 +29,9 @@ emulators, light and dark, 360 to 1920px.
   modificare» wears the primary action's ring; the stars stand in the margins and never behind
   the text. The month over the calendar of Insights has no number: asked, he left the remedy to
   the session (same guide, «Parsec»).
-- **A word with no space breaks on every page** (branch `fix/long-words-wrap`, not in
-  production yet): a title, a tag, a description. One rule on `body`, the app's own words
+- **A word with no space breaks on every page**, in production since 2026-12-31 (merge
+  `1d287aa`; on the live site the session saw, without signing in, that the served stylesheet
+  carries the rule and its exception; the pages are behind the sign-in, the owner's to look at): a title, a tag, a description. One rule on `body`, the app's own words
   taken out of it, and a floor for a title that sits beside things of a fixed width (the
   session bar on a phone, a row of Oggi, a step's row in two columns: there the owner chose,
   on 2026-12-31, to send the controls to a line of their own); what it cost and what was not tried: `doc/guide/temi.md` («Parsec», its
