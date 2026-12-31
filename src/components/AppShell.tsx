@@ -248,7 +248,12 @@ const RunningSessionBar = () => {
           </span>
         </span>
 
-        <span className="min-w-0 flex-1 font-prose text-base">
+        {/*
+          `basis-40`: with a base of nothing the title took the 3 to 30px that the clock and the
+          button left it on a phone, one letter to a line. With it the button goes to the next
+          line, and the title too in a window narrower than about 346px.
+        */}
+        <span className="min-w-0 flex-1 basis-40 font-prose text-base">
           {taskIsGone ? (
             <span>Il task di questa sessione non esiste più.</span>
           ) : (
@@ -265,7 +270,8 @@ const RunningSessionBar = () => {
           )}
         </span>
 
-        <span className="flex items-center gap-2">
+        {/* `ml-auto`: on a line of its own the action stays at the right edge, where it is on a wide window. */}
+        <span className="ml-auto flex items-center gap-2">
           {taskIsGone ? (
             discard
           ) : (

@@ -191,8 +191,8 @@ Report's table, «Nelle prossime tre settimane»). A new ruled list without it s
   «Elimina» in the task list, no other list in the app hides a control. With the box fixed the cluster was 344px: a task's page scrolled
   sideways on a phone in every world (8px at 360 with top-level steps alone; 2px at 390 and 32px at
   360 with one level of nesting, 24px more with two), and from about 456px, where the cluster fitted
-  beside the title, it left that title from nothing to about 145px at 600. From 640px a row is as it
-  was. A title that is one very long word still widens the page, as before.
+  beside the title, it left that title from nothing to about 145px at 600. From 640px (but where the title would have less than 6rem: «Parsec», its limits) a row is as it
+  was. A title that is one very long word widened the page until 2026-12-31; it now breaks («Parsec», its limits).
 - **A hairline face fades at small sizes on a screen of ordinary density.** At 12px Julius's stems
   are thinner than a pixel: with the token's colour passing AA, the strongest pixel of «Tutti»
   measured 2.9:1 by day. Under `max-resolution: 1.5dppx` labels and controls take a
@@ -249,7 +249,7 @@ title is 1.125rem in capitals.
 - **A table** gets 0.5rem between its columns, because tracked capitals fill a header cell to its
   edge, and its first column may break a long tag.
 - **Its own limits.** From 1200px what runs past the window cannot be reached by scrolling sideways
-  (a title of a hundred letters with no space), which is the price of the clip. With a session
+  (something drawn wider than the window), which is the price of the clip. With a session
   running, the slab and the session bar are one colour and read as one block; the bar goes with the
   timer. A browser without `overflow: clip` (Safari before 16) scrolls sideways by the ring's 9rem;
   Next's own targets start later. A date or a number written into a label or into the verdict
@@ -397,14 +397,48 @@ what moves in every world moves here too: the pending spinner, the session's dot
     cached. `display: "optional"` would take the shift away and leave that first page in Literata.
   - The stars are in the margins only: a phone, and any window narrower than 1200px, has a
     night sky of clouds without stars; at 1280px four or five show, at 1440 ten, all eighteen
-    from about 1860px. Something drawn outside the 72rem column would have them behind it. A work-log
-    message breaks inside its column since 2026-12-31 wherever it is shown (Timeline, a task's
-    page, the work log of an Insights drilldown, Report's highlights, Cattura's list of what was
-    not written): `overflow-wrap: anywhere`, its class held by `test:themes`; `break-word` left
-    the task page 225px too wide at 390px. Any other free text that is one very
-    long word still runs past its column, as before: a title, a tag, the description of a task or
-    of a step (which may widen the task page on a phone: not measured), Cattura's questions,
-    answers and notes.
+    from about 1860px. Something drawn outside the 72rem column would have them behind it. A word
+    with no space breaks where its line ends since 2026-12-31, in every world: first a work-log
+    message, by a class on the five places that show one (`break-word` left the task page 225px
+    too wide at 390px), then every other free text (a title, a tag, the description of a task or
+    of a step) by one rule on `body`, `overflow-wrap: anywhere`, both held by `test:themes`.
+    **The app's own words are taken out of it** (`.cs-label`, `button`, `[data-numeric]`, `th`):
+    with `anywhere` everywhere, at 390px a task's row cut «Elimina» in two and Report's table its
+    heading «VOCI» rather than keep their width (seen in the photographs, before the commit). So
+    one of those that holds the person's words asks for the break itself, with the class
+    `[overflow-wrap:anywhere]` («Avvia su…» on a task's page, a tag in Insights' list of tags
+    and in the heading of its drilldown: the three `test:themes` holds), and a new one that does
+    not runs past its column. A costume must not set `overflow-wrap` on a block to anything
+    else: the three that did (`break-word` on each verdict) kept a long title whole in the line
+    over it. **A title beside things of a fixed width needs a floor**: where a title had `min-w-0 flex-1`
+    and no base (the session bar on a phone, a row of Oggi beside a long context) its column
+    was already a few pixels wide, and with `anywhere` an ordinary title was written a letter
+    or a syllable to a line there, where before its words ran under their neighbour (found by the reader,
+    measured on the seeded data, before the commit). The bar's title now has a base of 10rem,
+    so the button goes to the next line when less is left, at the right edge; Oggi's rows a minimum of 10rem from
+    640px, which near 640px takes the room from the tags of a late task: one of fifteen letters
+    may break there. **A step's row** in two columns at 1024px left its title 88px at most (64 and 40 when
+    nested; about 61 on the seeded task), and a word wider than that broke where it used to run
+    under the status menu («Raccogliere» did, on the seeded data, in every world). Asked, the
+    owner chose on 2026-12-31 to send the controls to a line of their own there: the title has
+    a base of 6rem, so the cluster goes down, starting at the row's indent as on a phone, in
+    every row from 1024 to about 1038px, in a nested one up to about 1083px, in one two levels
+    down up to about 1127px, and at every width from 1024px in one deeper still (measured on
+    the seeded task for the first two; the rest is arithmetic). Where rows of different depth differ (in that band, and from 1024px on with a
+    step three levels down) the status menus do not share a left edge. A step four levels down
+    or more also has them below in one column, just above 640px. A base of 10rem was tried
+    first and taken back: two columns never leave a title that much, so every row's controls
+    went down at every desktop width. The menus of the filters of Timeline and Report stay in their row (`max-w-full`); a
+    menu's own list is the browser's. Measured in Chromium with an account whose every text is
+    one word of 60 to 240 letters: the six pages, the dialogs of a task's page and the session
+    bar, in the four worlds at 1440, 390 and 360px; and on the seeded account, whose words are
+    ordinary, eight pages with a session running at 360, 390, 640, 700, 768, 1024 and 1280px,
+    each drawn with the rule and without: no word was cut that was whole, but in a step's row at
+    1024px (above), which the base then took away. An error note keeps its own `break-words`. Report's table on a phone moved
+    its columns by 1 to 3px, the first column's narrowest width being smaller now. Not tried:
+    Cattura's questions, answers and notes, which take the rule from `body` like the rest; any
+    engine but Chromium. The heading of Insights' drilldown with a long tag was looked at in
+    two worlds only (390 and 1440px).
   - In a very wide window the orbits stand apart from the column (at 1920 their leftmost stroke is
     about 35px to the right of it): they follow the window's edge.
   - Below 1100px the arc stops about 10px short of the window's edges; reaching them would need a

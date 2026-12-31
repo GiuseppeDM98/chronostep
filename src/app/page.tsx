@@ -186,7 +186,8 @@ const TodayPage = () => {
                           }`}
                         />
                         <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-                          <span className="min-w-0 flex-1 font-prose text-lead text-ink">
+                          {/* A floor from 640px, where the row is one line: beside a long context or two long tags the title was left no width at all. */}
+                          <span className="min-w-0 flex-1 font-prose text-lead text-ink sm:min-w-[10rem]">
                             {decision.label}
                           </span>
                           {/* Where the step sits is a sentence about the work, so it is prose. */}
@@ -195,7 +196,7 @@ const TodayPage = () => {
                               {decision.context}
                             </span>
                           ) : null}
-                          {/* Two, as in the list below: the title is what gives way when the row runs out of room. */}
+                          {/* Two, as in the list below: the title gives way first when the row runs out of room, down to its floor; then the tags do. */}
                           {decision.tags?.length ? <TagList tags={decision.tags} limit={2} /> : null}
                           {/*
                             What it has cost so far belongs on THIS list — the one the user is being
@@ -256,7 +257,7 @@ const TodayPage = () => {
                           href={`/tasks/${task.id}`}
                           className="flex flex-col gap-1 py-3 no-underline transition-colors hover:bg-sunken sm:flex-row sm:items-baseline sm:gap-4"
                         >
-                          <span className="min-w-0 flex-1 font-prose text-base text-ink">
+                          <span className="min-w-0 flex-1 font-prose text-base text-ink sm:min-w-[10rem]">
                             {task.title}
                           </span>
                           <span className="flex items-baseline gap-4">

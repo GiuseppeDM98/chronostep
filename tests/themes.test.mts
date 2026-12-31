@@ -571,6 +571,47 @@ check("dove è mostrato il messaggio di una voce del registro c'è la regola che
   }
 });
 
+// The person's other words (a title, a tag, a description) take the break from the page: one rule
+// on `body`, inherited. This reads that the rules are written, not the screen: a rule of the base
+// sheet that undid it for a block, a class in a page that did, or the person's words put inside a
+// fourth button or label, would all pass; so would a costume's `white-space: nowrap`.
+check("la regola che manda a capo una parola senza spazi sta su body, le parole dell'app ne sono fuori, nessun costume la cambia", () => {
+  const wraps = (selector: string) =>
+    rules.filter((rule) => wholeSelectors(rule).includes(selector)).map((rule) => rule.declarations.get("overflow-wrap")).filter(Boolean);
+  assert.deepEqual(wraps("body"), ["anywhere"]);
+  // Without this a narrow column cuts «Elimina» or a table's heading in two rather than keep its width.
+  assert.deepEqual(wraps(':where(.cs-label, button, [data-numeric], th)'), ["normal"]);
+  // A figure in a verdict's sentence may be a tag.
+  assert.deepEqual(wraps(':where([data-cs="verdict"]) [data-numeric]'), ["anywhere"]);
+  // A costume that set `break-word` or `normal` on a block would take the break away from all it holds.
+  for (const rule of costumeRules) {
+    const value = rule.declarations.get("overflow-wrap");
+    assert.ok(value === undefined || value === "anywhere", `${wholeSelectors(rule).join(", ")}: overflow-wrap: ${value}`);
+    // Nor by another name, nor given back to the app's own words.
+    assert.ok(!rule.declarations.has("word-wrap") && !rule.declarations.has("word-break"), wholeSelectors(rule).join(", "));
+    if (value === "anywhere") {
+      for (const selector of wholeSelectors(rule)) {
+        assert.ok(!/\.cs-label|button|\[data-numeric\]|\bth\b/.test(lastCompound(selector)), `${selector}: una parola dell'app tornerebbe a spezzarsi`);
+      }
+    }
+  }
+  // The three places where a button or a label holds the person's words ask for the break themselves.
+  const asked: Array<[string, RegExp]> = [
+    ["src/app/tasks/[id]/page.tsx", /className="([^"]*)"\s*onClick=\{\(\) => handleStart\(reading\.nextStep\)\}/],
+    ["src/app/insights/page.tsx", /className=\{`([^$`]*)\$\{\s*active \? "underline underline-offset-4" : ""\s*\}`\}\s*>\s*#\{row\.tag\}/],
+    ["src/app/insights/page.tsx", /<span className="([^"]*)">\{focusResult\.label\}<\/span>/],
+  ];
+  for (const [page, pattern] of asked) {
+    const classes = pattern.exec(readFileSync(join(repoRoot, page), "utf8"));
+    assert.ok(classes?.[1].split(" ").includes("[overflow-wrap:anywhere]"), `${page}: ${pattern}`);
+  }
+  // A filter's menu is as wide as its longest tag unless it is told to stay in its row.
+  for (const page of ["src/app/timeline/page.tsx", "src/app/report/page.tsx"]) {
+    const classes = /const filterClasses =\s*"([^"]*)"/.exec(readFileSync(join(repoRoot, page), "utf8"));
+    assert.ok(classes?.[1].split(" ").includes("max-w-full"), `${page}: ${classes?.[1]}`);
+  }
+});
+
 // The number before a section's heading is decoration: an engine that knows the alternative-text
 // syntax must not read it out, and one that does not must still draw it.
 check("il numero di sezione di Parsec sta solo sugli h2, e dove si può non viene letto", () => {

@@ -313,7 +313,11 @@ Parsec's rules read `compact`; that the orbits are shown in their two places onl
 width; that every star is placed from the middle of the page, beyond half the column, and that
 there are eighteen. Of the markup and of the worlds together: that each of the five elements showing a
 work-log message today (Timeline, a task's page, Insights, Report, Cattura) carries the class that
-breaks a word too long for its column — a sixth place added elsewhere is not seen; that a day of Timeline and the
+breaks a word too long for its column — a sixth place added elsewhere is not seen; that every other
+word with no space takes the break from one rule on `body`, that the app's own words (a label, a
+button, a figure, a table's heading) are taken out of it and stay whole, that the three places
+where one of those holds the person's words carry the class instead, and that no costume sets
+`overflow-wrap` on a block to anything else (the reasons: `doc/guide/temi.md`, «Parsec»); that a day of Timeline and the
 calendar of Insights are `day` and not `section`, and that Fucina's tick stays on such a heading, removed in forced colours too; and that
 the app's root clips sideways only from the width at which a world's ornament leaves the window
 (1100px in Parsec, 1200px in Erg).
@@ -737,7 +741,10 @@ to columns further up: the task page's two halves at 1024px, two of Insights' at
 1024px): the verdict steps from 2.125rem to 2.75rem on the home screen (Verdetto's sizes); a
 decision row's metadata drops beneath its title below the breakpoint, and so do the controls of a
 step row, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
-work-log entry; the theme options go from two columns to one; in the header the
+work-log entry (the controls of a step row also go to a line of their own, keeping their boxes and starting at
+the row's indent, wherever they would leave its title less than 6rem: in the task page's two
+columns from 1024px to about 1127px for a step up to two levels down, at every width from 1024px
+for a deeper one); the theme options go from two columns to one; in the header the
 user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
 is two rows at every width, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina, and the nav scrolls
 horizontally in the lower one rather than wrapping into a column one line per link tall. There is
@@ -1013,7 +1020,7 @@ does not move under the pointer: the settings page uses it while a choice of the
 ### Running Session Bar (signature)
 A full-bleed inverted bar in the app chrome, above every page's dateline. A pulsing `good` dot, the
 elapsed clock in mono lead with tabular figures, the task title as a linked sentence in serif, and
-the Stop action pinned right as an `inverse-ink` button (a rectangle in Verdetto, Erg and Fucina,
+the Stop action pinned right (on a phone, on the line under the title) as an `inverse-ink` button (a rectangle in Verdetto, Erg and Fucina,
 where it is no plate; a pill in Parsec, with «Scarta sessione» beside it, and no ring). The Stop is dimmed, with one line of
 prose under the bar saying why, while the archive is still being read, when its read failed (the
 line then carries «Riprova») and while the bar checks whether the session's task still exists.

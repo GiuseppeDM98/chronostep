@@ -46,6 +46,8 @@
 ## 🐛 Bug Fixes
 
 - Fixed a work-log note holding one very long word with no spaces, such as a pasted web address, running past its column on the task page, Timeline, Insights and Report: it now breaks inside it.
+- Fixed a title, a tag or a description made of one very long word with no spaces widening the page on a phone, or running out of the window on a desktop: it now breaks where its line ends, in every theme.
+- Fixed the title of the running session being squeezed beside the clock and the button on a phone: the button now goes to the next line when there is no room for both.
 - Fixed time disappearing when two steps of the same task were timed one after the other: the first session's minutes were silently dropped.
 - Fixed a forgotten Stop billing every hour until the next unrelated Stop, which could report a single session lasting days.
 - Fixed sessions that span a month boundary counting as zero minutes in every report.
