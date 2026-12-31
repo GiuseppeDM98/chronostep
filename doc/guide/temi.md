@@ -401,8 +401,10 @@ what moves in every world moves here too: the pending spinner, the session's dot
     message breaks inside its column since 2026-12-31 wherever it is shown (Timeline, a task's
     page, the work log of an Insights drilldown, Report's highlights, Cattura's list of what was
     not written): `overflow-wrap: anywhere`, its class held by `test:themes`; `break-word` left
-    the task page 225px too wide at 390px. A title or a tag that is one very long word still runs
-    past its column, as before.
+    the task page 225px too wide at 390px. Any other free text that is one very
+    long word still runs past its column, as before: a title, a tag, the description of a task or
+    of a step (which may widen the task page on a phone: not measured), Cattura's questions,
+    answers and notes.
   - In a very wide window the orbits stand apart from the column (at 1920 their leftmost stroke is
     about 35px to the right of it): they follow the window's edge.
   - Below 1100px the arc stops about 10px short of the window's edges; reaching them would need a

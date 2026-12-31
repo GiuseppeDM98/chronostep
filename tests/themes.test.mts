@@ -557,7 +557,8 @@ check("dove è mostrato il messaggio di una voce del registro c'è la regola che
   for (const [page, pattern, expected] of shown) {
     const source = readFileSync(join(repoRoot, page), "utf8");
     const found = [...source.matchAll(pattern)];
-    // Every place the text is rendered, counted: a second one added without the class turns this red.
+    // Counted in these five files, in this form: a second bare one added here turns this red; one in
+    // another file, or written inside other text, is not seen.
     const rendered = source.match(/>\s*\{(?:log\.message|highlight|failure)\}/g) ?? [];
     assert.equal(found.length, expected, `${page}: non trovo dove è mostrato il messaggio`);
     assert.equal(rendered.length, expected, `${page}: il messaggio è mostrato ${rendered.length} volte`);

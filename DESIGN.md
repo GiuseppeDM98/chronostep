@@ -311,9 +311,9 @@ the section number is drawn on the `h2` that opens a section and on nothing else
 alternative text inside `@supports` and not in the rule that draws it everywhere; that only
 Parsec's rules read `compact`; that the orbits are shown in their two places only, each from its
 width; that every star is placed from the middle of the page, beyond half the column, and that
-there are eighteen. Of the markup and of the worlds together: that every element showing a
-work-log message (Timeline, a task's page, Insights, Report, Cattura) carries the class that
-breaks a word too long for its column; that a day of Timeline and the
+there are eighteen. Of the markup and of the worlds together: that each of the five elements showing a
+work-log message today (Timeline, a task's page, Insights, Report, Cattura) carries the class that
+breaks a word too long for its column — a sixth place added elsewhere is not seen; that a day of Timeline and the
 calendar of Insights are `day` and not `section`, and that Fucina's tick stays on such a heading, removed in forced colours too; and that
 the app's root clips sideways only from the width at which a world's ornament leaves the window
 (1100px in Parsec, 1200px in Erg).
@@ -455,7 +455,7 @@ their own, never a judgement hue.
   deaf to the pointer and still: it is the same with four things due and
   with none. Beside it the verdict sentence is capped at 15.5em, and the block is at least 21rem
   tall, so the gauge always ends inside it.
-- **Ticks and markers.** A section's visible `h2` or `h3` label, and the heading of a day of Timeline, take a `gold` notched tick before
+- **Ticks and markers.** A section's visible `h2` or `h3` label, and the heading of a block headed by a date (a day of Timeline, the month over the calendar of Insights), take a `gold` notched tick before
   it, 0.55rem square; a heading that is `sr-only` takes none. A row's marker is a 10px notched
   square in the colour it had as Verdetto's 8px square. The top rule of a list is `line-strong`.
 - **Textures.** By day the page carries brushed metal: hairlines at 115°, 1px in every 4px, in ink
