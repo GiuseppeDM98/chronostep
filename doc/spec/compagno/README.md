@@ -185,6 +185,8 @@ column says how many findings were taken and how many choices the spec gained.
 
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
+| 02 Erg | — | — | in production since 2026-12-30 | **Still to do**: on the live site choose Erg, reload, and see the verdict in capitals |
+| 03 Fucina | — | — | in production since 2026-12-30 | **Still to do**: on the live site, as the public demo account, choose Fucina, reload and tab into the header (a gold ring; the read-only band's words clear of the plate) |
 | [04 Parsec](./04-parsec.md) | M | Fable · medium | to do · re-read: 17 findings, 4 choices | — |
 | [05 timer removal](./05-timer-removal.md) | M | Opus · medium | to do · re-read: 28 findings, 3 choices | **Before** the merge: stop or save any session on the live site, in each browser he uses |
 | [06 working days](./06-working-days.md) | M | Opus · medium | to do · re-read: 18 findings, 3 choices | — |
@@ -280,11 +282,10 @@ of the series, and a spec places what it adds by it.
 `/pianifica rileggi doc/spec/compagno` was run in a new session, on the code at `d385b49`:
 eighteen readers, one per spec, and one across them; every finding checked on the code before it
 was taken; sixteen questions asked and answered (D44–D59); spec 14 cut in two (D56). The series
-is re-read again only if it changes shape — a spec rewritten or added. 01 and 02 are in
-production since 2026-12-30; 03 was implemented on 2026-12-30 and goes to production with its
-merge into `main`, after which the session looks at the live site as its spec asked: signed in as
-the public demo account it chooses Fucina, reloads and tabs into the header — a gold ring, and the
-read-only band's words clear of the plate — and records it in `doc/guide/temi.md`, «In
-production». The specs of 02 and 03 were deleted in the commits that implemented them
+is re-read again only if it changes shape — a spec rewritten or added. 01, 02 and 03 are in
+production since 2026-12-30. Of 03 the session saw the live sign-in wall in Fucina; the look its
+spec asked for behind the sign-in — as the public demo account choose Fucina, reload and tab into
+the header: a gold ring, and the read-only band's words clear of the plate — is the owner's:
+the session did not sign in there (`doc/guide/temi.md`, «In production»). The specs of 02 and 03 were deleted in the commits that implemented them
 (`git log -- doc/spec/compagno/02-erg.md`, `git log -- doc/spec/compagno/03-fucina.md`); the next
 step is `/implementa doc/spec/compagno/04-parsec.md`.
