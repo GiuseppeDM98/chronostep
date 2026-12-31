@@ -553,6 +553,14 @@ what moves in every world moves here too: the pending spinner, the session's dot
   browser's colour `#edf0f6` and `#060714`. Not seen there: a browser other than Chromium, and
   any page behind the sign-in, the public demo account's included: the session did not sign in.
   Those are the owner's to look at.
+- **A word with no space breaks where its line ends**: since 2026-12-31 (merge `1d287aa`); no
+  rules to deploy. On the live site the session saw, without signing in, that the stylesheet
+  served carries `overflow-wrap: anywhere` on `body` and the rule that takes the app's own words
+  out of it. Nothing behind the sign-in was looked at there: a title of one very long word, the
+  session bar on a phone and a step's row at 1024px are the owner's to see. The control reading
+  before the merge found no defect of behaviour, and one thing left as it is: on Oggi, near
+  640px, a row of «Il resto, senza fretta» with two long tags may put its status on two lines
+  («In / corso»), the title keeping its 10rem (read, not measured).
 
 ## Known limits
 
