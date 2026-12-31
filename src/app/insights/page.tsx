@@ -459,14 +459,15 @@ const InsightsPageContent = () => {
                                 className="w-full text-left"
                               >
                                 <span className="flex items-baseline justify-between gap-4">
+                                  {/* Inside a button, whose own words stay whole: a tag may be one long word. */}
                                   <span
-                                    className={`font-mono text-small text-ink ${
+                                    className={`font-mono text-small text-ink [overflow-wrap:anywhere] ${
                                       active ? "underline underline-offset-4" : ""
                                     }`}
                                   >
                                     #{row.tag}
                                   </span>
-                                  <span data-numeric className="font-mono text-tiny text-ink">
+                                  <span data-numeric className="shrink-0 font-mono text-tiny text-ink">
                                     {formatMinutes(row.minutes)}
                                   </span>
                                 </span>
@@ -491,12 +492,12 @@ const InsightsPageContent = () => {
                     <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-line pb-2">
                       <h2
                         id="titolo-dettaglio"
-                        className="cs-label text-ink-muted"
+                        className="min-w-0 cs-label text-ink-muted"
                       >
                         Dettaglio ·{" "}
                         {/* A tag is the person's own word: as typed, in the face of data. */}
                         {focus?.kind === "tag" ? (
-                          <span className="font-mono">{focusResult.label}</span>
+                          <span className="font-mono [overflow-wrap:anywhere]">{focusResult.label}</span>
                         ) : (
                           focusResult.label
                         )}

@@ -530,7 +530,12 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           */}
           <div className="flex flex-wrap items-center gap-3">
             {!isReadOnly && !isTimerHere ? (
-              <Button variant="primary" onClick={() => handleStart(reading.nextStep)}>
+              <Button
+                variant="primary"
+                // It quotes a step's title, which may be one long word.
+                className="[overflow-wrap:anywhere]"
+                onClick={() => handleStart(reading.nextStep)}
+              >
                 {reading.nextStep ? `Avvia su «${reading.nextStep.title}»` : "Avvia una sessione"}
               </Button>
             ) : null}
@@ -628,7 +633,17 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         {numbering}
                       </span>
 
-                      <span className="min-w-0 flex-1">
+                      {/*
+                        `basis-24`: where the cluster would leave the title less than 6rem (two
+                        columns from 1024px: every row up to about 1038px, a nested one up to
+                        about 1083, one two levels down up to about 1127, deeper ones always;
+                        and a step four levels down just above 640px), the cluster goes to a
+                        line of its own, starting at the row's indent as on a phone, and the
+                        title has the rest of the row. Decided by the owner on 2026-12-31. `basis-40` sent
+                        every row's cluster down at every desktop width: two columns never leave
+                        a title 10rem.
+                      */}
+                      <span className="min-w-0 flex-1 basis-24">
                         <span
                           className={`font-prose text-base ${
                             step.status === "done" ? "text-ink-muted line-through" : "text-ink"
@@ -665,7 +680,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
                       {/*
                         Fixed-width cluster: from 640px every row's select sits on the same left
-                        edge. Below it the cluster takes a line of its own, starting at the row's
+                        edge (but where the title's base sends the cluster down: see above). Below
+                        640px the cluster takes a line of its own, starting at the row's
                         indent, and «Modifica», «Elimina» keep their own width and may go to a
                         second line. With the three boxes fixed the cluster was 344px: wider than a
                         phone leaves a step, so the page scrolled sideways, and from about 456px,

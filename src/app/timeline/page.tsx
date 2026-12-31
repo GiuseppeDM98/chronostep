@@ -107,7 +107,7 @@ const TimelinePage = () => {
   );
 
   const filterClasses =
-    "border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
+    "max-w-full border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
 
   return (
     <AppShell>

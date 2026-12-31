@@ -378,8 +378,6 @@
 }
 
 
-/* A long tag in the sentence breaks instead of pushing the page sideways: capitals are wide. */
-[data-world="erg"] [data-cs="verdict"] { overflow-wrap: break-word; }
 [data-world="erg"] [data-cs="verdict"][data-size="large"] { padding-bottom: 3.5rem; }
 [data-world="erg"] main:has(> [data-cs="verdict"][data-size="large"]) { padding-top: 4.5rem; }
 
@@ -640,8 +638,6 @@
   isolation: isolate;
   border-bottom: 0;
   padding: 1.5rem 0 2.25rem 1.5rem;
-  /* A long tag in the sentence breaks instead of pushing the page sideways: the indent leaves it less room. */
-  overflow-wrap: break-word;
 }
 [data-world="fucina"] [data-cs="verdict"]::before {
   content: "";
@@ -853,8 +849,6 @@
   position: relative;
   border-bottom: 0;
   padding-bottom: 3.25rem;
-  /* A long tag in the sentence breaks instead of pushing the page sideways: this face is wide. */
-  overflow-wrap: break-word;
 }
 [data-world="parsec"] [data-cs="verdict"]::after {
   content: "";
@@ -958,6 +952,27 @@
     color: var(--ink);
     font-family: var(--font-prose), Georgia, "Times New Roman", serif;
     font-synthesis-weight: none;
+    /*
+     * A title, a tag or a description typed as one word with no space (a pasted address) breaks
+     * where its line ends, on every screen. `anywhere`, not `break-word`: only the first also
+     * lets the grid or flex column that holds the word shrink to the window.
+     */
+    overflow-wrap: anywhere;
+  }
+
+  /*
+   * The app's own words stay whole: with `anywhere` a narrow column would rather cut «Elimina»
+   * or «VOCI» in two than keep its width. `button`, not `.cs-control`: that class is also on
+   * the line over a verdict, which holds a task's title and its tags. A button that quotes the
+   * person's words (a step's title in «Avvia su…») asks for the break itself, with the class;
+   * a figure in a verdict may be a tag (the date in the line over it is taken too: it has a
+   * space to break at, and its row wraps).
+   */
+  :where(.cs-label, button, [data-numeric], th) {
+    overflow-wrap: normal;
+  }
+  :where([data-cs="verdict"]) [data-numeric] {
+    overflow-wrap: anywhere;
   }
 
   /*

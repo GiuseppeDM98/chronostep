@@ -93,7 +93,7 @@ const ReportPage = () => {
   );
 
   const totalMinutes = entries.reduce((sum, entry) => sum + entry.totalMinutes, 0);
-  const filterClasses = "border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
+  const filterClasses = "max-w-full border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
 
   return (
     <AppShell>
