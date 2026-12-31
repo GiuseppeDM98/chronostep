@@ -115,6 +115,7 @@ const ReportPage = () => {
                 </label>
                 <select
                   id="report-anno"
+                  data-cs="compact"
                   value={year}
                   onChange={(event) => setYear(event.target.value)}
                   className={filterClasses}
@@ -131,6 +132,7 @@ const ReportPage = () => {
                 </label>
                 <select
                   id="report-mese"
+                  data-cs="compact"
                   value={month}
                   onChange={(event) => setMonth(event.target.value)}
                   className={filterClasses}
@@ -148,6 +150,7 @@ const ReportPage = () => {
                 </label>
                 <select
                   id="report-tag"
+                  data-cs="compact"
                   value={tag}
                   onChange={(event) => setTag(event.target.value)}
                   disabled={availableTags.length === 0}
@@ -212,7 +215,7 @@ const ReportPage = () => {
                               {entry.highlights.map((highlight) => (
                                 <li
                                   key={highlight}
-                                  className="max-w-measure font-prose text-tiny text-ink-muted"
+                                  className="max-w-measure font-prose text-tiny text-ink-muted [overflow-wrap:anywhere]"
                                 >
                                   {highlight}
                                 </li>

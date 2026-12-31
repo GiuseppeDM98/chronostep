@@ -119,7 +119,8 @@ every theme, and the mono ones their own tracking: give a tag that stands in one
 own in `font-mono`.
 
 **Colour means judgement, nothing else.** Green = on track, amber = wants attention, red = behind.
-`--accent` is a theme's identity: on a mark (the active nav item), never on a word.
+`--accent` is a theme's identity: on a mark (the active nav item; in Parsec also the rings of the
+primary action and of the dateline, and its orbits), never on a word.
 The primary action is ink; in Fucina alone it is the armour plate, a surface red the suite keeps
 at least 12 (OKLab×100) from the red of judgement, and that world's armour and gold dress surfaces
 and ornaments, never a word. A green button would make every green thing ambiguous.
@@ -128,6 +129,15 @@ and ornaments, never a word. A green button would make every green thing ambiguo
 drawn by a pseudo-element behind the control (`doc/guide/temi.md`, «A costume»); `test:themes`
 refuses a rule that lands on `[data-cs="button"]` itself; one written on another selector of
 the same element (`[data-variant]`, `button`) it does not see.
+
+**A control drawn outside `Button` and `controls.tsx` carries `data-cs="compact"`** when it is a
+box, with a border all round or a fill: it is how the theme that rounds reaches it, and only that
+theme reads it (`test:themes`). Not the calendar's day cells, the theme picker's cards or a tab
+marked by an underline: those stay as they are in every theme. A list's heading block takes `data-cs="section"` only when its heading is a visible
+`h2.cs-label`: Parsec numbers sections. One headed by a date takes `data-cs="day"` instead (a day of Timeline, the month of the Insights calendar): a number before a date reads as data. A row's marker carries its colour as text beside its fill
+(`bg-warn text-warn`): its ring reads `currentColor`. Never clip the app's root sideways below the
+width at which an ornament leaves the window. In `doc/guide/temi.md`: «Lessons a costume leaves»
+for the hooks, «Parsec» for the marker, «Traps of an ornament that leaves its column» for the root.
 
 **Every async action gets `useAsyncAction`.** It disables the control while in flight and renders
 the failure. There is no server to notice a swallowed write. The one control that stays enabled is the
@@ -319,6 +329,11 @@ Each of these cost an hour to diagnose and gives no useful error.
   back to the field it left when the fields come back, and the Tab trap takes it from wherever
   it is meanwhile. A failure with no dialog left goes to `lostSaves` (`src/lib/lostSaves.ts`),
   shown by `AppShell`: keyed by account, because the note carries a title that account typed.
+- **The Firestore emulator runs out of threads after some hours of browser runs** (2026-12-31:
+  after about three hours of scripted page loads): every read answers 500, the app says it
+  cannot reach the backend and a sign-in in a script times out, while the ports still answer.
+  `firestore-debug.log` says `pthread_create failed (EAGAIN)`. Stop the emulators, start them and
+  seed again; the uids change.
 - **A width class passed to a control from `controls.tsx` does not reliably apply**: the controls
   carry `w-full`, and which of two same-specificity utilities wins is Tailwind's emission order.
   Size the box around the control instead (2026-12-25, the step rows of the capture review).

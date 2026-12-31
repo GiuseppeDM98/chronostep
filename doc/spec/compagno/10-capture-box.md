@@ -401,7 +401,9 @@ does not hand a `ref` to a plain one.
 - `{captureOpen ? <CaptureBox onClose={…} focusTaskId={…} /> : null}`: the box is mounted only while
   it is open. Closing unmounts it, which is what loses its state (A49) and what keeps a closed box
   from counting an outcome as seen. It is rendered outside the `<header>`, as the last child of the
-  shell's signed-in root, after the page: `Dialog` has no portal, and a world's rule on what follows
+  shell's signed-in root, after the page (so outside `<main>`, where Parsec resets the count of its
+  numbered sections; sibling sections outside `<main>` still count `01 /`, `02 /` from the first of
+  them, seen in a browser on 2026-12-31): `Dialog` has no portal, and a world's rule on what follows
   the header must keep finding the read-only band there.
 - A `keydown` listener on `window`, attached only while an account is signed in: `k`, with
   `metaKey` alone on macOS and `ctrlKey` alone elsewhere (`navigator.platform`), without Alt or
@@ -412,8 +414,10 @@ does not hand a `ref` to a plain one.
   e-mail and «Esci»: a secondary `Button` «Cattura» with «⌘K» (or «Ctrl K») beside the word in
   `cs-control`, `aria-hidden`, and `aria-keyshortcuts` set to `Meta+K` or `Control+K`. Below 640px
   the hint is hidden.
-- `Button` gains `compact?: boolean`: `min-h-[2.125rem] px-3 py-1` in place of `min-h-[2.5rem] px-4
-  py-2`, never beside them. At 34px the button is as tall as the mode toggle, so from 640px up the
+- `Button` gains `compact?: boolean` (a prop, unrelated to the `data-cs="compact"` hook of a control
+  drawn by hand): `min-h-[2.125rem] px-3 py-1` in place of `min-h-[2.5rem] px-4
+  py-2`, never beside them. In Parsec a `Button`'s inline padding is 1.25rem whatever the prop says,
+  so there this button is 16px wider than counted below. At 34px the button is as tall as the mode toggle, so from 640px up the
   row, and every page under it, stays where it was. The header's button is `compact`.
 - The top row gains `flex-wrap sm:flex-nowrap`; its button `ml-auto shrink-0 sm:ml-0`; the group that
   follows `basis-full sm:basis-0` with `grow` in place of `flex-1`. Below 640px the row therefore
@@ -536,7 +540,7 @@ in Erg, Fucina and Parsec, light and dark at 1440.
 | C | C1 to C5, C8. Closing during a first reading asks nothing, and no proposal appears when the box is opened again. A write with one planted failure: the list names it and the line is still in the field; with none, the field is empty. A write held for over twenty seconds: the sentence appears in the footer, and closing asks nothing. An empty proposal: the focus is on «Torna alla frase». A planted change with an estimate edited to 0,1 hours: «Scrivi in archivio» is off and the footer says why; one that closes a task's last open step: the review names the task before the confirmation. Back with the box open: the page before, no box |
 | D | The route called directly with `context.focusTaskId` of 400 characters, a number, an id of another account: accepted as text or dropped, never an error, and never trusted — the client normalises the reply against its own ids as before |
 | E | C7: the search finds and opens; a search with no hit says so; no `POST` leaves the browser. Enter while the access is still being checked (the `GET` held) sends nothing |
-| F | Look: the pairs; overflow probe of the box at 390 and at 1440 with a proposal holding a new task, steps and changes: no control is cut (one that is makes the new-task grid two columns in the box, through a prop `narrow` on `CaptureReview`); a title of 200 characters in the results wraps; C10 in every world (one whose top row overflows at 640 has the key's hint hidden below 768px, in all); Oggi in Erg and in Fucina at 1100, 1150, 1200 and 1440: «Scrivi che cosa è successo» stays inside the verdict block and its box meets no ornament's (in Erg from 1200px the words have 736px; in Fucina the gauge begins 740px from the content's left edge), and where the row does not fit it wraps. Use: the whole of C2 and C5 by keyboard; a proposal of twenty rows arrives with its first row and «Scrivi in archivio» both in view; after a read's error the caret is still in the field; a paste of eight lines grows the field to six and then scrolls, and there the arrows move the caret; Escape with a proposal on screen asks before discarding. Compare the time from Enter to the proposal with the page's on the same planted reply. Read: the box's sentences listed; an agent that has not read this spec is shown the open box and asked what Enter will do and what leaves the browser |
+| F | Look: the pairs; overflow probe of the box at 390 and at 1440 with a proposal holding a new task, steps and changes: no control is cut (one that is makes the new-task grid two columns in the box, through a prop `narrow` on `CaptureReview`); a title of 200 characters in the results wraps; C10 in every world (one whose top row overflows at 640 has the key's hint hidden below 768px, in all); Oggi in Erg, in Fucina and in Parsec at 1100, 1150, 1200 and 1440: «Scrivi che cosa è successo» stays inside the verdict block and its box meets no ornament's (in Erg from 1200px the words have 736px; in Fucina the gauge begins 740px from the content's left edge; in Parsec the orbits' leftmost stroke is about 700px from it at 1100px and follows the window's edge from there), and where the row does not fit it wraps. Use: the whole of C2 and C5 by keyboard; a proposal of twenty rows arrives with its first row and «Scrivi in archivio» both in view; after a read's error the caret is still in the field; a paste of eight lines grows the field to six and then scrolls, and there the arrows move the caret; Escape with a proposal on screen asks before discarding. Compare the time from Enter to the proposal with the page's on the same planted reply. Read: the box's sentences listed; an agent that has not read this spec is shown the open box and asked what Enter will do and what leaves the browser |
 | G | Emulators and both `next dev` stopped by PID; nothing of the real key in the scratchpad |
 
 Impact on who uses the app: a new button in the header and a key that opens a box; the Oggi link

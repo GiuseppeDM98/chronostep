@@ -284,7 +284,7 @@ Opened by a quiet button «Punto della situazione»:
 
 | Page | Where | What it passes |
 |---|---|---|
-| Oggi | The verdict's actions: [Scrivi che cosa è successo, Chiudi la giornata, Punto della situazione]; not rendered while there are no tasks | nothing |
+| Oggi | The verdict's actions: [Scrivi che cosa è successo, Chiudi la giornata, Punto della situazione]; not rendered while there are no tasks. In Parsec the three stay clear of the orbits from 1100px (their leftmost stroke is about 700px from the content's left edge there): measured as spec 10 measures the first | nothing |
 | A task | The verdict's actions: [Ci ho lavorato oggi, Modifica, Punto della situazione, Elimina] | that id, the task's title |
 | A project | The verdict's actions: [Aggiungi un task, Modifica, Punto della situazione, Elimina] | the ids of `tasksOfProject`, the project's title |
 

@@ -155,9 +155,9 @@ useEffect(() => {
 - **«No suite writes through the store, so drive a real write after touching `useTaskStore`»**
   (AGENTS.md). Here: create a note in the browser against the emulators and read it back (C4).
 - **A comment that counts ages silently** (COMMENTS.md). A grep of the removed names does not find
-  these, and each is reworded for what the code does now: `src/app/globals.css:56` («running-timer
+  these, and each is reworded for what the code does now: `src/app/globals.css:61` («running-timer
   bar»), `src/hooks/useNow.ts:8-9`, `src/components/AccountBoundary.tsx:18` («the timer»),
-  `src/components/Verdict.tsx:66`, `src/components/AppShell.tsx:2-8` and `:421` («for the same
+  `src/components/Verdict.tsx:66`, `src/components/AppShell.tsx:2-8` and `:455` («for the same
   reason the running-session bar is»), `src/lib/verdicts.ts:10-11` and `:302`,
   `src/hooks/useTaskStore.tsx:325` («the global Stop button») and `:442` («the session stayed
   running»), `src/lib/insights.ts:7-8` (who wrote the two shapes: an old timer or a note that states
@@ -241,6 +241,11 @@ longer carries «Ferma e registra».
   session» becomes «exactly like any other duration». Positioning is **not** rewritten here: it is
   rewritten by spec 08, which is where the replacement lands — this spec only strikes «the timer
   points at one specific step».
+- **`doc/guide/temi.md`** and DESIGN.md «Worlds»: every sentence that names the session bar or its
+  two buttons goes with them (a grep of «session bar» and «session's dot» in both finds them: among
+  others «Which hook a control takes», where the bar's buttons carry `compact`, each costume's list
+  of what stays square or rectangular, «A re-mapped surface», Erg's and Fucina's «Its own limits»),
+  and the check of `test:themes` on the bar's link, as its own comment says.
 - **DESIGN.md**: the component «Running Session Bar (signature)», the Chrome-Above Rule and the
   front-matter component `running-session-bar` are removed. Reworded without the session: Ink and
   Inverse Ground (an inverted surface means «this is the action»), On-Track Green (the pulsing dot),

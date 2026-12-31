@@ -6,7 +6,7 @@
  */
 import "./globals.css";
 import type { Metadata } from "next";
-import { Literata, JetBrains_Mono, Julius_Sans_One, Saira, Saira_Condensed } from "next/font/google";
+import { Literata, JetBrains_Mono, Julius_Sans_One, Saira, Saira_Condensed, Unbounded } from "next/font/google";
 import { ReactNode } from "react";
 import { APPEARANCE_BOOTSTRAP } from "../lib/worlds";
 import Providers from "./providers";
@@ -68,6 +68,18 @@ const fucinaLabel = Saira_Condensed({
   variable: "--font-fucina-label",
 });
 
+// Parsec's one face: wide and light, for the verdict and a dialog's title and nothing else. Its
+// labels stay in JetBrains Mono. Loaded like the faces above and for the same reasons: not
+// preloaded, and named in the stylesheet by family ("Unbounded"), never through this variable.
+const parsecDisplay = Unbounded({
+  weight: ["300", "400"],
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-parsec",
+});
+
 export const metadata: Metadata = {
   title: "ChronoStep",
   description: "Diario operativo: task, step annidati e tempo registrato.",
@@ -103,7 +115,7 @@ verdict, DESIGN.md, and every shipping raster carrying its provenance
 -->`;
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable} ${ergDisplay.variable} ${fucinaDisplay.variable} ${fucinaLabel.variable}`} suppressHydrationWarning>
+  <html lang="it" className={`${literata.variable} ${jetbrainsMono.variable} ${ergDisplay.variable} ${fucinaDisplay.variable} ${fucinaLabel.variable} ${parsecDisplay.variable}`} suppressHydrationWarning>
     <head>
       {/*
         Blocking on purpose: reading the stored choice from an effect would paint the default first

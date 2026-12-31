@@ -729,7 +729,7 @@ const CapturePage = () => {
             <ul data-cs="rows" className="mt-3 border-t border-line">
               {written.failures.map((failure) => (
                 <li key={failure} className="border-b border-line py-3">
-                  <p className="max-w-measure font-prose text-base text-ink">{failure}</p>
+                  <p className="max-w-measure font-prose text-base text-ink [overflow-wrap:anywhere]">{failure}</p>
                 </li>
               ))}
             </ul>

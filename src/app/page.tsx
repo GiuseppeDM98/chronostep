@@ -103,7 +103,7 @@ const TodayPage = () => {
     <AppShell>
       <main className="mx-auto w-full max-w-6xl px-6 py-10">
         {loadError ? (
-          <div role="alert" className="mb-8 border border-bad bg-bad-field px-4 py-3">
+          <div role="alert" data-cs="note" className="mb-8 border border-bad bg-bad-field px-4 py-3">
             <p className="font-prose text-base text-ink">
               Non sono riuscito a leggere i tuoi dati, quindi quello che vedi sotto potrebbe non
               essere aggiornato.
@@ -172,15 +172,17 @@ const TodayPage = () => {
                         href={decision.href}
                         className="flex gap-3 py-4 no-underline transition-colors hover:bg-sunken"
                       >
+                        {/* The text colour colours no word: the span is empty, and a world that rings
+                            its markers draws the ring in `currentColor`, the marker's own judgement. */}
                         <span
                           aria-hidden="true"
                           data-cs="marker"
                           className={`mt-2 h-2 w-2 shrink-0 ${
                             decision.sentiment === "bad"
-                              ? "bg-bad"
+                              ? "bg-bad text-bad"
                               : decision.sentiment === "warn"
-                              ? "bg-warn"
-                              : "bg-line-strong"
+                              ? "bg-warn text-warn"
+                              : "bg-line-strong text-line-strong"
                           }`}
                         />
                         <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">

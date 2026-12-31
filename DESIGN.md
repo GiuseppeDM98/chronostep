@@ -186,12 +186,14 @@ dialog. Two typefaces carry the whole hierarchy: Literata is the human voice (ve
 descriptions, notes) and JetBrains Mono is the instrument (every duration, count, date and time).
 Labels and controls take the label face, which here is JetBrains Mono too. Strip out all the content
 and the alternation of those two faces still reads as this product. A world may bring a third face,
-for the verdict sentence, the labels and the controls and for nothing else; Erg does, and Fucina
-brings two, one for the verdict and one for labels and controls.
+for the verdict sentence, the labels and the controls and for nothing else; Erg does, Fucina
+brings two, one for the verdict and one for labels and controls, and Parsec brings one for the
+verdict sentence and a dialog's title alone, its labels and controls staying in JetBrains Mono.
 
 Colour is spent on one job only: judgement. Green means on track, amber means it wants attention,
-red means behind. Nothing is tinted for decoration, and a world's identity colour may only draw a
-mark, never a word or a fill, which is why the primary action is ink rather than a brand hue — a
+red means behind. Nothing is tinted for decoration, and a world's identity colour may only draw
+marks — a border, a ring, a stroke, a small body in an ornament — never a word and never the fill
+of a control or a surface, which is why the primary action is ink rather than a brand hue — a
 coloured button would spend the single signal the interface has. One world bends that: Fucina's
 primary action is an armour plate, a dark red with a gold edge, under the Armour Rule (see
 «Fucina»). Light and dark are both
@@ -205,34 +207,38 @@ operating system.
   controls — the split is the identity.
 - Colour means judgement; a world's identity marks and never colours a word; the primary action is
   ink, and in Fucina alone an armour plate.
-- Square corners everywhere except the focus ring (2px), two circular dots, the scrollbar thumb and
-  a world's ornament: Erg's sun, Fucina's gauge. In Fucina a button is a plate with two opposite
-  corners cut; nothing there is rounded either.
+- In Verdetto, Erg and Fucina, square corners everywhere except the focus ring (2px), two circular
+  dots, the scrollbar thumb and a world's ornament: Erg's sun, Fucina's gauge. In Fucina a button
+  is a plate with two opposite corners cut; nothing there is rounded either. Parsec is the world
+  that rounds: its controls, fields, notes and dialogs (see «Shapes»).
 - No text colour lighter than `ink-muted`; anything lighter may only draw a rule.
 
 ## Worlds
 
 A **world** is a look a person chooses in the settings, where the interface calls it «Tema»; light
-or dark is the **mode**, «Modalità». There are three worlds: **Verdetto**, the default; **Erg**,
-a desert by day and a blue night, lettered like an inscription; and **Fucina**, armour plates, gold
-seams and one dial, brushed metal by day and graphite by night. Two attributes on `<html>` decide what is on screen: `data-theme` holds
+or dark is the **mode**, «Modalità». There are four worlds: **Verdetto**, the default; **Erg**,
+a desert by day and a blue night, lettered like an inscription; **Fucina**, armour plates, gold
+seams and one dial, brushed metal by day and graphite by night; and **Parsec**, a charted sky,
+orbits and a horizon, a station's white deck by day and a violet-black field of stars by night. Two attributes on `<html>` decide what is on screen: `data-theme` holds
 the mode, always there and already resolved to light or dark, and `data-world` holds the world,
 absent for the default.
 
 **This document describes Verdetto.** The front matter holds its light values, and wherever the
 prose names a material — the cool ground, the white panel, the near-black navy, the size of a
 verdict — that is Verdetto's answer. The roles, the rules and the components hold in every world.
-Erg's answers are under «Erg» below and Fucina's under «Fucina», and where a sentence elsewhere is
-Verdetto's alone it says so.
+Erg's answers are under «Erg» below, Fucina's under «Fucina» and Parsec's under «Parsec», and
+where a sentence elsewhere is Verdetto's alone it says so.
 
 **What a world may change:**
 - **Colour:** every colour token, `shadow-panel` and `scrim`, all of them, in light and in dark. `accent` is
   the world's identity. In Verdetto it equals `ink`, because this world has no hue of its own; in
-  Erg it is a blue; in Fucina its one mark sits in the header, where it is gold.
+  Erg it is a blue; in Fucina its one mark sits in the header, where it is gold; in Parsec it is
+  an ultraviolet, the same colour as its `focus`, and it draws more marks than one (see «Parsec»).
 - **Tokens of its own:** a world may declare names no other world has, in its two colour blocks
   (colours) or beside its type tokens (shapes). Only that world's rules define and read them.
   Fucina has `armour`, `armour-ink`, `armour-muted`, `armour-line`, `armour-sunken` and `gold`, and
-  the shapes `chamfer` and `notch`.
+  the shapes `chamfer` and `notch`. Parsec has the shapes `radius-control`, `radius-field` and
+  `radius-panel`, and `ring-gap`, the surface a ringed thing sits on.
 - **Type and shape:** the display face, size, leading, tracking, weight, style, case and measure of
   the verdict sentence (`--font-display`, `--verdict-*`); the label face, with the size and tracking
   of a label and the tracking and case of a control (`--font-label`, `--label-*`, `--control-*`).
@@ -241,16 +247,23 @@ Verdetto's alone it says so.
   tracking again.
 - **A costume:** rules of the world's own, written after its colour blocks and scoped to the world
   and to the hooks the markup carries for the purpose (`data-cs` on the header, the wordmark, the
-  nav, the dateline, the verdict block, a list of rows, a row's marker, a dialog's title and the
-  sign-in wall, and — used by Fucina — on every `Button` (`button`, with `data-variant`), on a
-  section whose heading is a label (`section`) and on a note or a band (`note`);
-  `data-part="stop"` on the verdict's full stop; `data-size` on the verdict block). Through them a costume may set
+  nav, the dateline, the verdict block, a list of rows, a row's marker, a dialog's panel and its
+  title and the sign-in wall; on every `Button` (`button`, with `data-variant`), on every input,
+  textarea and select of `controls.tsx` (`field`), on a section whose heading is a label
+  (`section`), on a block headed by a date, a day of Timeline or the month over the calendar of
+  Insights (`day`: not a section, so never numbered), on a note or a band (`note`),
+  and on a control drawn outside `Button` and `controls.tsx` (`compact`, read by Parsec alone:
+  named `button` it would turn into a plate in Fucina);
+  `data-part="stop"` on the verdict's full stop and, inside an ornament, on the parts its world
+  colours (`lit`, `body`); `data-size` on the verdict block). Through them a costume may set
   spacing, tracking, the ground of the header, the face and size of a dialog's title, the weight of
-  a rule, a border or a letter's stroke and the shape of a marker, and may draw ornaments as
-  pseudo-elements, which add nothing to the markup. An ornament too intricate for two
+  a rule, a border or a letter's stroke, the shape of a marker and the radius of a control, a
+  field, a note and a dialog, and may draw ornaments as
+  pseudo-elements, which add nothing to the markup; a CSS counter may number things as decoration,
+  never as data. An ornament too intricate for two
   pseudo-elements is a drawing of `WorldOrnament`: one `<svg class="cs-ornament">` per drawing,
   named by `data-ornament`, in the markup wherever the component is
-  rendered (today the home verdict alone), hidden by `cs-ornament` and shown only by its world's rule, which names the place as well as the drawing.
+  rendered (today the home verdict and the sign-in wall), hidden by `cs-ornament` and shown only by its world's rule, which names the place as well as the drawing.
   A costume may also re-map the shared tokens inside one surface of its own, so that every neutral
   class in that subtree keeps working; the judgement hues are never re-mapped, so nothing inside
   such a surface is coloured by one. Fucina's header is the one such surface. It may also set the page's own ground on
@@ -260,12 +273,13 @@ Verdetto's alone it says so.
 
 Three classes read the type and shape tokens: `cs-verdict` for the verdict sentence and the two
 headings set like one, `cs-label` for a word that names a thing, `cs-control` for a word that names
-an action or a place. A costume's own rules may read them too, as Erg's dialog title reads the
-display face.
+an action or a place. A costume's own rules may read them too, as Erg's and Parsec's dialog titles
+read the display face.
 
 **What a world may not change:** the colour of a word — `accent` stays on marks, and Erg sets no text colour at all
 (Fucina re-maps tokens inside its header and gives its primary plate a text colour of its own:
-both are under «Fucina», held by the Armour Rule); the face of a figure set as data (JetBrains Mono) and the face of prose and of the person's own
+both are under «Fucina», held by the Armour Rule; Parsec sets `ink` on the section number it
+draws before a heading, a mark of the costume's and no word of the app's); the face of a figure set as data (JetBrains Mono) and the face of prose and of the person's own
 words (Literata; see the Own Words Rule); what is under a word — an ornament never sits beneath
 text, the page's own faint texture aside; what green, amber and red mean; the contrast floors — 4.5:1 for text on
 every surface it sits on, 3:1 for the focus ring on `ground` and `panel` — and the distance that
@@ -280,17 +294,29 @@ costume rule sets `color` to the accent, and that no rule of Erg's gives a word 
 `color`, by a colour token set again on a piece, or by a stroke that is not `currentColor`; that
 the two rules which keep the person's own words and the figures inside a label or a control as
 typed are there, that no costume rule names those registers to dress them, and that a stroke on
-labels is taken back from them; that no rule of Erg's that selects through the verdict block
-declares what makes a stacking context, from a list, and that the block's own classes are border
-and spacing only; and that the faces the stylesheet names are the ones the layout loads, in
-Erg and in Fucina. Of a world's private tokens it holds: that only that world defines them and only
+labels is taken back from them; that no rule of Erg's or of Parsec's that selects through the
+verdict block declares what makes a stacking context, from a list, and that the block's own
+classes are border and spacing only; and that the faces the stylesheet names are the ones the
+layout loads, in Erg, in Fucina and in Parsec. Of a world's private tokens it holds: that only that world defines them and only
 its rules read them; and Fucina's pairs, in both modes — `armour-ink` and `armour-muted` at 4.5:1
 on `armour` and on `armour-sunken`, `armour-ink` at 4.5:1 on `armour-line`, `gold` at 3:1 on
 `armour`, `armour` at least 12 from `bad` and `gold` at least 8 from `warn` (OKLab × 100). Of
 Fucina's rules it holds: that none sets `color` to `armour`, and that no declaration in the
 stylesheet sets `background-color` to `bad`; that no rule landing on `[data-cs="button"]` itself declares a
 `clip-path`; that the gauge is shown only under `[data-cs="verdict"][data-size="large"]`; and that
-selected text in the header has a pair of its own that can be read.
+selected text in the header has a pair of its own that can be read. Of Parsec's rules it holds:
+that none declares a blur, a `drop-shadow`, an animation, a transition or a `text-shadow`, and
+that every `box-shadow` is made of rings alone — no offset, no blur, a spread and a colour; that
+the section number is drawn on the `h2` that opens a section and on nothing else, with its empty
+alternative text inside `@supports` and not in the rule that draws it everywhere; that only
+Parsec's rules read `compact`; that the orbits are shown in their two places only, each from its
+width; that every star is placed from the middle of the page, beyond half the column, and that
+there are eighteen. Of the markup and of the worlds together: that every element showing a
+work-log message (Timeline, a task's page, Insights, Report, Cattura) carries the class that
+breaks a word too long for its column; that a day of Timeline and the
+calendar of Insights are `day` and not `section`, and that Fucina's tick stays on such a heading, removed in forced colours too; and that
+the app's root clips sideways only from the width at which a world's ornament leaves the window
+(1100px in Parsec, 1200px in Erg).
 
 ### Erg
 
@@ -429,7 +455,7 @@ their own, never a judgement hue.
   deaf to the pointer and still: it is the same with four things due and
   with none. Beside it the verdict sentence is capped at 15.5em, and the block is at least 21rem
   tall, so the gauge always ends inside it.
-- **Ticks and markers.** A section's visible `h2` or `h3` label takes a `gold` notched tick before
+- **Ticks and markers.** A section's visible `h2` or `h3` label, and the heading of a day of Timeline, take a `gold` notched tick before
   it, 0.55rem square; a heading that is `sr-only` takes none. A row's marker is a 10px notched
   square in the colour it had as Verdetto's 8px square. The top rule of a list is `line-strong`.
 - **Textures.** By day the page carries brushed metal: hairlines at 115°, 1px in every 4px, in ink
@@ -444,6 +470,107 @@ their own, never a judgement hue.
   and the button's own border is what is left. The primary plate then has no edge, as the primary
   has none in Verdetto.
 
+### Parsec
+
+The diary read from orbit: far, calm, exact. By night the page is a violet-black field with a
+sparse chart of stars in its margins and three faint clouds; by day the white deck of a station under two of the
+same clouds. The conclusion is set wide and light and rests on a horizon, the controls are round,
+and on Oggi a set of orbits stands half out of frame beside the verdict. Under all of it the
+contract is the one of every world: prose and the person's own words in Literata, every figure set
+as data in JetBrains Mono, green, amber and red for judgement alone. Nothing glows and nothing
+moves: no blur, no animation and no transition of the costume's own. The ornament is
+counted: one sky, one horizon, one set of orbits, a ring round what matters, a number before a
+section.
+
+**A ring is not a shadow — zero blur.** Parsec draws its rings with `box-shadow`, two layers with
+no offset and no blur: 3px of the surface underneath (`ring-gap`), then 1px of colour. It lifts
+nothing; `shadow-panel` is still the dialog's alone. Of this world's own rules the suite refuses
+a `box-shadow` that is not such a ring; it does not read a utility class of the markup.
+
+- **The page's colours.** By day `ground` `oklch(0.955 0.008 255)`, `panel`
+  `oklch(0.99 0.003 255)`, `sunken` `oklch(0.915 0.012 258)`, `line` `oklch(0.86 0.014 260)`,
+  `line-strong` `oklch(0.70 0.02 262)`, `ink` `oklch(0.20 0.04 275)`, `ink-muted`
+  `oklch(0.43 0.035 272)`; by night `ground` `oklch(0.135 0.03 280)`, `panel`
+  `oklch(0.175 0.035 280)`, `sunken` `oklch(0.105 0.025 280)`, `line` `oklch(0.27 0.04 280)`,
+  `line-strong` `oklch(0.40 0.045 280)`, `ink` `oklch(0.95 0.012 260)`, `ink-muted`
+  `oklch(0.76 0.03 270)`. The judgement hues are `good` `oklch(0.48 0.125 158)`, `warn`
+  `oklch(0.49 0.115 66)`, `bad` `oklch(0.50 0.185 25)` by day and `oklch(0.81 0.145 158)`,
+  `oklch(0.83 0.135 80)`, `oklch(0.73 0.17 20)` by night. `inverse-ground` is `ink` in both modes,
+  and `inverse-ink` is `panel`'s colour by day and `ground`'s by night: the primary action is ink
+  here too.
+- **The accent.** An ultraviolet, `oklch(0.48 0.20 292)` by day and `oklch(0.76 0.13 300)` by
+  night, and `focus` is the same colour in both modes: the two tokens stay separate, each with its
+  own job. It draws the active nav item's bottom border, the ring of the primary action, the ring
+  before the dateline, one dashed orbit and the two small bodies of the orbit drawing. It is never
+  a word's colour and never fills a control or a surface.
+- **The face.** Unbounded is the display face: the verdict sentence and a dialog's title, at
+  weight 300, and nothing else — light at this weight thins out below 1.5rem. It is loaded with
+  `next/font/google` (300 and 400), not preloaded, and named in the stylesheet by family, as
+  Erg's is: its files are requested only with Parsec on screen, and until they arrive the verdict
+  shows in Literata. The label face is Verdetto's, JetBrains Mono.
+- **The verdict.** Weight 300, tracked -0.02em, capped at 24em, sentence case: 1.55rem / 2.15rem
+  below 640px, 1.75rem / 2.45rem from 640px, and 2.15rem / 2.95rem on Oggi from 640px. On the
+  seeded data no verdict runs past four lines at 1440 or six at 390. A long tag in the sentence
+  may break rather than push the page sideways: the face is wide.
+- **Labels and controls.** A label keeps Verdetto's face and size and is tracked +0.2em. A control
+  is tracked +0.04em from 768px and not at all below, where the brand and four controls share one
+  row; the wordmark is tracked +0.34em from 768px and Verdetto's +0.2em below. A dialog's title is
+  in the display face at 300, at Verdetto's title size.
+- **The sky.** The page's background, never fixed. By day two flat radial fades at the top, a
+  violet one at the right (`oklch(0.90 0.05 300)`) and a blue one (`oklch(0.93 0.035 225)`). By
+  night the same two, dark, a third at the bottom left, and eighteen stars: hard-edged discs of
+  1px and 1.5px, in the two margins beside the 72rem column and never behind it (owner,
+  2026-12-31: behind a line a star read as a full stop), so a window narrower than 1200px,
+  a phone included, has none. Under the verdict paragraph and a row, text on the sky clears 4.5:1 against the
+  worst pixel behind it with the star layers taken out; the lowest measured there is `good` by
+  day, 5.15:1.
+- **The header.** Transparent: the sky is behind it. It keeps Verdetto's 1px rule in `line` and
+  Verdetto's height at every width from 360 to 1920, 87px in all.
+- **Round where a hand lands.** A `Button` and a control drawn by hand (`compact`) take
+  `radius-control`, 1.25rem: half the height of a one-line button, so a pill, and a rounded plate
+  when the label wraps. An input, a textarea, a select and an error note take `radius-field`,
+  0.75rem; a dialog takes `radius-panel`, 1rem. A `Button`'s inline padding is 1.25rem. The mode
+  toggle is a pill holding round segments, and the session bar's buttons are pills. What stays
+  square is under «Shapes».
+- **The ring of the primary action.** A primary `Button` is inverted ink, as in Verdetto, inside a
+  1px `accent` ring 3px off it. The gap is `ring-gap`: `ground` on the page, `panel` inside a
+  dialog. Focus is a second ring outside the first: the outline stands 6px off a primary button,
+  and off a link that wraps a `Button`, which takes the button's radius.
+- **Markers.** A row's marker is Verdetto's 8px square made a disc, in the colour it had, inside a
+  1px ring of that same colour 3px off it — never the accent. Under the pointer the row is washed
+  `sunken` and the ring's gap follows.
+- **The ringed dateline.** A dateline made of words opens with a 0.5rem ring, 1px in `accent`. The
+  task page's dateline, a row of elements with the task's own title among them, takes none.
+- **Section numbers.** The `h2` label that opens a section is preceded by the section's number on
+  that screen, «01  /  », in `ink` at weight 500: a CSS counter, decoration and not data, hidden
+  from assistive technology where the alternative-text syntax is supported. A heading inside a
+  section, one that is `sr-only`, a day of Timeline and the month over the calendar of Insights
+  take none: a number before a date would read as data.
+- **The horizon.** The verdict block has no bottom rule: it keeps 3.25rem of padding at its foot
+  and closes on one shallow arc, 1px in `line-strong`, centred on the window and deaf to the pointer. It has
+  three forms. From 1100px, the border of an ellipse as wide as the window plus 8rem, its two ends
+  cut by the app's root, which clips sideways only from that width. Below 1100px, a masked curve
+  on a box as wide as the window less 1.25rem, a scrollbar's width, so that it stops about 10px
+  short of each edge and nothing needs clipping: a root that clipped at every width would leave a
+  control pushed out by one very long word unreachable on a phone. In an engine without masks,
+  below 1100px, the plain ellipse as wide as the page's gutters allow.
+- **The orbits.** A drawing of `WorldOrnament`, `orbit`: four thin ellipses round a small body,
+  crossed by a dotted course, 36rem, in `line-strong`, with one ellipse dashed in `accent` and two
+  small bodies filled with it. It appears in two places only. Beside Oggi's verdict, from 1100px:
+  measured from the window and not from the block, 11rem past the window's right edge and 13.5rem
+  above the block, so the outer orbit is cut by the window and passes behind the header; it
+  scrolls away with the page, the block is at least 19rem tall so that no row runs under a stroke,
+  and the sentence beside it is capped at 19em. On the sign-in wall, from 1360px, fixed. It is
+  `aria-hidden`, deaf to the pointer, still, and painted behind the whole page, so the verdict
+  block must never become a stacking context, as in Erg.
+- **The unsaved-edits band.** Of its two hand-drawn buttons, both pills here, the filled one,
+  «Continua a modificare», is the band's primary action and wears the accent ring, its gap being
+  the band's `warn-field`; its focus outline stands 6px off, like a primary button's.
+- **The dialog.** The panel scrolls (`overflow: auto`) rather than hiding what overflows: either
+  cuts its children at the round corners, but in a very low window the foot stays reachable.
+- **Forced colours.** The verdict block gets a real 1px bottom border back and the horizon is
+  removed: below 1100px it is a fill, which forced colours repaint.
+
 How a theme is chosen, stored and added is in [doc/guide/temi.md](./doc/guide/temi.md).
 
 ## Colors
@@ -457,9 +584,11 @@ faint fields for the rare moment a judgement needs a background.
   inverted, every primary button (in Fucina the primary is an armour plate instead) and the
   running-session bar. It is the closest thing Verdetto has
   to a brand colour, and it is deliberately not a hue.
-- **Accent** — the world's identity colour, equal to `ink` in Verdetto. It draws one mark, the
-  active nav item's bottom border, which in Fucina's header is `gold`. It never colours a word and
-  never fills a surface.
+- **Accent** — the world's identity colour, equal to `ink` in Verdetto. In Verdetto, Erg and
+  Fucina it draws one mark, the active nav item's bottom border, which in Fucina's header is
+  `gold`. In Parsec it draws that and four more: the primary action's ring, the dateline's ring,
+  one dashed orbit and the two small filled bodies of the orbit drawing. It never colours a word
+  and never fills a control or a surface.
 - **Inverse Ground / Inverse Ink** — the same pair flipped. Used only by the primary button (not in
   Fucina, where it is armour), the selected mode-toggle segment, and the running-session bar, so an inverted surface always means
   "this is the action" or "this is live right now".
@@ -477,16 +606,17 @@ Fields never appear on their own as decoration.
 ### Neutral
 - **Ground** — the page. Faintly cool, so the judgement hues read as signal against it.
 - **Panel** — pure white in light, one step above ground in dark. Carries the header (in Verdetto;
-  Erg's sits on `ground`, Fucina's is `armour`), dialogs, and every input. Not a card: it is a surface, always edge-to-edge or rule-bounded.
+  Erg's sits on `ground`, Fucina's is `armour`, Parsec's is transparent over the sky), dialogs, and every input. Not a card: it is a surface, always edge-to-edge or rule-bounded.
 - **Sunken** — the hover wash on list rows and secondary buttons, and the track behind a load bar.
 - **Line / Line Strong** — the 1px dividers that do all the structural work, the input border, the
   scrollbar thumb, and the neutral column in the six-month chart. `line-strong` is also the hover
   border on an input.
 - **Ink Muted** — supporting prose, labels, metadata, placeholders. It clears 4.5:1 on
   `ground`, `panel` and `sunken` in every world, light and dark.
-- **Focus** — a blue for the focus ring, the caret, and the focused input border, and for nothing
-  else. It is not a judgement colour and never carries meaning. In Erg the accent is the same blue:
-  the two tokens stay separate, each with its own job. Inside Fucina's header the ring is `gold`,
+- **Focus** — the colour of the focus ring, the caret, and the focused input border, and of nothing
+  else: a blue in Verdetto, Erg and Fucina, an ultraviolet in Parsec. It is not a judgement colour
+  and never carries meaning. In Erg the accent is the same blue, and in Parsec the same
+  ultraviolet: the two tokens stay separate, each with its own job. Inside Fucina's header the ring is `gold`,
   which the suite holds at 3:1 on `armour`. In the running-session bar the ring takes
   `inverse-ink`, because on the inverted ground the focus colour falls below 3:1 in every look but
   Verdetto's light one.
@@ -496,7 +626,8 @@ Fields never appear on their own as decoration.
 **The Judgement-Only Rule.** Colour in this interface means exactly one thing: how something stands.
 Green on track, amber wants attention, red behind. If a colour is not answering that question, it is
 `ink`, `ink-muted`, a rule, `focus`, or `accent` on a mark that names the world — never on a word,
-never as a fill. Fucina adds two surface colours of its own, `armour` and `gold`, under the Armour
+never as the fill of a control or a surface (the two small bodies of Parsec's orbit drawing are
+marks). Fucina adds two surface colours of its own, `armour` and `gold`, under the Armour
 Rule: neither is ever a word's, and its judgement red is never a surface.
 
 **The Muted Floor Rule.** `ink-muted` is the lightest colour any text may take. There is no
@@ -514,9 +645,9 @@ instead of fading one; a faded ink is how unreadable text gets shipped.
 
 ## Typography
 
-**Display Font:** the world's; in Verdetto Literata (with Georgia, Times New Roman, serif), in Erg Julius Sans One (with Literata), in Fucina Saira (with Literata)
+**Display Font:** the world's; in Verdetto Literata (with Georgia, Times New Roman, serif), in Erg Julius Sans One (with Literata), in Fucina Saira (with Literata), in Parsec Unbounded (with Literata)
 **Body Font:** Literata (with Georgia, Times New Roman, serif), in every world
-**Label Font:** the world's; in Verdetto JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in Erg Julius Sans One (with JetBrains Mono), in Fucina Saira Condensed (with JetBrains Mono)
+**Label Font:** the world's; in Verdetto and in Parsec JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in Erg Julius Sans One (with JetBrains Mono), in Fucina Saira Condensed (with JetBrains Mono)
 **Figure Font:** JetBrains Mono (with ui-monospace, SFMono-Regular, Menlo, monospace), in every world
 
 **Character:** Literata is drawn for extended screen reading, which is exactly what a verdict
@@ -531,8 +662,9 @@ The verdict's and the labels' values are Verdetto's: they are the tokens a world
 - **Headline** (600, 2.125rem / 2.5rem, -0.021em): the verdict on every other screen, the home
   verdict below `sm`, the auth wall's greeting, and the task page's "not found" heading.
 - **Title** (400, 1.5rem / 1.9rem, -0.011em): dialog titles and the task detail `<h1>`. In Erg the
-  dialog title is 1.125rem / 1.75rem in the display face, capitals at +0.11em, and in Fucina
-  it is in the display face at 600 at this size; the task's `<h1>`, the person's own words, stays
+  dialog title is 1.125rem / 1.75rem in the display face, capitals at +0.11em, in Fucina
+  it is in the display face at 600 at this size and in Parsec in the display face at 300 at this
+  size; the task's `<h1>`, the person's own words, stays
   as here.
 - **Lead** (400, 1.25rem / 1.75rem): a decision row's label; the running elapsed clock, in mono.
 - **Body** (400, 1.0625rem / 1.7rem): the verdict paragraph, capped at 68ch. The only real body copy.
@@ -542,11 +674,13 @@ The verdict's and the labels' values are Verdetto's: they are the tokens a world
   metadata line.
 - **Control** (label face, 0.75rem / 1.1rem, 500 on a button and on the active nav item, where the
   face has that weight: Erg's has one, and there the active item is told by `ink` and its mark; in
-  Fucina every control but the dateline is 600, and 0.875rem on a button and a nav link): button
+  Fucina every control but the dateline is 600, and 0.875rem on a button and a nav link; in Parsec
+  as in Verdetto, tracked +0.04em from 768px): button
   labels, nav items, quiet links, the dateline, hints beside a heading.
 - **Label** (label face, 0.6875rem / 1rem, +0.05em, uppercase): section headings above a list, field
   labels, status chips. The wordmark is a control at the same size, uppercase at +0.2em. Size and
-  tracking are Verdetto's; Erg's are under «Erg», Fucina's under «Fucina».
+  tracking are Verdetto's; Erg's are under «Erg», Fucina's under «Fucina»; Parsec keeps the size
+  and tracks a label +0.2em, and its wordmark +0.34em from 768px.
 
 ### Named Rules
 
@@ -555,7 +689,7 @@ count, date or time set as data — a figure in a paragraph, a row or a metadata
 `data-numeric` or `<time>` — is always JetBrains Mono, in every world, and so are a data value and
 the person's own words set as data (a `#tag`, the step a log entry belongs to). A date or a number
 written into a label or into the verdict sentence takes that sentence's face: mono in Verdetto's
-labels, the costume's capitals in Erg's, Saira Condensed in Fucina's. A label or a control
+labels and in Parsec's, the costume's capitals in Erg's, Saira Condensed in Fucina's. A label or a control
 takes the world's label face, which in Verdetto is JetBrains Mono: it is set with `cs-label` or
 `cs-control`, never with `font-mono`, the class of a figure. A word in a sentence is serif. Setting
 a word like "oggi" in mono is monospace as costume.
@@ -605,17 +739,21 @@ decision row's metadata drops beneath its title below the breakpoint, and so do 
 step row, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
 work-log entry; the theme options go from two columns to one; in the header the
 user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
-is two rows at every width, 87px in all in Verdetto, 90px in Erg and 88px in Fucina, and the nav scrolls
+is two rows at every width, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina, and the nav scrolls
 horizontally in the lower one rather than wrapping into a column one line per link tall. There is
 no mobile-only navigation pattern and no hamburger — the same six links are always present. Erg's
 costume uses two widths more, for its own reasons and for nothing structural: below 768px the
 header's capitals close up, and from 1200px there is room for the sun (see «Erg»). Fucina's uses
 640px, from which the plate hangs under the header and below which the nav links close up, and one
-width more, 1100px, from which there is room for the gauge (see «Fucina»).
+width more, 1100px, from which there is room for the gauge (see «Fucina»). Parsec's uses 640px,
+from which its verdict grows; 768px, from which the header's controls and the wordmark take their
+tracking; 1100px, from which the orbits stand beside Oggi's verdict, the horizon runs past the
+window and the app's root clips sideways; and 1360px, from which the orbits stand on the sign-in
+wall (see «Parsec»).
 
 The verdict paragraph is capped at 68ch in every world, inside the 65–75ch reading band. The
 verdict sentence above it is capped by the world: 68ch in Verdetto, 18.5em in Erg, 30em in Fucina
-(15.5em on Oggi beside the gauge). The same 68ch
+(15.5em on Oggi beside the gauge), 24em in Parsec (19em on Oggi from 1100px, beside the orbits). The same 68ch
 also caps other prose where a screen holds it at length: a task's description, a note of the work
 log, most of the messages that explain an empty list.
 
@@ -631,8 +769,10 @@ counter, or a KPI card. If a number deserves a screen, it goes in the sentence.
 ## Elevation & Depth
 
 This system is flat. Depth is carried by 1px rules, by a faint tonal step between `ground`, `panel`
-and `sunken`, and by inversion — never by shadow. There is exactly one shadow token in the build and
-it is spent on exactly one component.
+and `sunken`, and by inversion — never by a cast shadow. There is exactly one shadow token in the
+build and it is spent on exactly one component. Two worlds use `box-shadow` to draw a line and not
+to lift: Fucina the 1px edge of its plates, inset, and Parsec its rings. A ring is not a shadow —
+zero blur.
 
 ### Shadow Vocabulary
 - **Panel** (`box-shadow: 0 1px 2px oklch(0.22 0.014 260 / 0.06), 0 8px 24px oklch(0.22 0.014 260 / 0.05)`
@@ -642,23 +782,40 @@ it is spent on exactly one component.
 ### Named Rules
 
 **The One Shadow Rule.** `shadow-panel` belongs to the dialog and nothing else. A shadow anywhere
-else in this interface would be a card, and there are no cards.
+else in this interface would be a card, and there are no cards. A ring is not a shadow — zero
+blur: Parsec's rings and the inset edge of Fucina's plates have no blur and no offset, and lift
+nothing.
 
 **The Inversion Rule.** When something must dominate the screen it inverts (`inverse-ground` on
 `inverse-ink`) rather than lifting. That is how the primary button, the live session bar, and the
 selected mode segment all read as foreground without a single pixel of blur. In Fucina the primary
 button does not invert: it is an armour plate, and reads as foreground by its fill and its gold
-edge, still without lifting.
+edge, still without lifting. In Parsec it inverts as in Verdetto and wears an accent ring besides.
 
 ## Shapes
 
-Square. Corner radius is `0` on every button, input, select, textarea, chip, dialog, error note and
+Three worlds are square and one rounds.
+
+**Verdetto, Erg and Fucina are square.** Corner radius is `0` on every button, input, select, textarea, chip, dialog, error note and
 status glyph. In Fucina two opposite corners of a `Button` are cut by 10px, a plate, and a marker
 and the tick before a label are notched: cut, never rounded. Four exceptions exist. Three are functional rather than stylistic: the focus ring
 takes a 2px radius so it does not read as a hard box on inline text; the live-session pulse dot and
 the pending spinner are circles by nature; the scrollbar thumb is a pill so it does not collide
 visually with the square UI it scrolls. The fourth is a world's ornament, which is no control and holds nothing: Erg's sun, a ring and a
 disc (see «Erg»), and Fucina's gauge, a dial of rings and graduations (see «Fucina»).
+
+**Parsec rounds where a hand lands**, with three radii of its own. `radius-control`, 1.25rem, is
+on every `Button` and every control drawn by hand, the segments of the mode toggle and the box
+that holds them and the session bar's buttons among them: half the height of a one-line button,
+so a pill, and a rounded plate when the label wraps. `radius-field`, 0.75rem, is on inputs,
+textareas, selects and error notes. `radius-panel`, 1rem, is on the dialog. A row's marker is a
+disc. What stays square there: the calendar's day cells and the theme picker's cards; the
+read-only band and the session bar, which are full-bleed; native checkboxes and radios; the
+status glyphs; and the bars of a chart, which keep square ends because a rounded end misstates a
+length. A text link stays text.
+
+In every world the focus ring follows a control's own radius: 2px where the control is square, the
+control's radius where a costume gives it one.
 
 In Verdetto borders are 1px and a neutral (`line` at rest, `line-strong` for emphasis or hover,
 `focus` when focused, `bad` on a destructive or error surface). Three marks of a selection are 2px:
@@ -668,6 +825,9 @@ Erg keeps all of that and adds one border that is neither: its header closes wit
 `ink`, and the rules of its lists and of its verdict block are `line-strong`. Fucina adds 2px
 marks in `gold` that are no selection: the seam that closes its header, the foot of the plate that
 hangs from it and the bracket at the verdict block's corner. The edge of its plates is 1px.
+Parsec keeps Verdetto's borders, takes the verdict block's bottom rule away for the horizon, a
+1px arc in `line-strong`, and adds 1px rings: in `accent` round the primary action, 3px off it,
+and before the dateline; in a marker's own colour round the marker.
 
 Iconography is drawn SVG on a 12px or 16px viewBox with `currentColor` strokes at 1.25–1.5px: the
 four status glyphs (empty square, half-filled, solid, crossed), the three mode icons, the settings
@@ -678,12 +838,14 @@ one.
 ## Components
 
 ### Buttons
-- **Shape:** square (0 radius), minimum height 2.5rem, `px-4 py-2`, label in the world's label
+- **Shape:** square (0 radius) in Verdetto, Erg and Fucina, minimum height 2.5rem, `px-4 py-2`, label in the world's label
   face at 0.75rem/500 (Erg's face has one weight, 400; in Fucina 0.875rem/600, and two opposite
-  corners are cut: see «Fucina»).
+  corners are cut: see «Fucina»). In Parsec the radius is 1.25rem, a pill on one line, and the
+  inline padding 1.25rem.
 - **Primary:** inverted — `inverse-ground` fill, `inverse-ink` label. Hover drops to 90% opacity.
   Never a hue — except in Fucina, where it is an armour plate: `armour` fill, `gold` edge,
-  `armour-ink` label, `armour-line` on hover and no fade.
+  `armour-ink` label, `armour-line` on hover and no fade. In Parsec it is inverted as here and
+  sits inside a 1px `accent` ring, 3px off it.
 - **Secondary (default):** transparent on `panel` with a 1px `line-strong` border and `ink` label;
   hover fills `sunken`.
 - **Quiet:** `ink-muted` label, no border, no fill; hover raises to `ink`.
@@ -704,18 +866,20 @@ one.
 ### Cards / Containers
 There are none. Regions are sections separated by a bottom rule in `line` and by vertical rhythm.
 Lists are ruled top and per-row. The only bounded surfaces in the build are the header (`panel` with
-a bottom rule; in Erg `ground` with the slab; in Fucina `armour` with the gold seam), the dialog, the error note, and the theme options of the settings page: `panel` with
+a bottom rule; in Erg `ground` with the slab; in Fucina `armour` with the gold seam; in Parsec no fill, the sky behind it, with the bottom rule), the dialog, the error note, and the theme options of the settings page: `panel` with
 a border because each one is a radio button, not a card that holds content.
 
 ### Inputs / Fields
-- **Style:** full-width, `panel` fill, 1px `line` border, square, `px-3 py-2.5`, body-small serif.
+- **Style:** full-width, `panel` fill, 1px `line` border, square (in Parsec a 0.75rem radius), `px-3 py-2.5`, body-small serif.
   Selects and date inputs switch to mono at 0.8125rem, because their values are data.
 - **Label:** always rendered by `Field`, which generates the id and wires `htmlFor`/`id` itself, so
   a control cannot ship with a label that is merely adjacent. Uppercase in the label face at the
   world's label size and tracking (0.6875rem/+0.05em in Verdetto), in `ink-muted`; a required field appends a `bad` asterisk. An optional hint sits below in serif tiny,
   wired through `aria-describedby`.
 - **Hover / Focus:** border moves to `line-strong` on hover and `focus` on focus; the global
-  `:focus-visible` ring is a 2px `focus` outline at 2px offset, and the caret is `focus`.
+  `:focus-visible` ring is a 2px `focus` outline at 2px offset, and the caret is `focus`. In
+  Parsec the offset is 6px on the primary action, whose own accent ring the outline stands
+  outside.
 - **Placeholder:** `ink-muted` at full opacity.
 - **Hidden label:** `Field` takes `labelHidden`, which moves the label to `sr-only` and lets the
   control sit directly in its parent's row or grid. For a ruled table of controls where a column
@@ -765,15 +929,16 @@ sentence under them saying so and what going back costs.
 A header in two rows at every width. In Verdetto it is `panel` with a 1px bottom rule in `line`,
 87px in all; in Erg it is `ground` closed by a 4px `ink` slab, 90px in all; in Fucina it is
 `armour` closed by a 2px `gold` seam, 88px in all, with its words in `armour-ink` and
-`armour-muted`. The upper row neither
+`armour-muted`; in Parsec it has no fill, the sky showing behind it, with Verdetto's rule and
+Verdetto's 87px. The upper row neither
 wraps nor scrolls: the wordmark at the left (label face, micro, uppercase at +0.2em; in Erg +0.42em
-from 768px), then at the right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
+and in Parsec +0.34em from 768px), then at the right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
 that shortens, and it is hidden below 640px; «Impostazioni» is not one of the nav links, and below
 640px it is a 16px drawn icon in a 2rem square that keeps the word for assistive technology.
 
 The lower row is the nav: six permanent links in the label face at 0.75rem (0.875rem in Fucina),
 40px tall. The active
-item carries `aria-current="page"`, a 2px `accent` bottom border — `gold` in Fucina's header — and, in Verdetto, medium weight in `ink`;
+item carries `aria-current="page"`, a 2px `accent` bottom border — `gold` in Fucina's header, ultraviolet in Parsec — and, in Verdetto and in Parsec, medium weight in `ink`;
 inactive items are `ink-muted` with a transparent border and raise to `ink` on hover. Where the
 links do not fit, the row scrolls sideways inside itself with no scrollbar, and a link reached with
 the keyboard is scrolled wholly into view, focus ring included. On the settings page no nav link is
@@ -784,7 +949,7 @@ Three segments in one 1px `line` box — system, light, dark — named «Modalit
 buttons: one stop for Tab, then the arrows, which move and choose at once. The selected segment is
 inverted; the others are `ink-muted` and raise to `ink`. In the header each is an icon in a 2rem
 square with the name on the control; on the settings page the same toggle shows «Sistema», «Chiaro»
-and «Scuro» beside the icons.
+and «Scuro» beside the icons. In Parsec the box is a pill and each segment is round.
 
 ### Settings Page and Theme Picker
 Verdict first, like every screen: the sentence names the theme and the mode in use, the paragraph
@@ -808,8 +973,9 @@ error note with «Riprova» when it is refused, with the chosen theme left on sc
 ### Dialog
 `role="dialog"` with `aria-modal`, labelled by its title and described by its optional line. A
 `panel` surface with a 1px `line` border and `shadow-panel`, its title in serif at title size in
-Verdetto, in the display face's capitals at 1.125rem in Erg and in Saira 600 at title size in
-Fucina, capped at `calc(100dvh - 3rem)` with an
+Verdetto, in the display face's capitals at 1.125rem in Erg, in Saira 600 at title size in
+Fucina and in Unbounded 300 at title size in Parsec, where the panel's radius is 1rem and the
+panel itself scrolls when the window is too low for it, capped at `calc(100dvh - 3rem)` with an
 internally scrolling body so a long form stays reachable on a short viewport. Focus is trapped on
 Tab. On open it stays on the field that asked for it with `autoFocus`, and goes to the first
 focusable, the close button, in a dialog with no such field; on close it goes back to the opener,
@@ -819,7 +985,8 @@ scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it 
 light, black at 60% in the dark, where ink is a light colour. Header, body and footer are
 separated by 1px rules. When the form holds unsaved edits, every dismissal — Escape, backdrop, close
 button and the form's own «Annulla» — routes through the same amber confirmation band, offering
-both answers explicitly ("Scarta le modifiche" / "Continua a modificare"). Every field counts: the
+both answers explicitly ("Scarta le modifiche" / "Continua a modificare"; in Parsec both are
+pills and the second, the filled one, wears the primary action's accent ring). Every field counts: the
 form is compared whole with what it held when the dialog opened. Untouched, it closes at once;
 so it does while its own save is on its way, when its fields are disabled, and the band is
 withdrawn when the field is put back as it was. While the band asks, Enter in a one-line field
@@ -832,12 +999,13 @@ the database gave one, and «Ho capito». The note lives in memory: a reload tak
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label
 face; then the sentence at headline or display size in `ink`, capped at the world's measure (68ch
-in Verdetto, 18.5em in Erg, 30em in Fucina), with its final full stop alone taking the judgement colour; then the
+in Verdetto, 18.5em in Erg, 30em in Fucina, 24em in Parsec), with its final full stop alone taking the judgement colour; then the
 supporting paragraph at 68ch in `ink-muted`,
 assembled from typed runs. A run is `text` (serif prose), `figure` (a number, duration, percentage
 or tag in mono, optionally judgement-coloured) or `emphasis` (a judged *word*, serif,
 judgement-coloured). The block closes with a bottom rule (`line` in Verdetto, `line-strong` in Erg; in Fucina a
-`line-strong` hairline under five gold ticks, and the block is indented under a gold bracket)
+`line-strong` hairline under five gold ticks, and the block is indented under a gold bracket; in
+Parsec no rule but the horizon, one shallow `line-strong` arc across the window)
 and may carry one primary action beneath it. It is the page's `<h1>` unless something else already names the page. A `gap` is
 the room of a sentence that is not being said just now, invisible and unread, so that what is below
 does not move under the pointer: the settings page uses it while a choice of theme is being saved.
@@ -845,8 +1013,8 @@ does not move under the pointer: the settings page uses it while a choice of the
 ### Running Session Bar (signature)
 A full-bleed inverted bar in the app chrome, above every page's dateline. A pulsing `good` dot, the
 elapsed clock in mono lead with tabular figures, the task title as a linked sentence in serif, and
-the Stop action pinned right as an `inverse-ink` button (a rectangle in every world: it is no
-plate in Fucina). The Stop is dimmed, with one line of
+the Stop action pinned right as an `inverse-ink` button (a rectangle in Verdetto, Erg and Fucina,
+where it is no plate; a pill in Parsec, with «Scarta sessione» beside it, and no ring). The Stop is dimmed, with one line of
 prose under the bar saying why, while the archive is still being read, when its read failed (the
 line then carries «Riprova») and while the bar checks whether the session's task still exists.
 When that task no longer exists, the bar says so in prose and offers "Scarta sessione" instead;
@@ -876,7 +1044,8 @@ in the same place.
 - **Do** ship every world in light and dark: a colour token every world shares needs a value in each
   world's two blocks, and `npm run test:themes` fails when one of its list is missing.
 - **Do** divide regions with 1px rules and vertical rhythm: `line` in Verdetto, `line-strong` for
-  Erg's lists and verdict block and for the top rule of Fucina's lists.
+  Erg's lists and verdict block and for the top rule of Fucina's lists; in Parsec `line`, and the
+  `line-strong` horizon under the verdict block.
 - **Do** dress a world through its tokens and the `data-cs` hooks, and keep every rule of a costume
   scoped to its world.
 - **Do** draw every icon as inline SVG on `currentColor`.
@@ -886,19 +1055,23 @@ in the same place.
 - **Don't** use colour to encode quantity; no heat ramps, no graduated greens.
 - **Don't** set prose words in the mono face — `figure` is a number, never a word.
 - **Don't** set a label or a control in `font-mono`; that class belongs to figures and data.
-- **Don't** put `accent` on a word or a fill; it marks, and today it marks only the active nav item.
+- **Don't** put `accent` on a word, or fill a control or a surface with it; it marks: the active
+  nav item in every world, and in Parsec also the primary action's ring, the dateline's ring, one
+  dashed orbit and the two small bodies of the orbit drawing.
 - **Don't** set a word in `armour` or `gold`, and don't fill anything with `bad`: in Fucina the
   first two are surfaces and marks, the third is a word, a hairline or a row marker.
 - **Don't** introduce cards or nested containers; nothing gets a border *and* a fill *and* a shadow.
 - **Don't** colour the primary action. It is ink, inverted; a hue there spends the judgement signal.
   Fucina's armour plate is the one exception, and it stands on the Armour Rule.
-- **Don't** apply `shadow-panel` to anything but the dialog.
+- **Don't** apply `shadow-panel` to anything but the dialog. Parsec's rings and the edge of
+  Fucina's plates are lines drawn with `box-shadow`: a ring is not a shadow — zero blur.
 - **Don't** repeat a figure from the verdict paragraph as a tile, counter or KPI card.
 - **Don't** use slash-opacity on a colour token (`bg-panel/50`); the tokens are complete `oklch()`
   values and it silently fails.
-- **Don't** round a corner. Square is the form language; the focus ring, the two dots, the
-  scrollbar thumb, Erg's sun and Fucina's gauge are the only exceptions. A plate's cut corner is
-  not a round one.
+- **Don't** round a corner in Verdetto, Erg or Fucina. Square is their form language; the focus
+  ring, the two dots, the scrollbar thumb, Erg's sun and Fucina's gauge are the only exceptions. A
+  plate's cut corner is not a round one. In Parsec round through its three radii and the hooks,
+  and leave square what «Shapes» lists: a chart's bar never takes a round end.
 - **Don't** clip a focusable element: a `clip-path` cuts its focus ring with it. Draw the cut on a
   pseudo-element behind the label, as Fucina's plates do.
 - **Don't** dress the person's own words in a costume: no display face and no capitals on a task or

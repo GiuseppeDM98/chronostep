@@ -303,6 +303,7 @@ const Dialog = ({
             <div className="mt-3 flex flex-wrap gap-3">
               <button
                 type="button"
+                data-cs="compact"
                 onClick={onClose}
                 className="border border-line-strong px-3 py-2 cs-control text-tiny font-medium text-ink transition-colors hover:bg-sunken"
               >
@@ -310,6 +311,8 @@ const Dialog = ({
               </button>
               <button
                 type="button"
+                data-cs="compact"
+                data-variant="primary"
                 onClick={() => setConfirmingDiscard(false)}
                 className="bg-inverse-ground px-3 py-2 cs-control text-tiny font-medium text-inverse-ink transition-opacity hover:opacity-90"
               >

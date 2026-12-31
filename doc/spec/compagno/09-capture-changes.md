@@ -746,7 +746,8 @@ What today's rules say is brought in line with them:
 
 A first section **«Cambia»** (spec 19 puts «Progetti nuovi» after it, before the new tasks), one
 Review Row per change, built like the existing ones, with the `data-cs` hooks of K3 (`section`,
-`rows`, `title`, `field`, `note`):
+`rows`, `title`, `field`, `note`; `title` is a dialog's title, which Erg, Fucina and Parsec set in
+their display face: it never goes on a task's or a step's own title, the person's words):
 
 - the checkbox (`changeKey`);
 - the name, in Literata: the step's title with « · *task title*» in `ink-muted` after it, or the

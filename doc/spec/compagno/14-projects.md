@@ -412,7 +412,10 @@ what it held at opening, not with `emptyForm`, or a project chosen beforehand re
 - **`/tasks`**: a secondary button «Nuovo progetto» beside «Nuovo task» (hidden for the read-only
   account). When `projects.length > 0` the list is drawn as sections, also when no task passes: one
   per project, in title order, then «Senza progetto», left out when it has no row. A heading row
-  (`data-cs="section"`) holds the project's title as a link to its page (`font-prose`, `text-lead`),
+  (a hook of its own, named when this spec is implemented and added to K3, **not `section`**: Parsec numbers a `section` and the count
+  would advance here with no number drawn, the title being a link and not an `h2.cs-label`, while
+  `/tasks` has no numbered section; Fucina ticks only an `h2` or `h3` label, so this row has no tick
+  with either hook) holds the project's title as a link to its page (`font-prose`, `text-lead`),
   its state («In corso», «Chiuso», «Vuoto», «Da iniziare»; `cs-label`, `ink-muted`), «*c* di *n*» as
   a figure over all its jobs, and its deadline: through `describeDue` while it has an open job,
   through `formatDueDate` when it is closed or empty. Then its jobs as today's rows.

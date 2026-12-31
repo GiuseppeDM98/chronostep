@@ -239,7 +239,8 @@ const InsightsPageContent = () => {
             {!reading.verdict.isSparse ? (
               <>
                 {/* ── Calendario ────────────────────────────────────── */}
-                <section data-cs="section" className="mt-12" aria-labelledby="titolo-calendario">
+                {/* Headed by a month: `day`, as a day of Timeline, so no world numbers it. */}
+                <section data-cs="day" className="mt-12" aria-labelledby="titolo-calendario">
                   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
                     <h2
                       id="titolo-calendario"
@@ -250,6 +251,7 @@ const InsightsPageContent = () => {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        data-cs="compact"
                         onClick={() => setMonthKey(shiftMonth(monthKey, -1))}
                         aria-label="Mese precedente"
                         className="min-h-[2rem] border border-line px-2.5 cs-control text-tiny text-ink-muted hover:text-ink"
@@ -258,6 +260,7 @@ const InsightsPageContent = () => {
                       </button>
                       <button
                         type="button"
+                        data-cs="compact"
                         onClick={() => setMonthKey(shiftMonth(monthKey, 1))}
                         aria-label="Mese successivo"
                         className="min-h-[2rem] border border-line px-2.5 cs-control text-tiny text-ink-muted hover:text-ink"
@@ -593,7 +596,7 @@ const InsightsPageContent = () => {
                                     {formatInstantTime(log.timestamp)}
                                   </span>
                                   {log.message ? (
-                                    <span className="block font-prose text-base text-ink">
+                                    <span className="block font-prose text-base text-ink [overflow-wrap:anywhere]">
                                       {log.message}
                                     </span>
                                   ) : null}

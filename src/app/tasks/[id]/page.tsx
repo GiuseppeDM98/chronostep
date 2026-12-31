@@ -574,6 +574,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 </label>
                 <select
                   id="filtro-step"
+                  data-cs="compact"
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
                   className="border border-line bg-panel px-2 py-1 font-mono text-tiny text-ink-muted"
@@ -676,6 +677,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         </label>
                         <select
                           id={`stato-${step.id}`}
+                          data-cs="compact"
                           value={step.status}
                           disabled={isReadOnly || changeStatus.pending}
                           onChange={(event) =>
@@ -846,8 +848,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           )}
                         </span>
                       </div>
+                      {/* A pasted address has no space to break at. `anywhere`, not `break-word`: only the first lets the grid column that holds it shrink. */}
                       {log.message ? (
-                        <p className="mt-1 max-w-measure font-prose text-base text-ink">
+                        <p className="mt-1 max-w-measure [overflow-wrap:anywhere] font-prose text-base text-ink">
                           {log.message}
                         </p>
                       ) : null}

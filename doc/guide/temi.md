@@ -8,7 +8,7 @@ light or dark there. The interface says «Tema» for the world and «Modalità»
 
 | | Mode | World |
 |---|---|---|
-| Values | light, dark, or the system's | `verdetto` (the default), `erg` and `fucina` (costumes, below) |
+| Values | light, dark, or the system's | `verdetto` (the default), `erg`, `fucina` and `parsec` (costumes, below) |
 | On `<html>` | `data-theme`, always there, already resolved to light or dark | `data-world`, absent for the default |
 | Kept | on the device, `chronostep.theme`; nothing stored means the system's | on the account, `userSettings/<uid>`; the device holds a copy (`chronostep.world`) and whose it is (`chronostep.world.owner`) |
 | Changed from | the header and `/settings` | `/settings` |
@@ -43,7 +43,7 @@ light or dark there. The interface says «Tema» for the world and «Modalità»
    each other, from ink and from the accent. It accepts only the two selector shapes above and
    `:root`, so a block written another way is reported as missing. A world's own tokens (below,
    «World-private tokens») are held by a table beside the world's name in the suite,
-   `PRIVATE_PAIRS`. For Erg's costume it also holds
+   `PRIVATE_PAIRS`. Of Parsec's costume it holds what is listed under «Parsec». For Erg's costume it also holds
    which type tokens each of its four blocks defines (outside any query, from 640px, below 640px,
    the header below 768px) and that no other rule of Erg's defines one, and, of the rules
    of «A costume» below, those it names there; it compares names, and of the values only the two
@@ -56,16 +56,17 @@ The type and shape tokens (`--font-display`, `--font-label`, `--verdict-*`, `--l
 
 ## A costume
 
-A world that changes more than colour is a **costume**. Erg was the first and Fucina is the
-second; a costume's rules sit in `globals.css` after the colour blocks, under a comment that names
-the world.
+A world that changes more than colour is a **costume**. Erg was the first, Fucina the second and
+Parsec the third; a costume's rules sit in `globals.css` after the colour blocks, under a comment
+that names the world.
 
 **What a costume may set**
 - The type and shape tokens, in a block whose selector is the world's own (`[data-world="erg"]`):
   it is read as a token block, so a colour put there by mistake is measured like any other. Type
   does not change with the mode: no dark block defines a type token.
-- Rules scoped to the `data-cs` hooks (`header`, `wordmark`, `nav`, `verdict`, `dateline`, `rows`,
-  `marker`, `title`, `auth`, …) and to `data-part="stop"`, the verdict's full stop. Never a Tailwind
+- Rules scoped to the `data-cs` hooks (`header`, `wordmark`, `nav`, `verdict`, `dateline`, `section`,
+  `day`, `rows`, `marker`, `title`, `dialog`, `auth`, `button`, `field`, `compact`, `note`; see
+  «Which hook a control takes» below) and to `data-part="stop"`, the verdict's full stop. Never a Tailwind
   utility as a selector; the register classes `cs-verdict`, `cs-label`, `cs-control`, `font-prose`,
   `font-mono` and `[data-numeric]` are the vocabulary of the type system and may be named, and so
   may `.sr-only` inside a `:not()`, to leave out what is not on screen.
@@ -73,12 +74,15 @@ the world.
   colour of the world's own that is no judgement hue (Fucina's gold). One too intricate for two
   pseudo-elements is a drawing of `WorldOrnament` (below).
 - Tokens of its own, and a surface that re-maps the shared ones inside itself (both below).
+- The radius of a control, a field and a panel (Parsec alone rounds; «A costume that rounds», below),
+  and CSS counters as decoration («Numbers that are decoration»).
 
 **What it may not**
 - Colour a word: `--accent` marks, and no costume rule sets `color` to it. Erg sets no text colour
   at all, and `test:themes` holds that for Erg alone. Fucina re-maps tokens inside its header and
   gives its primary plate a text colour of its own, so it is held by other checks: its private
-  pairs (below, «World-private tokens») and the two source checks named under «Fucina».
+  pairs (below, «World-private tokens») and the two source checks named under «Fucina». Parsec
+  sets one `color`, `ink`, on the number before a section's heading, which is decoration and no word.
 - Change the face of a figure, or dress the person's own words. Titles, descriptions and notes stay
   in Literata; tags and titles set as data stay in JetBrains Mono, as typed and untracked, also
   inside a label or a control: the two `:where(.cs-label, .cs-control)` rules in the components
@@ -104,7 +108,9 @@ that name in a production build is checked on the built CSS, not by the suite.
 blocks, and the shapes `--chamfer` and `--notch` beside its type tokens. They are not among the
 names every world defines, and only that world's rules define and read them: the suite holds
 both in the stylesheet, from a hand-kept list of the names beside the world's (`PRIVATE_TOKENS`,
-shapes included; a utility class in the markup is not read). What the
+shapes included; a utility class in the markup is not read). Parsec's are shapes only:
+`--radius-control`, `--radius-field`, `--radius-panel` and `--ring-gap`, the surface a ring's gap
+is painted in. What the
 colours among them must hold is a second table (`PRIVATE_PAIRS`): a contrast for a text or a mark
 on a surface, a distance for two colours a reader must tell apart, in both modes. A later world
 declares private names of its own and adds its rows to both.
@@ -123,14 +129,17 @@ surfaces and its text; the session bar sets `--focus` alone.
 
 **`WorldOrnament`** (`src/components/WorldOrnament.tsx`, no props) holds the drawings that two
 pseudo-elements cannot make: one `<svg class="cs-ornament">` per drawing, named by `data-ornament`
-(`gauge`). It renders every world's drawing, all hidden by
+(`gauge`, `orbit`); a part of a drawing that its world colours apart is named by `data-part`
+(`lit`, `body`). It renders every world's drawing, all hidden by
 `.cs-ornament { display: none }`, and the stylesheet shows the one whose world is on `<html>`: so
 the right one is there on the first paint, and nothing waits for a hook that knows the world only
 after mount. **A rule that shows a drawing names the place as well as the drawing**
 (`[data-cs="verdict"][data-size="large"] [data-ornament="gauge"]`), so that rendering the component
 somewhere else shows nothing of the worlds that did not ask for it there; `test:themes` holds it
-for the gauge. `Verdict` renders it only when `size === "large"`. Reach for it when the ornament
-needs more than two boxes or a path; a slab, a ring, a bracket stay pseudo-elements.
+for the gauge and, with the width each place starts at, for the orbits. Two places render it:
+`Verdict` when `size === "large"`, and the sign-in wall (`AuthWall`), where only Parsec shows
+anything. Reach for it when the ornament needs more than two boxes or a path; a slab, a ring, a
+bracket stay pseudo-elements.
 
 **A cut corner is drawn by a pseudo-element, never by clipping the control.** `clip-path` clips
 outlines, so on a button it cuts the focus ring. Fucina's plates carry the fill, the edge and the
@@ -145,17 +154,24 @@ Report's table, «Nelle prossime tre settimane»). A new ruled list without it s
 
 **Traps of an ornament that leaves its column**
 - **The block that holds it must not become a stacking context** (`isolation`, `transform`,
-  `clip-path`, a `z-index`): Erg's sun is at `z-index: -1` so that it paints behind the whole page,
-  and inside a stacking context it would cover the header and the rows. `test:themes` refuses a
-  list of properties that make one (the common ones, `position: sticky` and `fixed`, masks and
-  animations included) on every rule of Erg's that selects through the verdict block, and lets
+  `clip-path`, a `z-index`): Erg's sun and Parsec's orbits are at `z-index: -1` so that they paint
+  behind the whole page, and inside a stacking context they would cover the header and the rows.
+  `test:themes` refuses a list of properties that make one (the common ones, `position: sticky` and
+  `fixed`, masks and animations included) on every rule of Erg's and of Parsec's that selects
+  through the verdict block (not on its pseudo-elements, which may be transformed or masked), and lets
   the block's own `className` carry border and spacing only; it does not see a rule on an
   ancestor, a property outside its list, nor an inline style.
   On the sign-in wall the root's own `isolate` is what keeps it behind the form.
 - **Cut it with `overflow-x: clip` on the app's root (`body > div`), never on `<html>` and `<body>`.**
   With a value on `<html>`, the `overflow: hidden` that `Dialog` puts on `<body>` is no longer handed
   to the viewport, and the page scrolled behind every dialog (found 2026-12-30, before the commit).
-  Never `hidden`: it makes a scroll container.
+  Never `hidden`: it makes a scroll container. **And only from the width at which the ornament
+  leaves the window**: a root that clips cannot be scrolled sideways at all, not even by the
+  browser bringing the focus into view, so on a phone a control pushed out by one very long word
+  could no longer be reached (2026-12-31: Parsec's root clipped at every width for an hour, to let
+  its horizon run past the window; with a file name of some 150 letters in a note, at 1024px nine
+  controls ended past the edge and the page did not scroll). `test:themes` holds the two rules
+  that clip, each to its width.
 - **Wide labels in boxes sized for narrow ones.** The controls of a step row sit in boxes of a fixed
   width (`w-12`, `w-[9.5rem]`), sized for Verdetto's labels. At Erg's tracking «Avvia» ran past its
   box and «Modifica» slid 5px under «Avvia» when a row showed its controls. Erg gives the label
@@ -284,7 +300,7 @@ stylesheet by family.
   points at a value (it had two thick arcs, one gold, and they read as a measurement of the day). The home verdict is capped at 15.5em beside it
   and the block is at least 21rem tall, so the gauge always ends inside it: an account with one
   open task has a verdict of one line, and without the floor the rows below ran under the dial.
-- **Ticks and markers.** A section's visible `h2` or `h3` label takes a gold notched tick before
+- **Ticks and markers.** A section's visible `h2` or `h3` label, and the heading of a block headed by a date (`day`: a day of Timeline, the month of the Insights calendar), take a gold notched tick before
   it (a heading that is `sr-only` takes none); a row's marker is a 10px notched square in its own
   colour. The top rule of a `rows` list is `line-strong`.
 - **Its own limits.** The dateline is 0.875rem at weight 500, and on a task's page it holds more
@@ -298,6 +314,159 @@ stylesheet by family.
   neither armour nor gold. In forced colours the primary plate has no edge, as the primary has none in Verdetto.
 - **Its direction contract** is in the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
   beside Erg's.
+
+## Parsec
+
+A charted sky, thin instruments, round controls. By night a violet-black field with eighteen stars
+and three faint clouds, by day the white deck of a station under two pale clouds. The verdict in
+Unbounded at weight 300, wide and light: 1.55rem, 1.75rem from 640px, the home one 2.15rem, on a
+measure of 24em. Labels and figures stay in JetBrains Mono, labels at 0.2em of tracking: a
+console's labels are mono, and the world's one new face is spent on the verdict and on a dialog's
+title (it thins out below 1.5rem, so nothing smaller uses it). The face is loaded like Erg's and
+named in the stylesheet by family. One accent, ultraviolet: the active nav mark, the focus ring,
+the ring of the primary action and of the dateline, one dashed orbit and the two bodies. Nothing
+of the costume's own glows or moves: its rings are shadows with no blur and its rules add no
+animation and no transition. The dialog keeps the one blurred shadow it has in every world, and
+what moves in every world moves here too: the pending spinner, the session's dot.
+
+- **It rounds** («A costume that rounds», below): a button is a pill (1.25rem, half the height of a
+  one-line button, so a label on two lines sits in a rounded plate and no letter meets a curve), a
+  field, a native select, a note with `role="alert"` take 0.75rem, a dialog 1rem, a row's marker is
+  a disc. Stay square: the calendar's day cells (marks of a chart) and the picker's cards (samples
+  of other worlds), the read-only band and the session bar (full-bleed), native checkboxes and
+  radios, and the ends of a chart's bars: a rounded end misstates a length.
+- **Rings.** The primary action wears a 1px accent ring 3px out; its focus ring is a second one,
+  6px out. A row's marker wears a ring in its own judgement colour, read from `currentColor`: the
+  marker's span carries the colour as text too (`bg-bad text-bad`), and one with the `bg-*` class
+  alone would be ringed in the link's ink. The gap of a ring is `--ring-gap`, the surface the
+  thing sits on: `ground`, `panel` inside a dialog, `sunken` on a row under the pointer. The filled
+  one of the two bare buttons of the unsaved-edits band, «Continua a modificare», is ringed like a
+  primary action, its gap being the band's `warn-field` (owner, 2026-12-31): it carries
+  `data-variant="primary"` beside `compact`.
+- **The sky** is on every screen: `background-image` on `<body>`, the stars as 1px and 1.5px
+  radial gradients with a hard edge, each placed from the middle of the page beyond half the 72rem
+  column (`calc(50% ± 37.5rem…58rem)`) and down its height by percentage, so none is behind the
+  text and a window with no margin has none (1200px and below); the clouds as flat radial
+  fades hung from the top of the page and from its bottom-left corner by a length (`-4rem`, `-8rem`,
+  `calc(100% + 5.5rem)`): placed by percentage of the page's height, as first written, they slid
+  out of the first viewport as a page grew, and Timeline had almost none left (decided in the
+  session of 2026-12-31, after the finish review: the numbers first written were the mock's
+  percentages, right on a page as tall as the mock). Never `fixed`: twenty-one layers would
+  be composited again on every scroll frame. Text on it clears 4.5:1 against the worst pixel
+  behind it with the star layers taken out (a star is a 1px disc, not a surface): measured
+  2026-12-31 under the verdict paragraph and a row of Oggi and of Timeline, at 1440 and 390, the
+  lowest is `good` by day, 5.15:1. By a reader's count, not a measure, the lowest anywhere on
+  the sky is about 4.58:1, `good` at the very top of the page under the violet cloud: the margin
+  there is thin, and no check of the suite looks at text on the clouds. The header has no fill, and is as tall as Verdetto's at every width.
+- **Section numbers** («Numbers that are decoration», below): `01 /`, `02 /` before the `h2` label
+  of a `section`. `/tasks`, Report and Timeline have no numbered section; a day of Timeline and
+  the calendar of Insights, headed by its month, are `data-cs="day"`, because a number before a
+  date would read as data («01 / DICEMBRE 2026» was read as a date by a reader of the session's photos who did not know the app).
+- **The dateline** made of words takes an 8px accent ring before it; the task page's, which holds a
+  row of elements with the task's title among them, takes none.
+- **The horizon** closes every verdict block in place of its rule: one shallow arc, in three forms.
+  From 1100px the border of an ellipse as wide as the window plus 8rem, centred on the block, its
+  ends cut by the root. Below 1100px a curve drawn by a mask over a flat fill, on a box as wide as
+  the window less 1.25rem, a scrollbar's width: it stops about 10px short of each edge, and nothing
+  has to be clipped there. In an engine without masks, the ellipse as wide as the page's gutters
+  allow, whose ends curl into view. Every page's column is centred in the window, and the arc is
+  centred on the column. In forced colours the block gets a real bottom border back and the arc is
+  removed: a fill is repainted in the page's colour there.
+- **The orbits** are `WorldOrnament`'s `orbit`: four ellipses around a small body, one dashed in
+  the accent, crossed by a dotted course. Beside Oggi's verdict from 1100px, measured from the
+  window and not from the block: 11rem past the window's right edge and 13.5rem above the block, so
+  the outer orbit is cut by the window and passes behind the header. Their lowest stroke is 259px
+  below the block's top; the block is at least 19rem tall there and its sentence capped at 19em, so
+  no row runs under a stroke and no stroke comes within 12px of the verdict's words (measured at
+  ten widths, and at three of them with a paragraph of four lines or more). On the sign-in wall from 1360px, fixed, 8rem
+  past the right edge: below that the centred column would be crossed.
+- **Decided on 2026-12-31, against the numbers first written for it.** The orbits and the horizon
+  were first placed with the mock's own offsets, but measured from the verdict block, while the
+  mock measures from the page: the drawing sat whole in the window, 40px low, and the arc showed
+  its two curling ends. Shown both, the owner chose the mock's composition. The stars he first chose
+  to keep as designed, over the whole page; shown one beside a comma on an empty account («se
+  serve,.una scadenza»), he moved them out of the text, to the margins. The month over the
+  calendar of Insights lost its number the same day: he left the remedy to the session. The form of the arc below 1100px, the dialog's `overflow: auto` (in a window
+  too low for title, band and foot together a `hidden` panel left «Salva» out of the wheel's
+  reach: measured at 320×256), and the ring's gap on a row under the pointer are the session's.
+- **Its own limits.**
+  - On the first visit with an empty cache the face arrives after the first paint, and a verdict
+    that fits one line in Literata takes two in Unbounded on a phone: what is below it moves down
+    one line (measured at 390px: a layout shift of 0.12 to 0.18 on the task page, Insights and
+    Settings; 0.02 at 1440; Erg and Fucina stay under 0.04). After the first page the file is
+    cached. `display: "optional"` would take the shift away and leave that first page in Literata.
+  - The stars are in the margins only: a phone, and any window narrower than 1200px, has a
+    night sky of clouds without stars; at 1280px four or five show, at 1440 ten, all eighteen
+    from about 1860px. Something drawn outside the 72rem column would have them behind it. A work-log
+    message breaks inside its column since 2026-12-31 wherever it is shown (Timeline, a task's
+    page, the work log of an Insights drilldown, Report's highlights, Cattura's list of what was
+    not written): `overflow-wrap: anywhere`, its class held by `test:themes`; `break-word` left
+    the task page 225px too wide at 390px. A title or a tag that is one very long word still runs
+    past its column, as before.
+  - In a very wide window the orbits stand apart from the column (at 1920 their leftmost stroke is
+    about 35px to the right of it): they follow the window's edge.
+  - Below 1100px the arc stops about 10px short of the window's edges; reaching them would need a
+    root that clips there («Traps of an ornament that leaves its column»).
+  - From 1100px what runs past the window cannot be reached by scrolling sideways, as in Erg from
+    1200px. A browser without `overflow: clip` scrolls sideways by what runs past, and one without
+    masks draws the arc with its ends in view below 1100px. Only Chromium was tried.
+  - On paper the arc below 1100px is not printed where a browser does not print backgrounds.
+  - No check in the repository holds that every hand-drawn control carries `compact`, that a
+    marker carries its colour as text, the block's 19rem, the wall's `isolate`, or the dialog's
+    `overflow: auto`: they were measured in a browser on 2026-12-31 and are held by nothing since.
+  - With the dialog scrolled in a very low window, the unsaved-edits band appears at its top and
+    may be out of view; so it is in every world.
+- **Its direction contract** is in the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
+  beside the other two.
+- **What `test:themes` holds of it**: the tokens, contrasts and distances of every world; that its
+  face is the one the layout loads, named by family; that no rule through its verdict block makes
+  a stacking context; no `blur(`, no `drop-shadow(`, no animation, no transition, no `text-shadow`,
+  and only zero-blur ring shadows; the section number on `h2` alone, with the alternative text
+  inside `@supports`; `compact` read by this world alone; a day of Timeline and the calendar of Insights `day` and
+  not `section`, and Fucina's tick kept on a day, in forced colours too; the eighteen stars each
+  beyond half the column, and the class that breaks a work-log message on each element that shows one; the orbits shown only in their two places, each
+  from its width; the root clipping only from 1100px; its private tokens its own.
+- Not in production yet: it goes with the merge of the commit that adds it.
+
+## Lessons a costume leaves
+
+- **A costume that rounds.** The global `:focus-visible` rule sets a radius of 2px; a world's
+  `[data-cs]` rule outranks it, so the ring follows the control's own radius: a pill keeps its
+  pill, an inline link keeps the 2px. Never `border-radius: inherit` for it: it takes the parent's
+  radius, not the control's. A panel that rounds needs its children cut at the corners:
+  `overflow: auto`, not `hidden`, when the panel can be taller than the window allows.
+- **Which hook a control takes.** `button` is every `Button`; `field` every input, textarea and
+  select of `controls.tsx`; **`compact` is a control drawn by hand outside those two** that is a box,
+  with a border all round or a fill (not the calendar's day cells nor the picker's cards, which stay
+  square, nor the status tabs of the task list, marked by an underline) (the mode toggle and its segments, the two buttons of the unsaved-edits band,
+  the month arrows of Insights, the session bar's buttons, the step filter and a step's status
+  menu, the filters of Report and Timeline). Only Parsec reads it: named `button` it would turn
+  into a plate in Fucina. A text link takes none.
+- **`day`, not `section`.** A `section` is numbered in Parsec and ticked in Fucina; a section
+  headed by a date (a day of Timeline, the month over the calendar of Insights) is `day`, ticked in Fucina (its selector names both hooks, in forced colours too) and
+  not numbered. A `section` whose heading is not a visible `h2.cs-label` still advances the
+  counter: the next number skips one.
+- **Numbers that are decoration** are CSS counters on a pseudo-element: `counter-reset` on `main`,
+  `counter-increment` on the section, `content: counter(…)` on the heading's `::before`. They count
+  the sections on screen now, so one that appears shifts those after it. The alternative-text
+  syntax, `content: … / ""`, hides them from assistive technology, and sits in an `@supports`
+  block, not in a second declaration of the same rule, which a minifier is free to merge with the
+  first; an engine that does not know it draws the number and reads it out. Check the built CSS
+  for both declarations, not the source.
+- **Reading an accessible name.** Playwright's role engine skips `counter()` and passes either
+  way: ask Chromium over CDP (`Accessibility.getFullAXTree`) and read the `heading` nodes. The
+  name carries the capitals of `text-transform` and joins inline pieces, so compare letters only;
+  with the `@supports` block removed a heading read «/ DA QUI SI RIPARTE»: the counter is not in
+  the name, the literal string is (2026-12-31).
+- **A line that must not curl into view.** An ellipse drawn with `border-radius: 50%` always ends
+  vertical. To show only the top of a wider curve inside a box that may not leave the window, mask
+  a flat fill with an inline SVG whose path has `vector-effect='non-scaling-stroke'` and whose
+  `preserveAspectRatio` is `none`; write `-webkit-mask` before `mask`, and ask `@supports` for
+  either name: some of the browsers served know the mask only by its prefix.
+- **A focus ring is covered by a later sibling that has a fill.** In the mode toggle a segment
+  focused by script, with the selected segment to its right, loses that side of its ring. Not
+  reachable from the keyboard: the group is one Tab stop and the arrows choose, so the segment
+  that holds the focus is the selected one (seen 2026-12-31; a browser check focuses that one).
 
 ## Traps
 
@@ -331,17 +500,15 @@ stylesheet by family.
 - **Erg as a costume**: since 2026-12-30 (merge `fabc7b9`); no rules to deploy. On the live site
   the session saw, without signing in, the sign-in wall with Erg chosen on the device: the heading
   in capitals in Julius Sans One with its file loaded, the sun, no sideways scroll; and the same
-  wall in Verdetto as it was. Not seen there: any page behind the sign-in — the owner's to look
-  at: choose Erg, reload, and see the verdict in capitals.
+  wall in Verdetto as it was. The pages behind the sign-in the owner looked at himself, with
+  Fucina's: «tutto ok» (2026-12-31).
 - **Fucina**: since 2026-12-30 (merge `98e500c`); no rules to deploy. On the live site the
   session saw, without signing in, the sign-in wall with Fucina chosen on the device, in the dark:
   `data-world="fucina"` on the page, the heading in Saira with Saira and Saira Condensed loaded,
   «Entra» as a plate with two corners cut, the grid of dots, the browser's colour `#0a0f13`. Not
   seen there: the light mode, a browser other than Chromium, and any page behind the sign-in,
-  the public demo account's included: the session did not sign in. The owner's to look at, as
-  that account or his own:
-  choose Fucina, reload, press Tab into the header (the ring is gold) and, as the demo account,
-  see that the words of the read-only band are clear of the plate.
+  the public demo account's included: the session did not sign in. The owner looked at Fucina
+  there himself, with Erg: «tutto ok» (2026-12-31).
 
 ## Known limits
 
