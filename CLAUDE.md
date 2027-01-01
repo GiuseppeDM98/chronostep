@@ -20,16 +20,18 @@ and a Monday, in the four worlds, light and dark.
 
 - **What is late and what is due today did not change**: the calendar decides it. The contract, the
   two phrases and the traps: [doc/guide/giorni.md](./doc/guide/giorni.md).
-- **Oggi** lists from the oldest deadline, counts and offers the late or due things that do not fit in five rows, and «Il resto» never
-  holds one; its rows stack up to 1023px, the phrase being longer. In **Insights** the two breakdowns that
-  look at the whole history say so beside their heading.
-- **Production**: the merge into `main` publishes it; nothing else to deploy.
-- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). What was
-  recorded with it still counts (AGENTS.md, «Data model»). Until
+- **Oggi** lists from the oldest deadline, counts and offers the late or due things that do not fit
+  in five rows, and «Il resto» never holds one; its rows stack up to 1023px, the phrase being
+  longer. In **Insights** the two breakdowns that look at the whole history say so beside their
+  heading.
+- **In production since 2027-01-01** (merge `930bb86`; no rules to deploy), on the owner's «ok fino
+  a main». Seen on the live site without signing in.
+- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). Until
   `doc/spec/compagno/08-worked-days.md` no manual control records minutes, only Cattura does, so
   Insights can say that a month does not keep pace for this reason alone.
-- **The owner's, behind the sign-in on the live site**: the pages without the timer, Parsec, the long
-  words, the form dialogs, and his first use of Cattura in production.
+- **The owner's, behind the sign-in on the live site**: Oggi and Insights as they are now, the pages
+  without the timer, Parsec, the long words, the form dialogs, and his first use of Cattura in
+  production.
 - **Next**: the series `doc/spec/compagno/` — thirteen specs left, one session each, in the order
   of its index. The next step is `/implementa doc/spec/compagno/07-facts.md`.
 
