@@ -58,7 +58,7 @@
   --bad: oklch(0.515 0.178 26);
   --bad-field: oklch(0.949 0.032 26);
 
-  /* Inverted surface, used by the primary action and the running-timer bar. */
+  /* Inverted surface, used by the primary action and the selected mode. */
   --inverse-ground: oklch(0.22 0.014 260);
   --inverse-ink: oklch(0.975 0.003 260);
 
@@ -397,8 +397,8 @@
 
 /*
  * The controls of a row sit in boxes of a fixed width, sized for the default world's labels.
- * At full tracking «Avvia» runs past its box, and «Modifica» slides under it when the row shows
- * its controls: a label that is a button in a row takes half the tracking, and fits.
+ * At full tracking «Modifica» and «Elimina» run past theirs, and the first slides under the status
+ * menu: a label that is a button in a row takes half the tracking, and fits.
  */
 [data-world="erg"] [data-cs="rows"] button:where(.cs-label) { letter-spacing: 0.12em; }
 
@@ -963,8 +963,8 @@
   /*
    * The app's own words stay whole: with `anywhere` a narrow column would rather cut «Elimina»
    * or «VOCI» in two than keep its width. `button`, not `.cs-control`: that class is also on
-   * the line over a verdict, which holds a task's title and its tags. A button that quotes the
-   * person's words (a step's title in «Avvia su…») asks for the break itself, with the class;
+   * the line over a verdict, which holds a task's title and its tags. A button or a label that
+   * holds the person's words (a tag, in Insights) asks for the break itself, with the class;
    * a figure in a verdict may be a tag (the date in the line over it is taken too: it has a
    * space to break at, and its row wraps).
    */

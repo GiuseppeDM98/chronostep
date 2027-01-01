@@ -15,7 +15,7 @@
  * The proposal is never written on arrival. Everything comes back ticked, so when nothing is asked
  * the path is still two clicks, but the button that commits it says what it is about to do first. That matters
  * most for the work-log notes: a duration written here is counted in the monthly report exactly
- * like a session somebody timed.
+ * like any other.
  */
 "use client";
 

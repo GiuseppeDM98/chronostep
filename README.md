@@ -25,8 +25,8 @@ attention, red if you are behind. A figure that appears in the paragraph is neve
 tile somewhere else.
 
 Verdicts are computed by rules over the data, not written by hand, and they **must be able to
-deliver bad news**: if you have a timer running but three things overdue, the headline is about the
-three overdue things. Where the data is too thin for a judgement, the page says so instead of
+deliver bad news**: if you have logged two hours today but three things are overdue, the headline is
+about the three overdue things. Where the data is too thin for a judgement, the page says so instead of
 inventing one.
 
 ---
@@ -38,13 +38,6 @@ inventing one.
   list without the empty one looking broken.
 - **Time attaches to the step, not just to the task.** The summary does not only say "19h on this
   job", it says which piece of the job those hours went into.
-- **A global timer.** It starts from a row of the tree and stops from any page, because the
-  running-session bar is always on screen — even after you delete the task it was running on.
-
-![Running session](doc/screenshots/sessione-in-corso.png)
-
-  With a session open the verdict changes on its own: *"Sei già in pista."* ("you are already
-  moving").
 - **Timeline, Report, Insights.** A chronological log, a per-task summary, and a heatmap of the
   month that agrees with the monthly totals — because they use the same buckets. Clicking a priority
   or a tag opens the detail of what sits underneath, and the filtered view can be linked to.
@@ -119,8 +112,8 @@ it did not move that boundary.
 
 ```bash
 npm test              # everything
-npm run test:rules    # 58 checks on the rules, in the emulator
-npm run test:dates    # 15 checks × 4 timezones
+npm run test:rules    # 57 checks on the rules, in the emulator
+npm run test:dates    # 14 checks × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
@@ -211,7 +204,7 @@ chronostep/
 │   │   ├── layout.tsx          # fonts, theme before paint, the direction contract
 │   │   └── globals.css         # OKLCH tokens of every theme, light and dark
 │   ├── components/
-│   │   ├── AppShell.tsx        # navigation + the running session
+│   │   ├── AppShell.tsx        # navigation, sign-in wall, read-only band
 │   │   ├── Verdict.tsx         # the verdict block
 │   │   ├── AccountBoundary.tsx # a new screen for each account that signs in
 │   │   ├── WorldPicker.tsx     # the choice of a theme
@@ -220,7 +213,7 @@ chronostep/
 │   │   ├── controls.tsx        # labelled fields, buttons with state
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   └── CaptureReview.tsx   # the proposal, before it becomes data
-│   ├── hooks/                  # auth, store, timer, theme, settings, clock, AI access
+│   ├── hooks/                  # auth, store, theme, settings, clock, AI access
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
 │       ├── dates.ts            # the two species of date
@@ -230,7 +223,7 @@ chronostep/
 │       ├── aiReply.ts          # reading Claude's answer, naming its refusals
 │       ├── aiInterview.ts      # questions before a proposal, and their answers
 │       ├── aiAccess.ts         # "no" versus "could not ask"
-│       ├── readLedger.ts       # which read of the archive wins; a session's one log
+│       ├── readLedger.ts       # which read of the archive wins
 │       ├── formState.ts        # whether a form still holds what its dialog opened with
 │       ├── lostSaves.ts        # saves that failed after their dialog was gone
 │       ├── worlds.ts           # the themes and the script that applies one before paint

@@ -13,7 +13,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emptyLedger, sessionLogId, settleRead } from "../src/lib/readLedger.ts";
+import { emptyLedger, settleRead } from "../src/lib/readLedger.ts";
 import { sameFields } from "../src/lib/formState.ts";
 import { createLostSaves, describeLostSave, lostSaveLabel, lostSavesOf } from "../src/lib/lostSaves.ts";
 import {
@@ -1284,9 +1284,8 @@ check("fra più letture dell'archivio, la più nuova decide l'errore e nessuna p
 check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettura chiede al server", () => {
   const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
   const writes = store.slice(store.indexOf("  const createTask = useCallback"), store.indexOf("  const applyCapturePlan = useCallback"));
-  // Nine wait for it; a stopped session does not, so that its caller can end the session at once.
-  assert.equal(writes.match(/await rereadAfterWrite\(\);/g)?.length, 9);
-  assert.ok(writes.includes("const reread = rereadAfterWrite();\n      if (!session) await reread;"));
+  // Every one of them waits for it, or the screen it closes onto shows the data from before.
+  assert.equal(writes.match(/await rereadAfterWrite\(\);/g)?.length, 10);
   // What follows a saved step cannot fail the save.
   const step = writes.slice(writes.indexOf('await updateDoc(doc(db, "steps", id), data);'));
   assert.ok(before(step, "try {\n        const currentStep = await readStepMetadata(id);", "} catch {"));
@@ -1307,126 +1306,31 @@ check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettu
   assert.ok(!store.includes("getDocs(") && !store.includes("  getDocs,\n"));
   assert.ok(!store.includes("getDoc(") && !store.includes("  getDoc,\n"));
   assert.equal(store.match(/getDocFromServer\(/g)?.length, 3);
-  assert.equal(store.match(/getDocsFromServer\(/g)?.length, 10);
+  assert.equal(store.match(/getDocsFromServer\(/g)?.length, 9);
 });
 
-check("una sessione fermata si salva una volta sola, e solo lei viene chiusa", () => {
-  const id = sessionLogId("uid-a", "2026-12-25T09:30:00.000Z");
-  assert.equal(id, sessionLogId("uid-a", "2026-12-25T09:30:00.000Z"));
-  assert.notEqual(id, sessionLogId("uid-a", "2026-12-25T09:31:00.000Z"));
-  assert.notEqual(id, sessionLogId("uid-b", "2026-12-25T09:30:00.000Z"));
-  assert.match(id, /^session_uid-a_[0-9A-Za-z]+$/);
-  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
-  assert.ok(store.includes('? setDoc(doc(db, "workLogs", sessionLogId(uid, session.startedAt)), data)'));
-  const timer = readFileSync(new URL("../src/hooks/useTimer.tsx", import.meta.url), "utf8");
-  const clear = timer.slice(timer.indexOf("const clearTimer = useCallback"), timer.indexOf("const beginStop"));
-  assert.ok(clear.includes('if (current.status !== "running" || current.startedAt !== only.startedAt) return current;'));
-  assert.ok(clear.includes('if (stored.status !== "running" || stored.startedAt === only.startedAt) {'));
-  // A session is shown only to its own account, decided in the render.
-  assert.ok(timer.includes('storedState.status === "running" && storedState.userId !== user?.uid'));
-  // The save in progress lives above the pages, and an older save ending late does not end it.
-  assert.ok(timer.includes("setSaving((current) => (current?.startedAt === startedAt ? null : current));"));
-  const bar = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-  // Written first, cleared after, and cleared only if written.
-  const stop = bar.slice(bar.indexOf("const handleStop"), bar.indexOf("const discard"));
-  assert.ok(before(stop, "await createWorkLog(", "if (!error) clearTimer({ startedAt: session.startedAt });"));
-  assert.ok(before(stop, "if (!error) clearTimer({ startedAt: session.startedAt });", "endStop(session.startedAt, error);"));
-  assert.equal(stop.match(/clearTimer\(/g)?.length, 1);
-  // A refused stop reads the archive again: the task may be gone and this tab not know it.
-  // Inside the catch itself: the re-read after a log that was already there is another line.
-  const refused = stop.slice(stop.indexOf("} catch (caught) {"), stop.indexOf("if (alreadySaved) void refresh();"));
-  assert.ok(stop.includes("if (alreadySaved) void refresh();") && refused.includes("void refresh();"));
-  // The stop is one instant, kept with the session: pressed again it saves the same minutes.
-  assert.ok(before(stop, "beginStop({ startedAt: session.startedAt, stoppedAt: session.stoppedAt });", "await createWorkLog("));
-  assert.ok(timer.includes("const stoppedAt = timerState.stoppedAt ? new Date(timerState.stoppedAt) : new Date();"));
-  assert.ok(timer.includes("markStopped(session.startedAt, session.stoppedAt);"));
-  // The instant reaches localStorage — or a reload forgets the stop — and only over the same
-  // session; it comes back from there; and nothing takes it away, a failed save least of all:
-  // the retry an hour later must not log the hour.
-  const mark = timer.slice(timer.indexOf("const markStopped"), timer.indexOf("const beginStop"));
-  assert.ok(before(mark, "const next: RunningTimer = { ...current, stoppedAt };", 'if (stored.status === "running" && stored.startedAt === startedAt) writeStoredTimer(next);'));
-  assert.ok(timer.includes("? { stoppedAt: parsed.stoppedAt }"));
-  assert.equal(timer.match(/markStopped\(/g)?.length, 1);
-  assert.ok(!/stoppedAt: undefined|delete [a-z]+\.stoppedAt/.test(timer));
-  // The clock of a stopped session stands still, and nobody is said to be working in it.
-  assert.ok(timer.includes("const until = timerState.stoppedAt ? new Date(timerState.stoppedAt).valueOf() : now;"));
-  assert.ok(timer.includes('isLive: timerState.status === "running" && !timerState.stoppedAt,'));
-  const today = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  assert.ok(today.includes('timerState.status === "running" && isLive'));
-  // A session found stopped at opening is retried once, by the first that claims it.
-  assert.ok(timer.includes('if (restored.status === "running" && restored.stoppedAt) setRetryStop(restored.startedAt);'));
-  assert.ok(bar.includes("claimRetry(startedAt);\n    void stopRef.current();"));
-  assert.ok(bar.includes("stopRef.current = handleStop;"));
-  // Retried once: claiming turns the retry off, and it waits for the session's task — claimed
-  // before the archive is read, the retry would be spent on a stop that returns at once.
-  assert.ok(timer.includes("setRetryStop((current) => (current === startedAt ? null : current));"));
-  assert.ok(bar.includes("const canRetry = startedAt !== null && retryStop === startedAt && Boolean(task) && !saving;"));
-  assert.ok(bar.includes("if (!canRetry || startedAt === null) return;"));
-  // A second save asks the server first whether the first arrived — after `beginStop`, so a
-  // double click cannot pass — and writes nothing when it did, or when it cannot ask. A write
-  // the server has not accepted is not «arrived».
-  assert.ok(before(stop, "const stoppedBefore = Boolean(timerState.stoppedAt);", "beginStop({"));
-  assert.ok(before(stop, "beginStop({", "alreadySaved = await hasSessionLog(session.startedAt)"));
-  assert.ok(before(stop, "alreadySaved = await hasSessionLog(session.startedAt)", "if (!alreadySaved) {\n        await createWorkLog("));
-  assert.ok(stop.includes("if (stoppedBefore) {\n        alreadySaved ="));
-  assert.ok(/hasSessionLog\(session\.startedAt\)\.catch\(\(\) => \{\n\s+throw new Error\(\n\s+"Non sono riuscito a controllare se la sessione era già salvata/.test(stop));
-  // Discarded while the server was being asked: nothing is written; and a log that was already
-  // there is read into this tab, or the minutes would be on no page.
-  assert.ok(before(stop, "alreadySaved = await hasSessionLog", "if (!isSession(session.startedAt)) {\n          endStop(session.startedAt, null);\n          return;"));
-  assert.ok(before(stop, "if (!isSession(session.startedAt)) {", "if (!alreadySaved) {"));
-  assert.ok(before(stop, "} catch (caught) {", "if (alreadySaved) void refresh();"));
-  assert.ok(timer.includes("latest.current = timerState;"));
-  assert.ok(timer.includes('latest.current.status === "running" && latest.current.startedAt === startedAt'));
-  assert.ok(store.includes("return found.docs.some((entry) => entry.id === id && !entry.metadata.hasPendingWrites);"));
-  // The error of an older session does not replace a newer one's.
-  assert.ok(timer.includes("current && current.startedAt > startedAt\n            ? current"));
-  // What the bar says of a stopped session is about a stopped session.
-  assert.ok(bar.includes('{stopped ? "resta fermata all\'ora dello stop." : "il tempo continua a scorrere."}'));
-  assert.ok(bar.includes('la sessione si può ${stopped ? "salvare" : "fermare"} fra un momento.'));
-  assert.ok(bar.includes("{timerState.stoppedAt && !saving && !waiting && !failure && !taskIsGone ? ("));
-  assert.ok(!timer.includes("Salvala o scartala"));
-  // The slow-save sentence counts from the save, not from the page.
-  assert.ok(bar.includes("const left = SLOW_SAVE_MS - (Date.now() - stoppingSince);"));
-  assert.ok(bar.includes("const [lookedAgainFor, setLookedAgainFor] = useState(lookedAgain.startedAt);"));
-  assert.ok(bar.includes("lookedAgain.startedAt = startedAt;"));
-  // Deleting a task ends its session after the delete, not before.
+check("una voce scritta a mano nasce nota, e correggerne una vecchia non tocca il suo tipo", () => {
   const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
-  // On the task page a stopped session is still «here» for the delete, and is not «working».
-  assert.ok(page.includes('const isTimerHere = timerState.status === "running" && timerState.taskId === id;'));
-  assert.ok(page.includes("const isWorkingHere = isTimerHere && isLive;"));
-  assert.ok(page.includes("running: isWorkingHere ?"));
-  assert.ok(page.includes("const isTimerStep = isWorkingHere && runningStepId === step.id;"));
-  assert.ok(page.includes('{isWorkingHere ? "in corso" : "fermata e non ancora salvata"}'));
-  const del = page.slice(page.indexOf("const handleTaskDelete"), page.indexOf("// ── Render"));
-  assert.ok(before(del, "() => deleteTask(task.id),", "if (deleted && session) clearTimer(session);"));
-  assert.equal(del.match(/clearTimer\(/g)?.length, 1);
-  assert.ok(bar.includes("{ startedAt: session.startedAt },\n        );"));
-  assert.ok(bar.includes("onClick={() => clearTimer({ startedAt: timerState.startedAt })}"));
-  assert.ok(!bar.includes("onClick={clearTimer}"));
-  // The save in progress and its error are the timer's, not the bar's own.
-  assert.ok(bar.includes("const saving = startedAt !== null && stopping === startedAt;"));
-  assert.ok(bar.includes("const failure = stopError && stopError.startedAt === startedAt ? stopError : null;"));
-  assert.ok(!/useState<string \| null>\(null\);\n[^\n]*warning/.test(bar) && !bar.includes("setWarning"));
-});
-
-check("la barra ferma una sessione solo quando conosce il suo task, e la scarta solo dopo aver riletto", () => {
-  const bar = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-  assert.ok(bar.includes("const archiveIsRead = isHydrated && !loadError;"));
-  assert.ok(bar.includes("const missing = startedAt !== null && archiveIsRead && !task;"));
-  assert.ok(bar.includes("const taskIsGone = missing && lookedAgainFor === timerState.startedAt;"));
-  assert.ok(bar.includes("const waiting = !task && !taskIsGone;"));
-  assert.ok(bar.includes("disabled={saving || waiting}"));
-  assert.ok(bar.includes("tags: task.tags ?? [],"));
-  assert.ok(!bar.includes("task?.tags"));
-  assert.ok(!bar.includes("taskIsGone = tasks.length"));
-  // The clock sentence says «scarta»: the control is there when it is shown.
-  assert.ok(bar.includes("{(failure && !saving) || (saving && slow) ? discard : null}"));
-  assert.ok(bar.includes('{saving ? "Salvo…" : stopped ? "Salva la sessione" : "Ferma e registra"}'));
-  assert.ok(bar.includes("endStop(timerState.startedAt, preview.error, { discard: true });"));
-  // «Gone» is said only after the archive has been read once more.
-  const again = bar.slice(bar.indexOf("if (!missing || lookedAgainFor === startedAt) return;"), bar.indexOf("// With no connection"));
-  assert.ok(before(again, "void refresh().finally(() => {", "if (active) setLookedAgainFor(startedAt);"));
-  assert.ok(bar.includes("{failure && !taskIsGone && !(waiting && missing) ? ("));
+  const handler = page.slice(page.indexOf("const handleLogSave"), page.indexOf("const handleTaskDelete"));
+  // The object a call is given, to its own closing brace: one spread inside it must not end it early.
+  const argument = (call: string) => {
+    const from = handler.indexOf(call);
+    assert.ok(from >= 0, call);
+    let depth = 0;
+    for (let index = handler.indexOf("{", from); index < handler.length; index += 1) {
+      if (handler[index] === "{") depth += 1;
+      else if (handler[index] === "}" && (depth -= 1) === 0) return handler.slice(from, index + 1);
+    }
+    throw new Error(`${call}: non trovo la fine`);
+  };
+  // Old entries count as pairs, a `start` with the next `stop` of its step: a `stop` with no
+  // duration saved again as a `note` would take the minutes of its pair out of every total.
+  assert.ok(!/\btype\b/.test(argument("updateWorkLog(logId, {")));
+  // For the same reason an entry that counts only in its pair keeps its step, in the write too.
+  assert.ok(argument("updateWorkLog(logId, {").includes("...(isLogStepFixed ? {} : { stepId: logForm.stepId || null }),"));
+  assert.ok(page.includes("disabled={isLogStepFixed}"));
+  assert.match(argument("createWorkLog({"), /^\s*type: "note",$/m);
+  assert.ok(!page.includes("logForm.type"));
 });
 
 check("una pagina che non c'è più non manda altrove chi guarda adesso", () => {

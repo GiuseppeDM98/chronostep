@@ -34,7 +34,6 @@ import {
 import { useAsyncAction } from "../../../hooks/useAsyncAction";
 import { useNow } from "../../../hooks/useNow";
 import { useTaskStore } from "../../../hooks/useTaskStore";
-import { useTimer } from "../../../hooks/useTimer";
 import {
   formatDueDate,
   formatInstantTime,
@@ -42,23 +41,18 @@ import {
   instantDayKey,
   todayKey,
 } from "../../../lib/dates";
-import { buildTaskActivity } from "../../../lib/insights";
+import { buildTaskActivity, isBoundToItsStep } from "../../../lib/insights";
 import { sameFields } from "../../../lib/formState";
 import { lostSaveLabel } from "../../../lib/lostSaves";
 import { useFormDialogSave } from "../../../hooks/useFormDialogSave";
 import { readTask } from "../../../lib/verdicts";
-import type { Step, StepStatus, Task, TaskStatus, WorkLogType } from "../../../lib/types";
+import type { Step, StepStatus, Task, TaskStatus } from "../../../lib/types";
 
 type StepNode = Step & { children: StepNode[] };
 type FlatStep = { step: Step; depth: number; numbering: string };
 
 const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done", "blocked"];
 const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done"];
-const WORKLOG_TYPES: Array<{ value: WorkLogType; label: string }> = [
-  { value: "note", label: "Nota" },
-  { value: "start", label: "Inizio" },
-  { value: "stop", label: "Fine" },
-];
 const PRIORITIES: Array<{ value: NonNullable<Task["priority"]>; label: string }> = [
   { value: "high", label: "Alta" },
   { value: "medium", label: "Media" },
@@ -116,7 +110,6 @@ const emptyStepForm = {
 };
 
 const emptyLogForm = {
-  type: "note" as WorkLogType,
   message: "",
   stepId: "",
   tags: "",
@@ -145,7 +138,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     deleteWorkLog,
     refresh,
   } = useTaskStore();
-  const { timerState, isLive, elapsedMinutes, startTimer, clearTimer } = useTimer();
 
   const task = tasks.find((candidate) => candidate.id === id);
   const taskSteps = useMemo(() => steps.filter((step) => step.taskId === id), [steps, id]);
@@ -176,7 +168,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const [pendingStepDelete, setPendingStepDelete] = useState<Step | null>(null);
   const [pendingLogDelete, setPendingLogDelete] = useState<string | null>(null);
   const [isTaskDeleteOpen, setIsTaskDeleteOpen] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
 
   const saveTask = useAsyncAction();
   const saveStep = useAsyncAction();
@@ -213,14 +204,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   const { taskActivity, logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
 
-  // Two questions, two names. `isTimerHere`: is there a session on this task — it decides what
-  // deleting the task takes with it and whether another can start. `isWorkingHere`: is somebody
-  // working in it now — a session stopped and waiting to be saved is here, and is not that.
-  const isTimerHere = timerState.status === "running" && timerState.taskId === id;
-  const isWorkingHere = isTimerHere && isLive;
-  const runningStepId = timerState.status === "running" ? timerState.stepId : undefined;
-  const runningStepTitle = timerState.status === "running" ? timerState.stepTitle : undefined;
-
   const reading = useMemo(
     () =>
       task
@@ -228,17 +211,19 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             task,
             steps: taskSteps,
             workLogs: taskLogs,
-            running: isWorkingHere ? { stepTitle: runningStepTitle, elapsedMinutes } : undefined,
             now,
           })
         : null,
-    [task, taskSteps, taskLogs, isWorkingHere, runningStepTitle, elapsedMinutes, now],
+    [task, taskSteps, taskLogs, now],
   );
 
   const orderedLogs = useMemo(
     () => [...taskLogs].sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     [taskLogs],
   );
+
+  // The entry open in the dialog keeps its step when its minutes depend on it.
+  const isLogStepFixed = taskLogs.some((log) => log.id === logDialog?.logId && isBoundToItsStep(log));
 
   const forbiddenParents = useMemo(
     () => (stepDialog?.stepId ? descendantsOf(tree, stepDialog.stepId) : new Set<string>()),
@@ -397,9 +382,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       const saved = await logSave.save(
         () =>
           updateWorkLog(logId, {
-            type: logForm.type,
             message: logForm.message.trim() || null,
-            stepId: logForm.stepId || null,
+            ...(isLogStepFixed ? {} : { stepId: logForm.stepId || null }),
             tags,
           }),
         "Non sono riuscito a salvare la voce.",
@@ -417,7 +401,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           stepId: logForm.stepId || undefined,
           message: logForm.message.trim(),
           tags,
-          type: logForm.type,
+          type: "note",
           timestamp: new Date().toISOString(),
         }),
       "Non sono riuscito a registrare la voce.",
@@ -426,30 +410,12 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     if (created) closeLogDialog();
   };
 
-  const handleStart = (step?: Step) => {
-    if (!task) return;
-    setStartError(null);
-    const result = startTimer({
-      taskId: task.id,
-      taskTitle: task.title,
-      stepId: step?.id,
-      stepTitle: step?.title,
-    });
-    if (result.ok === false) setStartError(result.error);
-  };
-
   const handleTaskDelete = async () => {
     if (!task) return;
-    // The session on this task goes with it, and only once the task is gone: cleared first, a
-    // delete that then failed — with no connection it fails at once — left the task and took the
-    // minutes. Which session is read now, so that one started later is not the one that ends.
-    const session =
-      isTimerHere && timerState.status === "running" ? { startedAt: timerState.startedAt } : null;
     const deleted = await removeTask.run(
       () => deleteTask(task.id),
       "Non sono riuscito a eliminare il task.",
     );
-    if (deleted && session) clearTimer(session);
     // Not from a page that has been left meanwhile: the delete may end after the owner has moved
     // on, or after another account has taken the tab.
     if (deleted && removeTask.isMounted()) router.push("/tasks");
@@ -529,16 +495,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             would be worse — they cannot work.
           */}
           <div className="flex flex-wrap items-center gap-3">
-            {!isReadOnly && !isTimerHere ? (
-              <Button
-                variant="primary"
-                // It quotes a step's title, which may be one long word.
-                className="[overflow-wrap:anywhere]"
-                onClick={() => handleStart(reading.nextStep)}
-              >
-                {reading.nextStep ? `Avvia su «${reading.nextStep.title}»` : "Avvia una sessione"}
-              </Button>
-            ) : null}
             {!isReadOnly ? (
               <>
                 <Button onClick={openTaskDialog}>Modifica</Button>
@@ -549,13 +505,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             ) : null}
           </div>
         </Verdict>
-
-        {startError ? (
-          <div className="mt-6">
-            <ErrorNote>{startError}</ErrorNote>
-          </div>
-        ) : null}
-
 
         {task.description ? (
           <p className="mt-8 max-w-measure font-prose text-prose text-ink-muted">
@@ -611,15 +560,16 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
             {taskSteps.length === 0 ? (
               <p className="mt-6 max-w-measure font-prose text-base text-ink-muted">
-                Non ci sono step, e va benissimo così: un task può restare una riga sola. Aggiungine
-                uno quando ti accorgi che il lavoro si divide in pezzi.
+                Non ci sono step, e va benissimo così: un task può restare una riga sola.
+                {isReadOnly
+                  ? null
+                  : " Aggiungine uno quando ti accorgi che il lavoro si divide in pezzi."}
               </p>
             ) : visibleSteps.length === 0 ? (
               <p className="mt-6 font-prose text-base text-ink-muted">Nessuno step in questo stato.</p>
             ) : (
               <ul data-cs="rows" className="mt-1">
                 {visibleSteps.map(({ step, depth, numbering, dimmed }) => {
-                  const isTimerStep = isWorkingHere && runningStepId === step.id;
                   return (
                     <li
                       key={step.id}
@@ -634,14 +584,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                       </span>
 
                       {/*
-                        `basis-24`: where the cluster would leave the title less than 6rem (two
-                        columns from 1024px: every row up to about 1038px, a nested one up to
-                        about 1083, one two levels down up to about 1127, deeper ones always;
-                        and a step four levels down just above 640px), the cluster goes to a
-                        line of its own, starting at the row's indent as on a phone, and the
-                        title has the rest of the row. Decided by the owner on 2026-12-31. `basis-40` sent
-                        every row's cluster down at every desktop width: two columns never leave
-                        a title 10rem.
+                        `basis-24`: where the cluster would leave the title less than 6rem it goes to
+                        a line of its own, starting at the row's indent as on a phone, and the title
+                        has the rest of the row. In two columns that is a step nested three levels or
+                        more: three down up to about 1060px, four up to about 1105, five up to about
+                        1150, six or more always; in one column only a step seven levels down or
+                        more, just above 640px. Decided by the owner on 2026-12-31. `basis-40`
+                        sent every row's cluster down at every desktop width, when the cluster held
+                        one control more: two columns never left a title 10rem.
                       */}
                       <span className="min-w-0 flex-1 basis-24">
                         <span
@@ -657,23 +607,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           </span>
                         ) : null}
                         {/*
-                          The running badge and the due date live in the title column. Between the
-                          title and the select they were variable-width, so the select started at a
-                          different x on almost every row and the tree read as two columns.
+                          The due date lives in the title column. Between the title and the select its
+                          width varied, so the select started at a different x on almost every row
+                          and the tree read as two columns.
                         */}
-                        {isTimerStep || step.dueDate ? (
-                          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-3">
-                            {isTimerStep ? (
-                              <span className="cs-label text-good">
-                                in corso
-                              </span>
-                            ) : null}
-                            {step.dueDate ? (
-                              <span data-numeric className="font-mono text-tiny text-ink-muted">
-                                scade{" "}
-                                {formatDueDate(step.dueDate, { day: "numeric", month: "short" })}
-                              </span>
-                            ) : null}
+                        {step.dueDate ? (
+                          <span data-numeric className="mt-0.5 block font-mono text-tiny text-ink-muted">
+                            scade{" "}
+                            {formatDueDate(step.dueDate, { day: "numeric", month: "short" })}
                           </span>
                         ) : null}
                       </span>
@@ -683,9 +624,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         edge (but where the title's base sends the cluster down: see above). Below
                         640px the cluster takes a line of its own, starting at the row's
                         indent, and «Modifica», «Elimina» keep their own width and may go to a
-                        second line. With the three boxes fixed the cluster was 344px: wider than a
-                        phone leaves a step, so the page scrolled sideways, and from about 456px,
-                        where it fitted beside the title, it left that title next to nothing.
+                        second line: fixed there too, the boxes take 284px, more than a phone
+                        leaves beside a title or, at 360px, under a step two levels down.
                       */}
                       <span className="flex w-full shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:w-auto sm:flex-nowrap">
                         <label htmlFor={`stato-${step.id}`} className="sr-only">
@@ -711,22 +651,10 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           ))}
                         </select>
 
-                        <span className="w-12 shrink-0">
-                          {!isReadOnly && !isTimerHere && step.status !== "done" ? (
-                            <button
-                              type="button"
-                              onClick={() => handleStart(step)}
-                              className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
-                            >
-                              Avvia
-                            </button>
-                          ) : null}
-                        </span>
-
                         {/*
-                          Editing and deleting are rare next to changing a status or starting a
-                          session; leaving all four permanently visible put thirty-two controls on a
-                          tree of eight rows. They stay reachable by keyboard through focus-within.
+                          Editing and deleting are rare next to changing a status, and left always
+                          visible they filled a tree of eight rows with controls. They stay
+                          reachable by keyboard through focus-within.
                           Below 640px they are always shown, as «Elimina» is in the task list: a
                           touch screen has no hover to show them, and where they go to a line of
                           their own that line would stand empty.
@@ -795,8 +723,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
             {orderedLogs.length === 0 ? (
               <p className="mt-6 max-w-measure font-prose text-base text-ink-muted">
-                Ancora niente. Avvia una sessione dallo step su cui stai lavorando, oppure annota a
-                mano cosa hai fatto.
+                {isReadOnly
+                  ? "Ancora niente."
+                  : "Ancora niente. Con «Aggiungi» annoti che cosa hai fatto."}
               </p>
             ) : (
               <ol data-cs="rows" className="mt-1">
@@ -838,7 +767,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                             type="button"
                             onClick={() => {
                               const opened = {
-                                type: log.type,
                                 message: log.message ?? "",
                                 stepId: log.stepId ?? "",
                                 tags: log.tags.join(", "),
@@ -1149,41 +1077,31 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                   />
                 )}
               </Field>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Tipo">
-                  {(props) => (
-                    <Select
-                      {...props}
-                      value={logForm.type}
-                      onChange={(event) =>
-                        setLogForm({ ...logForm, type: event.target.value as WorkLogType })
-                      }
-                    >
-                      {WORKLOG_TYPES.map((type) => (
-                        <option key={type.value} value={type.value}>
-                          {type.label}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field label="Step">
-                  {(props) => (
-                    <Select
-                      {...props}
-                      value={logForm.stepId}
-                      onChange={(event) => setLogForm({ ...logForm, stepId: event.target.value })}
-                    >
-                      <option value="">Nessuno</option>
-                      {flatSteps.map(({ step, numbering }) => (
-                        <option key={step.id} value={step.id}>
-                          {numbering} · {step.title}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-              </div>
+              <Field
+                label="Step"
+                hint={
+                  isLogStepFixed
+                    ? "Questa è una vecchia voce di inizio o di fine: conta solo insieme all'altra, sullo stesso step. Spostandola, i minuti potrebbero andare persi."
+                    : undefined
+                }
+              >
+                {(props) => (
+                  <Select
+                    {...props}
+                    disabled={isLogStepFixed}
+                    className="disabled:opacity-60"
+                    value={logForm.stepId}
+                    onChange={(event) => setLogForm({ ...logForm, stepId: event.target.value })}
+                  >
+                    <option value="">Nessuno</option>
+                    {flatSteps.map(({ step, numbering }) => (
+                      <option key={step.id} value={step.id}>
+                        {numbering} · {step.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
               <Field label="Tag" hint="Separati da virgola.">
                 {(props) => (
                   <TextInput
@@ -1312,12 +1230,6 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             </span>
             .
           </p>
-          {isTimerHere ? (
-            <p className="mt-3 font-prose text-base text-warn">
-              C&apos;è una sessione {isWorkingHere ? "in corso" : "fermata e non ancora salvata"} su
-              questo task: verrà scartata senza essere registrata.
-            </p>
-          ) : null}
         </Dialog>
       </main>
     </AppShell>

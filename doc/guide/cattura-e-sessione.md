@@ -1,4 +1,4 @@
-# Cattura and the running session: what was learned
+# Cattura and the store: what was learned
 
 Moved here from CLAUDE.md on 2026-12-30: the behaviour settled on 2026-12-25 and what was left
 open then. The decisions the code leans on are in CLAUDE.md, «Load-bearing decisions»; the
@@ -44,28 +44,8 @@ declared limits in its «Known risks and gaps».
   the owner went elsewhere and came back, or another account had the tab — says so, holds
   «Leggi le note» and shows the outcome when it ends.
 
-## The running session and the store
+## The store
 
-- **The session bar** (`RunningSessionBar` in `AppShell.tsx`, `useTimer`). A stop is offered only
-  when the archive has been read and the session's task is in it — before, it saved the session
-  without the task's tags; the save in progress and its error live in the timer provider, because
-  the bar is mounted again with every page; a stop is one fact — its instant is stored with the
-  session (`stoppedAt`) and its log has an id made from the session (`sessionLogId`), so saved
-  again, after a reload or the morning after, it writes the same minutes into the same document,
-  and before a second save the server is asked whether the first arrived (`hasSessionLog`): if
-  it did, nothing is written again, and if it cannot be asked, nothing is written either; between the
-  stop and its save the session is *stopped, not yet saved* — the clock stands still, the button
-  reads «Salva la sessione», Oggi and the task page no longer say you are working (`isLive`),
-  and a save that fails leaves it so, with «Scarta sessione» beside it — offered also after
-  twenty seconds of a save that is still waiting; a session found stopped
-  when the app is opened is saved again without being asked, once; the session ends as soon as
-  the log is written, without waiting for the re-read; `clearTimer` is told which session it
-  ends; a save that fails reads the archive again, and a session whose task is gone can always
-  be discarded, after one more read, also when that task was the only one or was deleted from
-  another device; deleting a task ends its session after the delete, not before; after twenty
-  seconds on «Salvo…» the bar says the save is not confirmed yet and may be waiting for the
-  connection; and a session is
-  shown only to its own account.
 - **The store** (`useTaskStore`). Every read asks the server (`getDocsFromServer`,
   `getDocFromServer`): the cache answers a read it cannot make with nothing, and nothing looked
   like an empty account. The re-read after a write no longer fails the write — it is tried twice
@@ -90,5 +70,4 @@ declared limits in its «Known risks and gaps».
   capture with questions takes two of the thirty hourly calls; a step's date, which Cattura now
   sets, is shown only by Oggi and the task page; with no connection the app shows an error and
   «Riprova» rather than the last data it had.
-- **Not heard of yet**: the owner's first use in production of Cattura on notes of his own, and his
-  first stop of a session there.
+- **Not heard of yet**: the owner's first use in production of Cattura on notes of his own.

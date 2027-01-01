@@ -15,9 +15,9 @@
  *    rather than being defended against at each call site. `normalizeDayKey` still accepts the old
  *    shape, so documents written by the previous build keep reading correctly.
  *
- * 2. INSTANTS (`WorkLog.timestamp`) are moments in time: when a session stopped. The day a user
- *    files an instant under is their LOCAL day — a log written at 23:30 in Rome belongs to that
- *    evening, not to the next morning in UTC.
+ * 2. INSTANTS (`WorkLog.timestamp`) are moments in time: when an entry was written, or local
+ *    noon of the day a Cattura note names. The day a user files an instant under is their LOCAL
+ *    day — a log written at 23:30 in Rome belongs to that evening, not to the next morning in UTC.
  *
  * Mixing the two is what made the Insights heatmap (UTC days) disagree with the monthly trends
  * (local months), and what filed a late-evening work log under a date heading that contradicted
@@ -119,10 +119,6 @@ export const formatDayKey = (dayKey: DayKey, options?: DateStyleOptions): string
 export const formatDueDate = (iso?: string, options?: DateStyleOptions): string =>
   iso ? formatDayKey(dueDateKey(iso), options) : "—";
 
-/** Format an instant's date part in the viewer's timezone. */
-export const formatInstantDate = (iso: string, options?: DateStyleOptions): string =>
-  new Date(iso).toLocaleDateString(undefined, options);
-
 /** Format an instant's clock time in the viewer's timezone. */
 export const formatInstantTime = (iso: string, options?: DateStyleOptions): string =>
   new Date(iso).toLocaleTimeString(undefined, options ?? { hour: "2-digit", minute: "2-digit" });
@@ -148,13 +144,4 @@ export const formatMinutes = (totalMinutes: number): string => {
   if (hours > 0 && minutes > 0) return `${hours}h ${minutes}m`;
   if (hours > 0) return `${hours}h`;
   return `${minutes}m`;
-};
-
-/** Elapsed seconds as `HH:MM:SS`, for the live timer readout. */
-export const formatElapsed = (totalSeconds: number): string => {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  const seconds = safe % 60;
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 };

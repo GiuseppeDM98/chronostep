@@ -48,14 +48,3 @@ export const settleRead = (ledger: ReadLedger, sequence: number, succeeded: bool
     setError: false,
   };
 };
-
-/**
- * The id of the work log a stopped session is saved under.
- *
- * Derived from the session rather than generated, so that saving the same session twice — a second
- * tab, a reload during «Salvo…», a retry after a save that had in fact gone through — writes one
- * document instead of logging the minutes twice. That the second save carries the same minutes
- * as the first is not this id's doing: it is `stoppedAt`, kept with the session in `useTimer`.
- */
-export const sessionLogId = (uid: string, startedAt: string): string =>
-  `session_${uid}_${startedAt.replace(/[^0-9A-Za-z]/g, "")}`;

@@ -88,10 +88,10 @@ export type CaptureAdditionDraft = {
 /**
  * A work-log entry.
  *
- * Always a `note`, never a `start` or a `stop`. A start/stop pair is the record of a timer that
- * actually ran; inventing one would put minutes into the report that nobody ever measured. A note
- * carrying an explicit `durationMinutes` says "I worked this long", which is a claim the user makes
- * and confirms — and `buildTaskActivity` counts it exactly like any other duration, which is why
+ * Always a `note`, never a `start` or a `stop`: those are old entries, made by hand or by the timer
+ * the app once had, and nothing in the app writes them any more. A note carrying
+ * an explicit `durationMinutes` says "I worked this long", which is a claim the user makes and
+ * confirms — and `buildTaskActivity` counts it exactly like any other duration, which is why
  * the review screen never writes one without showing it first.
  *
  * It hangs off exactly one of two things: `taskId`, a task that already exists, or `taskRef`, a

@@ -30,7 +30,7 @@ opening the app it takes seconds to see what deserves attention now.
 
 The mechanism a task manager does not have and a time tracker does not either: **time attaches to
 the step, not only to the task**. A task breaks down into nested steps with ordering and
-reparenting; the timer points at one specific step; the work log keeps the note of what was done. It
+reparenting; the work log keeps the note of what was done. It
 follows that the monthly report does not only say "8 hours on this job" but which piece of the job
 they went into, with the note of why right beside it.
 
@@ -38,14 +38,13 @@ they went into, with the note of why right beside it.
 
 - Desktop. The phone is tolerated; it is not the case to optimise for.
 - Short visits repeated across the day, not one long sitting.
-- The timer is a live object that crosses pages: it can be running while something else is on
-  screen, and it must be stoppable from anywhere.
 - Intense stretches alternate with dead weeks: the interface meets thin data regularly.
 
 ## Capabilities and Constraints
 
 **Domain model.** Task → nested Steps (ordering, reparenting, auto-completion upwards) → Work log
-(`start` / `stop` / `note`, with tags and duration). Every document carries a `userId`.
+(notes, and the
+sessions of the old timer, with tags and duration). Every document carries a `userId`.
 
 **The spread of granularity is the central design constraint.** A task ranges from «ricordarmi
 di mandare quella mail» ("remind me to send that email") — no steps, no logs, a ten-minute
@@ -64,8 +63,8 @@ it is a pass from text to proposal, with at most one stop on the way: when the n
 something that would change the proposal, it asks a few questions first, once, each with ready
 answers, and every one of them can be left alone. **The proposal is not data**: it arrives fully ticked
 and editable, and becomes part of the record only when the user presses the button. That matters
-most for the minutes: a note carrying a duration weighs on the monthly report exactly like a
-timed session, and this is the last screen where it can be refused (principle 4).
+most for the minutes: a note carrying a duration weighs on the monthly report exactly like any other
+duration, and this is the last screen where it can be refused (principle 4).
 
 **Technical.**
 - Next.js App Router; every page is a client component. No server actions, and **exactly one server

@@ -32,11 +32,11 @@ verification every change goes through.
 - `src/app/layout.tsx` — fonts, the pre-paint script of `worlds.ts`, the direction contract
 - `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, the
   costume of a theme that changes more than colour, plus browser-surface theming
-- `src/components/` — `AppShell` (chrome, auth wall, read-only band, running session), `Verdict`,
+- `src/components/` — `AppShell` (chrome, auth wall, read-only band, lost saves), `Verdict`,
   `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
-- `src/hooks/` — `useAuth`, `useTaskStore`, `useTimer`, `useTheme`, `useSettings`, `useRadioGroup`,
+- `src/hooks/` — `useAuth`, `useTaskStore`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
 - `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
   `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
@@ -53,7 +53,7 @@ silently discard every "clear this field" edit. See `UpdatePayload` in `src/lib/
 
 **Never format a due date with `new Date(iso).toLocaleDateString()`.** Use `formatDueDate` from
 `src/lib/dates.ts`. Due dates are `YYYY-MM-DD` day keys; instants are a different species and get
-`formatInstantDate` / `instantDayKey`.
+`formatInstantTime` / `instantDayKey`.
 
 **Never import `@anthropic-ai/sdk` outside `src/app/api/`.** A client component that imports it
 bundles it, and takes `ANTHROPIC_API_KEY` along if it ever reads one. The route is the only place
@@ -90,17 +90,8 @@ worked it out separately.
 **Never pair work-log sessions on a filtered set.** Pair over the complete history with
 `buildTaskActivity`, then narrow with the returned `logDurations`.
 
-**Never clear the timer before the work log is written.** `previewStop()` reads, `clearTimer()`
-ends. A failed write must leave the session there, stopped at its instant and retryable. A stop passes the session's `startedAt` to
-both `createWorkLog` and `clearTimer`, and keeps its «saving» and its instant in `useTimer`
-(`beginStop`, `endStop`), not in the component: the bar is mounted again with every page, and a
-stop pressed twice must save the same minutes.
-
 **Never read the archive with `getDocs`.** `getDocsFromServer`: offline, `getDocs` answers from a
 cache with nothing in it to count on, and the account looks empty.
-
-**Never say «you are working on this» from `timerState.status`.** Ask `isLive`: a session that has
-been stopped and not yet saved is still `running` in storage, and is not work in progress.
 
 **Never render a control without `Field`** (or an explicit `htmlFor`/`id` pair). `Field` generates
 the id, so an unlabelled control is not expressible.
@@ -156,7 +147,14 @@ if `strict` is ever turned on.
 Collections: `tasks`, `steps`, `workLogs`, `userSettings`. Every document carries `userId`.
 - `Task`: status, priority, tags, `dueDate` (`YYYY-MM-DD`), timestamps
 - `Step`: `order` (sibling-scoped), optional `parentStepId`, status, `dueDate`
-- `WorkLog`: `type` (`start` | `stop` | `note`), `timestamp` (ISO instant), tags, `durationMinutes`
+- `WorkLog`: `type`, `timestamp` (ISO instant), tags, `durationMinutes`. Everything the app
+  writes now is a `note`. A `stop` with a duration is a session of the timer removed on 2027-01-01; a
+  `start`, and a `stop` without one, were entered by hand («Inizio», «Fine»), or by the demo
+  account's seed. All are still read and
+  counted. An edit never sends `type`: `buildTaskActivity` pairs a `start` with the next `stop` of
+  the same task and step, and a `stop` with no duration saved again as a `note` takes the minutes of
+  its pair out of every total (`test:capture`). For the same reason a `start` or a `stop`
+  with no duration keeps its step: the dialog asks `isBoundToItsStep` (`test:insights`)
 - `UserSettings`: one per account, its id is the uid; `world` (the theme), `updatedAt`
 
 Statuses: `TaskStatus` = todo | in_progress | done | blocked. `StepStatus` drops `blocked` — a step
@@ -220,8 +218,8 @@ does. It only works while the demo account can still write — see SETUP.md sect
 replaces it, so `npm run build` is the only static gate — it type-checks.
 
 How themes work, how to add one, what a costume may set and their traps:
-[doc/guide/temi.md](./doc/guide/temi.md). What was
-settled about Cattura and the running session, and what was never measured:
+[doc/guide/temi.md](./doc/guide/temi.md). What was settled about Cattura and the store, and what
+was never measured:
 [doc/guide/cattura-e-sessione.md](./doc/guide/cattura-e-sessione.md).
 
 ## Setup gotchas
@@ -262,8 +260,7 @@ Each of these cost an hour to diagnose and gives no useful error.
   not exist. `scripts/screenshots.mjs` grows the viewport to the document height and shoots once
   instead. Never send a stitched capture to a reviewer.
 - **With the emulators, Firebase Auth persists to IndexedDB, not localStorage.** Reading a uid out of
-  `localStorage` returns nothing and fails silently. To exercise a running session, click the real
-  control rather than seeding storage.
+  `localStorage` returns nothing and fails silently.
 - **`npm run test:rules` uses `firebase.test.json`** on port 8181, deliberately apart from the
   development emulators on 8080/9099, so both run at once. Sharing the port fails with "port taken".
 
@@ -294,10 +291,9 @@ Each of these cost an hour to diagnose and gives no useful error.
   `AccountBoundary` remounts every page and goes to the home page when a *different* account
   signs in, so local state in a new page needs nothing. Not covered: state kept *above* it (a
   provider, a module variable) has to answer for the account itself, as the store does with
-  `belongsTo`, `useSettings` too, `useTimer` with the session's `userId` and `accessCache` by uid; and a closure of
-  the unmounted page can still call what lives above (`router.push`, `clearTimer`) — ask
-  `isMounted()` of its `useAsyncAction` before a navigation, and name the session when clearing
-  the timer. Work such a page started and its account must still see the end of goes through
+  `belongsTo`, `useSettings` too, and `accessCache` by uid; and a closure of the unmounted page can
+  still call what lives above (`router.push`) — ask `isMounted()` of its `useAsyncAction` before a
+  navigation. Work such a page started and its account must still see the end of goes through
   `createPending`. Do not empty
   on sign-out: that cost the same account its notes (2026-12-25).
 - **What Cattura asks, and how dates and priority are read, are prompt rules** and no suite can

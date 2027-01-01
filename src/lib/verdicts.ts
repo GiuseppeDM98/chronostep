@@ -7,9 +7,9 @@
  *
  * Three rules govern the whole file, and they are the difference between a verdict and a slogan.
  *
- * 1. **A verdict must be able to deliver bad news.** Lateness outranks momentum: a user who is
- *    running a timer while three things are overdue is told about the three things. A rule set that
- *    cannot reach an unflattering conclusion is decoration.
+ * 1. **A verdict must be able to deliver bad news.** Lateness outranks momentum: a user who has
+ *    logged hours today while three things are overdue is told about the three things. A rule set
+ *    that cannot reach an unflattering conclusion is decoration.
  * 2. **A verdict states only what the data supports.** Where the figures are too thin to judge,
  *    the verdict says so (`isSparse`) and the screen offers guidance instead of a reading. A brand
  *    new account and a quiet month are ordinary states here, not edge cases.
@@ -102,18 +102,6 @@ const countRuns = (
   sentiment?: Sentiment,
 ): Run[] => [figure(String(value), sentiment), text(` ${value === 1 ? singular : plural}`)];
 
-/**
- * How long a session has been running, as prose.
- *
- * A session that has just started rounds to zero minutes, and "stai lavorando da 0m" is both odd
- * Italian and faintly absurd. Under a minute the sentence says so in words instead of printing a
- * figure that means nothing.
- */
-const elapsedRuns = (minutes: number): Run[] =>
-  minutes < 1
-    ? [text("da poco")]
-    : [figure(formatMinutes(minutes), "good")];
-
 const dayBefore = (dayKey: string) => {
   const [year, month, day] = dayKey.split("-").map(Number);
   const previous = new Date(Date.UTC(year, month - 1, day - 1));
@@ -146,8 +134,6 @@ export type TodayInput = {
   tasks: Task[];
   steps: Step[];
   workLogs: WorkLog[];
-  /** Set when a session is running right now. */
-  running?: { taskTitle: string; stepTitle?: string; elapsedMinutes: number };
   now: Date;
 };
 
@@ -163,7 +149,7 @@ export type TodayReading = {
 };
 
 export const readToday = (input: TodayInput): TodayReading => {
-  const { tasks, steps, workLogs, running, now } = input;
+  const { tasks, steps, workLogs, now } = input;
   const today = todayKey(now);
 
   const activeTasks = tasks.filter((task) => task.status !== "done");
@@ -206,7 +192,7 @@ export const readToday = (input: TodayInput): TodayReading => {
         isSparse: true,
         detail: [
           text(
-            "Crea il primo task: bastano un titolo e, se serve, una scadenza. Gli step e il tempo si aggiungono dopo, quando servono.",
+            "Crea il primo task: bastano un titolo e, se serve, una scadenza. Gli step e le note si aggiungono dopo, quando servono.",
           ),
         ],
       },
@@ -214,15 +200,6 @@ export const readToday = (input: TodayInput): TodayReading => {
   }
 
   const detail: Run[] = [];
-
-  if (running) {
-    detail.push(text("Stai lavorando "));
-    if (running.elapsedMinutes >= 1) detail.push(text("da "));
-    detail.push(...elapsedRuns(running.elapsedMinutes));
-    detail.push(text(` su ${running.taskTitle}`));
-    if (running.stepTitle) detail.push(text(`, ${running.stepTitle}`));
-    detail.push(text(". "));
-  }
 
   if (overdueCount > 0) {
     detail.push(text("Hai "));
@@ -272,9 +249,6 @@ export const readToday = (input: TodayInput): TodayReading => {
     headline =
       overdueCount === 1 ? "Sei in ritardo su una cosa." : `Sei in ritardo su ${overdueCount} cose.`;
     sentiment = "bad";
-  } else if (running) {
-    headline = "Sei già in pista.";
-    sentiment = "good";
   } else if (dueCount > 0) {
     headline =
       dueCount === 1 ? "Oggi scade una cosa." : `Oggi scadono ${dueCount} cose.`;
@@ -299,7 +273,7 @@ export const readToday = (input: TodayInput): TodayReading => {
  * The work the user could pick up next, in the order the screen should offer it.
  *
  * Deliberately short and deliberately not "everything": a list of every open item is the thing the
- * verdict exists to replace. Overdue first, then today, then whatever is running.
+ * verdict exists to replace. Overdue first, then what is due today, and nothing after that.
  */
 export type DecisionContext = {
   stepsById: Map<string, Step>;
@@ -360,7 +334,6 @@ export type TaskInput = {
   task: Task;
   steps: Step[];
   workLogs: WorkLog[];
-  running?: { stepTitle?: string; elapsedMinutes: number };
   now: Date;
 };
 
@@ -405,7 +378,7 @@ const firstUnfinishedInTreeOrder = (steps: Step[]): Step | undefined => {
 };
 
 export const readTask = (input: TaskInput): TaskReading => {
-  const { task, steps, workLogs, running, now } = input;
+  const { task, steps, workLogs, now } = input;
 
   const totalSteps = steps.length;
   const doneSteps = steps.filter((step) => step.status === "done").length;
@@ -438,14 +411,6 @@ export const readTask = (input: TaskInput): TaskReading => {
     detail.push(text(" registrati"));
   }
   detail.push(text(". "));
-
-  if (running) {
-    detail.push(text("Adesso c'è una sessione aperta "));
-    if (running.elapsedMinutes >= 1) detail.push(text("da "));
-    detail.push(...elapsedRuns(running.elapsedMinutes));
-    if (running.stepTitle) detail.push(text(` su ${running.stepTitle}`));
-    detail.push(text(". "));
-  }
 
   if (dueInDays !== undefined) {
     if (dueInDays < 0) {
@@ -485,9 +450,6 @@ export const readTask = (input: TaskInput): TaskReading => {
   } else if (dueInDays === 0) {
     headline = "Scade oggi, ma ci sei quasi.";
     sentiment = "warn";
-  } else if (running) {
-    headline = "Ci stai lavorando adesso.";
-    sentiment = "good";
   } else if (totalSteps > 0 && doneSteps === totalSteps) {
     headline = "Tutti gli step sono chiusi.";
     sentiment = "good";
@@ -595,7 +557,7 @@ export const readInsights = (input: InsightsInput): InsightsReading => {
         isSparse: true,
         detail: [
           text(
-            "Serve qualche sessione registrata prima che un confronto fra mesi voglia dire qualcosa. Avvia il timer su un task, oppure aggiungi una nota con la durata.",
+            "Serve qualche ora registrata prima che un confronto fra mesi voglia dire qualcosa. Annota su un task che cosa hai fatto.",
           ),
         ],
       },
@@ -888,7 +850,7 @@ export const readCapture = (input: CaptureInput): Verdict => {
     detail.push(text(". Niente è ancora scritto: togli quello che non ti convince, correggi il resto."));
 
     // Minutes get their own sentence in the warn colour. A note carrying a duration counts in the
-    // report exactly like a measured session, and this is the last screen where it can be refused.
+    // report exactly like any other duration, and this is the last screen where it can be refused.
     if (totals.minutes > 0) {
       detail.push(text(" Le note portano "));
       detail.push(figure(formatMinutes(totals.minutes), "warn"));
@@ -932,7 +894,7 @@ export const readSlice = (
       headline: "Qui non c'è niente da mostrare.",
       sentiment: "neutral",
       isSparse: true,
-      detail: [text(`Nessun log ${label}. Cambia il filtro, oppure registra una sessione.`)],
+      detail: [text(`Nessun log ${label}. Cambia il filtro, oppure annota che cosa hai fatto.`)],
     };
   }
 

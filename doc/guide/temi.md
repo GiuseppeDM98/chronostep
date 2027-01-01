@@ -87,8 +87,8 @@ that names the world.
   in Literata; tags and titles set as data stay in JetBrains Mono, as typed and untracked, also
   inside a label or a control: the two `:where(.cs-label, .cs-control)` rules in the components
   layer do that in every world, and weigh nothing, so no utility is outranked. The one exception is
-  a sentence of the app that quotes such a word, which dresses it like itself: today the button
-  «Avvia su «*step*»» and the tag in the verdict of Timeline and Report under a tag filter. A tag
+  a sentence of the app that quotes such a word, which dresses it like itself: today the
+  tag in the verdict of Timeline and Report under a tag filter. A tag
   that stands alone gets an element of its own in `font-mono` (the heading of the Insights
   drilldown), and so do the tags under a decision on Oggi: `nextDecisions` hands them over as
   `tags`, one by one, and the row draws the first two with `TagList`, as the list below it does —
@@ -125,7 +125,7 @@ so nothing inside such a surface may be coloured by one — and selected text, w
 page's pale green measured 1.22:1 by day, so inside the header a selection is `armour-ink` on
 `armour-line`, and the suite holds that pair. **A dialog is not portalled**: rendered inside the
 `<header>` it would turn to armour, so it is rendered outside it. No other surface re-maps its
-surfaces and its text; the session bar sets `--focus` alone.
+surfaces and its text.
 
 **`WorldOrnament`** (`src/components/WorldOrnament.tsx`, no props) holds the drawings that two
 pseudo-elements cannot make: one `<svg class="cs-ornament">` per drawing, named by `data-ornament`
@@ -172,27 +172,26 @@ Report's table, «Nelle prossime tre settimane»). A new ruled list without it s
   its horizon run past the window; with a file name of some 150 letters in a note, at 1024px nine
   controls ended past the edge and the page did not scroll). `test:themes` holds the two rules
   that clip, each to its width.
-- **Wide labels in boxes sized for narrow ones.** The controls of a step row sit in boxes of a fixed
-  width (`w-12`, `w-[9.5rem]`), sized for Verdetto's labels. At Erg's tracking «Avvia» ran past its
-  box and «Modifica» slid 5px under «Avvia» when a row showed its controls. Erg gives the label
-  buttons of a `rows` list half the tracking (0.12em) at every width, and they fit. Turning the
-  boxes into minimum widths was tried and taken back: the status menus of the tree stood 1.6px out
-  of line (the box with «Avvia» grew, the empty one did not), and the wider cluster pushed a step's
-  title further under its status menu at 1024 and 1048px. The box of «Modifica», «Elimina» is fixed
-  from 640px only (the status menu and «Avvia» keep theirs at every width): below it the cluster
+- **Wide labels in boxes sized for narrow ones.** «Modifica» and «Elimina» of a step row sit in a
+  box of a
+  fixed width (`w-[9.5rem]`), sized for Verdetto's labels. At Erg's tracking they ran 16px past it,
+  and «Modifica» began 4px under the status menu beside it (measured 2027-01-01). Erg gives the label
+  buttons of a `rows` list half the tracking (0.12em) at every width, and they fit with 6px to spare.
+  The box is fixed from 640px only (the status menu keeps its own at every width): below it the cluster
   takes a line of its own, starting at the row's indent, and the two keep their own width at its
   right end, going together to a second line when they do not fit. Where that happens depends on the
-  world and on how deep the step is: every row at 320px; at 360px every row in Erg and the nested
-  ones in Verdetto; at 390px the nested ones in Erg, and in Verdetto those two levels down. Below
-  640px the two are always shown, as «Elimina» is in the task list (owner, 2026-12-30): a touch
+  world and on how deep the step is (measured 2027-01-01, without «Avvia», on tasks from one to six
+  levels): at 320px every row in Parsec, the nested ones in the others; at 360px those nested two
+  levels down or more in Erg and Parsec, three in Verdetto and Fucina; at 390px three in Parsec,
+  four in the others. Below 640px the two are always shown, as «Elimina» is in the task list (owner, 2026-12-30): a touch
   screen has no hover, and hidden they left that second line standing empty. From 640px they show on
   hover or on focus, as before — also on a tablet, which has no hover either: there they show after
   a tap on the row. The entries of the work log on the same page follow the same rule; with
-  «Elimina» in the task list, no other list in the app hides a control. With the box fixed the cluster was 344px: a task's page scrolled
-  sideways on a phone in every world (8px at 360 with top-level steps alone; 2px at 390 and 32px at
-  360 with one level of nesting, 24px more with two), and from about 456px, where the cluster fitted
-  beside the title, it left that title from nothing to about 145px at 600. From 640px (but where the title would have less than 6rem: «Parsec», its limits) a row is as it
-  was. A title that is one very long word widened the page until 2026-12-31; it now breaks («Parsec», its limits).
+  «Elimina» in the task list, no other list in the app hides a control. With the box fixed on a
+  phone too, the page scrolled sideways in every world: the cluster was 344px until 2027-01-01, and is 284px since «Avvia» left
+  it, still more than 360px leaves a step two levels down. From 640px it stands beside the title, but
+  where the title would have less than 6rem («Parsec», its limits). A title that is one very long
+  word widened the page until 2026-12-31; it now breaks («Parsec», its limits).
 - **A hairline face fades at small sizes on a screen of ordinary density.** At 12px Julius's stems
   are thinner than a pixel: with the token's colour passing AA, the strongest pixel of «Tutti»
   measured 2.9:1 by day. Under `max-resolution: 1.5dppx` labels and controls take a
@@ -238,7 +237,7 @@ title is 1.125rem in capitals.
   with a 23rem disc at the same centre. On Oggi it ends 9rem past the window's edge and 22.5rem
   below the top of the block, which is at least that tall, so the decisions always start below it;
   at 1200 the ring starts at x=800 and the words end at 784. On the wall it is fixed: the ring
-  starts at 848 and the form ends at 832, at any window height. With a band, the session bar or the
+  starts at 848 and the form ends at 832, at any window height. With the read-only band or the
   read-error note above the verdict, it moves down with it and stays behind them.
 - **Labels** are 0.75rem with 0.24em of tracking from 640px (11px tired the eye at device scale 1).
   Below 640px they are 0.6875rem with 0.12em and controls have no tracking, except those that
@@ -249,9 +248,8 @@ title is 1.125rem in capitals.
 - **A table** gets 0.5rem between its columns, because tracked capitals fill a header cell to its
   edge, and its first column may break a long tag.
 - **Its own limits.** From 1200px what runs past the window cannot be reached by scrolling sideways
-  (something drawn wider than the window), which is the price of the clip. With a session
-  running, the slab and the session bar are one colour and read as one block; the bar goes with the
-  timer. A browser without `overflow: clip` (Safari before 16) scrolls sideways by the ring's 9rem;
+  (something drawn wider than the window), which is the price of the clip. A browser without
+  `overflow: clip` (Safari before 16) scrolls sideways by the ring's 9rem;
   Next's own targets start later. A date or a number written into a label or into the verdict
   takes the face and the capitals of the words around it: the dateline, a day's heading in
   Timeline, the month over Insights' calendar, «42H 42M IN TUTTO»; what is set as data
@@ -279,8 +277,8 @@ stylesheet by family.
   primary `Button` is an armour plate with a gold edge.
 - **The header** is the re-mapped surface: armour ground, a 2px gold seam under it (88px in all,
   one more than Verdetto's), and from 640px a 15rem plate hanging 9px below its centre. The plate covers the top 9px of what follows and no
-  word: the read-only band takes 0.75rem of padding at its top from 640px, the session bar already
-  has it. Inside the header the active mark and the focus ring are gold, and the selected mode
+  word: the read-only band takes 0.75rem of padding at its top from 640px. Inside the header the
+  active mark and the focus ring are gold, and the selected mode
   segment is cream with an armour icon. Below 640px the nav links stand 0.75rem apart at 0.06em
   of tracking, so that the last one shows whole at 390 (it ended 46px past the row's room, also
   when it was the open page: nothing tells a person that the row scrolls); at 360 it scrolls, as
@@ -289,7 +287,7 @@ stylesheet by family.
   `armour-ink` label, `armour-line` under the pointer. Secondary: a `line-strong` edge. Danger: a
   `bad` edge and label. Quiet: no edge. Under the pointer a plate fills `sunken`. The edge runs
   along the two cuts as well (see «Traps of a plate»). The two bare buttons of the «modifiche non salvate»
-  band, the session bar's own buttons, native selects, inputs, notes and dialogs stay rectangles:
+  band, native selects, inputs, notes and dialogs stay rectangles:
   a note would lose the corners of its border, a dialog its shadow.
 - **The verdict block** is indented 1.5rem under a gold bracket at its top left corner and closes
   with a hairline and five gold ticks instead of the rule. It is a stacking context on purpose
@@ -306,8 +304,7 @@ stylesheet by family.
 - **Its own limits.** The dateline is 0.875rem at weight 500, and on a task's page it holds more
   than a date: the «← Task» link grows with it, while the due date set there as data is held at
   0.75rem, beside the tags, which have that size of their own. Every other label and control is
-  weight 600, so the active nav item is told by `ink` and its gold mark, not by weight. With a
-  session running the plate hangs over the session bar's top edge, in the bar's padding. The home
+  weight 600, so the active nav item is told by `ink` and its gold mark, not by weight. The home
   verdict is taller than Verdetto's (the gauge's floor), so at 1440×800 «Il resto, senza fretta»
   starts below the fold. A long tag in a verdict breaks, as in Erg. The picker's preview of a
   theme shows its ground, its ink, a `line-strong` rule and the three judgement hues, so Fucina's shows
@@ -327,13 +324,13 @@ named in the stylesheet by family. One accent, ultraviolet: the active nav mark,
 the ring of the primary action and of the dateline, one dashed orbit and the two bodies. Nothing
 of the costume's own glows or moves: its rings are shadows with no blur and its rules add no
 animation and no transition. The dialog keeps the one blurred shadow it has in every world, and
-what moves in every world moves here too: the pending spinner, the session's dot.
+what moves in every world moves here too: the pending spinner.
 
 - **It rounds** («A costume that rounds», below): a button is a pill (1.25rem, half the height of a
   one-line button, so a label on two lines sits in a rounded plate and no letter meets a curve), a
   field, a native select, a note with `role="alert"` take 0.75rem, a dialog 1rem, a row's marker is
   a disc. Stay square: the calendar's day cells (marks of a chart) and the picker's cards (samples
-  of other worlds), the read-only band and the session bar (full-bleed), native checkboxes and
+  of other worlds), the read-only band (full-bleed), native checkboxes and
   radios, and the ends of a chart's bars: a rounded end misstates a length.
 - **Rings.** The primary action wears a 1px accent ring 3px out; its focus ring is a second one,
   6px out. A row's marker wears a ring in its own judgement colour, read from `currentColor`: the
@@ -406,33 +403,35 @@ what moves in every world moves here too: the pending spinner, the session's dot
     with `anywhere` everywhere, at 390px a task's row cut «Elimina» in two and Report's table its
     heading «VOCI» rather than keep their width (seen in the photographs, before the commit). So
     one of those that holds the person's words asks for the break itself, with the class
-    `[overflow-wrap:anywhere]` («Avvia su…» on a task's page, a tag in Insights' list of tags
-    and in the heading of its drilldown: the three `test:themes` holds), and a new one that does
+    `[overflow-wrap:anywhere]` (a tag, in Insights' list of tags and in the heading of its
+    drilldown: what
+    `test:themes` holds), and a new one that does
     not runs past its column. A costume must not set `overflow-wrap` on a block to anything
     else: the three that did (`break-word` on each verdict) kept a long title whole in the line
     over it. **A title beside things of a fixed width needs a floor**: where a title had `min-w-0 flex-1`
-    and no base (the session bar on a phone, a row of Oggi beside a long context) its column
+    and no base (a row of Oggi beside a long context) its column
     was already a few pixels wide, and with `anywhere` an ordinary title was written a letter
     or a syllable to a line there, where before its words ran under their neighbour (found by the reader,
-    measured on the seeded data, before the commit). The bar's title now has a base of 10rem,
-    so the button goes to the next line when less is left, at the right edge; Oggi's rows a minimum of 10rem from
+    measured on the seeded data, before the commit). Oggi's rows now have a minimum of 10rem from
     640px, which near 640px takes the room from the tags of a late task: one of fifteen letters
     may break there. **A step's row** in two columns at 1024px left its title 88px at most (64 and 40 when
     nested; about 61 on the seeded task), and a word wider than that broke where it used to run
     under the status menu («Raccogliere» did, on the seeded data, in every world). Asked, the
-    owner chose on 2026-12-31 to send the controls to a line of their own there: the title has
-    a base of 6rem, so the cluster goes down, starting at the row's indent as on a phone, in
-    every row from 1024 to about 1038px, in a nested one up to about 1083px, in one two levels
-    down up to about 1127px, and at every width from 1024px in one deeper still (measured on
-    the seeded task for the first two; the rest is arithmetic). Where rows of different depth differ (in that band, and from 1024px on with a
-    step three levels down) the status menus do not share a left edge. A step four levels down
-    or more also has them below in one column, just above 640px. A base of 10rem was tried
-    first and taken back: two columns never leave a title that much, so every row's controls
-    went down at every desktop width. The menus of the filters of Timeline and Report stay in their row (`max-w-full`); a
-    menu's own list is the browser's. Measured in Chromium with an account whose every text is
-    one word of 60 to 240 letters: the six pages, the dialogs of a task's page and the session
-    bar, in the four worlds at 1440, 390 and 360px; and on the seeded account, whose words are
-    ordinary, eight pages with a session running at 360, 390, 640, 700, 768, 1024 and 1280px,
+    owner chose on 2026-12-31 to send the controls to a line of their own where the title would
+    have less than 6rem, its base: the cluster goes down, starting at the row's indent as on a
+    phone. Since «Avvia» left the cluster (2027-01-01) a title has 60px more, and in two columns
+    that happens only to a step three levels down, up to about 1060px, four down up to about
+    1105px, five down up to about 1150px, and six down or more at every width; in one column to a
+    step seven levels down or more, from 640px up to about 660px for the seventh (measured on a
+    ladder of eight steps, which stops there). There the
+    status menus do not share a left edge with the rows above. A base of 10rem was tried first and
+    taken back: with «Avvia» in the cluster two columns never left a title that much. The menus of
+    the filters of Timeline and Report stay in their row (`max-w-full`); a
+    menu's own list is the browser's. Measured in Chromium on
+    2026-12-31, with the timer and its bar still there, with an account whose every text is
+    one word of 60 to 240 letters: the six pages and the dialogs of a task's page, in the
+    four worlds at 1440, 390 and 360px; and on the seeded account, whose words are ordinary, eight
+    pages at 360, 390, 640, 700, 768, 1024 and 1280px,
     each drawn with the rule and without: no word was cut that was whole, but in a step's row at
     1024px (above), which the base then took away. An error note keeps its own `break-words`. Report's table on a phone moved
     its columns by 1 to 3px, the first column's narrowest width being smaller now. Not tried:
@@ -475,7 +474,7 @@ what moves in every world moves here too: the pending spinner, the session's dot
   select of `controls.tsx`; **`compact` is a control drawn by hand outside those two** that is a box,
   with a border all round or a fill (not the calendar's day cells nor the picker's cards, which stay
   square, nor the status tabs of the task list, marked by an underline) (the mode toggle and its segments, the two buttons of the unsaved-edits band,
-  the month arrows of Insights, the session bar's buttons, the step filter and a step's status
+  the month arrows of Insights, the step filter and a step's status
   menu, the filters of Report and Timeline). Only Parsec reads it: named `button` it would turn
   into a plate in Fucina. A text link takes none.
 - **`day`, not `section`.** A `section` is numbered in Parsec and ticked in Fucina; a section
@@ -556,8 +555,8 @@ what moves in every world moves here too: the pending spinner, the session's dot
 - **A word with no space breaks where its line ends**: since 2026-12-31 (merge `1d287aa`); no
   rules to deploy. On the live site the session saw, without signing in, that the stylesheet
   served carries `overflow-wrap: anywhere` on `body` and the rule that takes the app's own words
-  out of it. Nothing behind the sign-in was looked at there: a title of one very long word, the
-  session bar on a phone and a step's row at 1024px are the owner's to see. The control reading
+  out of it. Nothing behind the sign-in was looked at there: a title of one very long word is
+  the owner's to see. The control reading
   before the merge found no defect of behaviour, and one thing left as it is: on Oggi, near
   640px, a row of «Il resto, senza fretta» with two long tags may put its status on two lines
   («In / corso»), the title keeping its 10rem (read, not measured).

@@ -105,9 +105,7 @@ STORY: Giuseppe opens the app, reads in one sentence how he stands, sees only th
 their cost in minutes, and takes one.
 FIRST VIEWPORT: Dateline, then the verdict at 34-44px with its full stop in the judgement colour,
 then one paragraph at 68ch with inline mono figures, then today's work as narrated rows carrying
-their cost. The running session is an inverted bar with Stop at the right, in the app chrome ABOVE
-the dateline rather than below the paragraph: a session outlives the page it was started from, and a
-Stop that only existed on one task's screen stranded the timer when that task was deleted.
+their cost.
 FORM: "Verdetto" — direction E of five built and presented on the design canvas, pinned by the user,
 so it beats the roll. Seed b28bfbe7.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the

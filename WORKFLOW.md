@@ -281,8 +281,6 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   `scripts/screenshots.mjs`. Capture a theme at device scale 1 as well as on a phone: Erg thickens
   its small labels only on a screen of ordinary density, and `scripts/screenshots.mjs` shoots at
   scale 2, where that rule does not apply (`doc/guide/temi.md`, «A costume»).
-- **A running session** is started with the real «Avvia» button, never by writing
-  `chronostep.timer.v1`: Auth persists to IndexedDB, so a forged entry has no uid and is dropped.
 - **No `intera: true`**: it uses Playwright's `fullPage`, whose stitching paints body fragments into
   the header on this app, a defect that does not exist (AGENTS.md → Tooling traps). Frame the part
   that changes with `inquadra`, or grow the viewport in a `script` step as `captureFullPage` does

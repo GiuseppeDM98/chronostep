@@ -574,7 +574,7 @@ check("dove è mostrato il messaggio di una voce del registro c'è la regola che
 // The person's other words (a title, a tag, a description) take the break from the page: one rule
 // on `body`, inherited. This reads that the rules are written, not the screen: a rule of the base
 // sheet that undid it for a block, a class in a page that did, or the person's words put inside a
-// fourth button or label, would all pass; so would a costume's `white-space: nowrap`.
+// third button or label, would all pass; so would a costume's `white-space: nowrap`.
 check("la regola che manda a capo una parola senza spazi sta su body, le parole dell'app ne sono fuori, nessun costume la cambia", () => {
   const wraps = (selector: string) =>
     rules.filter((rule) => wholeSelectors(rule).includes(selector)).map((rule) => rule.declarations.get("overflow-wrap")).filter(Boolean);
@@ -595,9 +595,8 @@ check("la regola che manda a capo una parola senza spazi sta su body, le parole 
       }
     }
   }
-  // The three places where a button or a label holds the person's words ask for the break themselves.
+  // Where a button or a label holds the person's words it asks for the break itself.
   const asked: Array<[string, RegExp]> = [
-    ["src/app/tasks/[id]/page.tsx", /className="([^"]*)"\s*onClick=\{\(\) => handleStart\(reading\.nextStep\)\}/],
     ["src/app/insights/page.tsx", /className=\{`([^$`]*)\$\{\s*active \? "underline underline-offset-4" : ""\s*\}`\}\s*>\s*#\{row\.tag\}/],
     ["src/app/insights/page.tsx", /<span className="([^"]*)">\{focusResult\.label\}<\/span>/],
   ];
@@ -690,16 +689,6 @@ check("nella testata di Fucina il testo selezionato ha un fondo suo, su cui si l
     const ratio = contrastRatio(colorOf("fucina", mode, token("color")), colorOf("fucina", mode, token("background-color")));
     assert.ok(ratio >= 4.5, `${mode}: ${token("color")} su ${token("background-color")} è ${ratio.toFixed(2)}`);
   }
-});
-
-// A link is `ink` by default, and an inverted bar is `ink` too: in every world its words had the colour of their ground.
-// The check goes with the running-session bar, the day that bar is removed.
-check("un link sulla barra invertita prende il colore della barra, non quello dei link", () => {
-  const shell = readFileSync(join(repoRoot, "src/components/AppShell.tsx"), "utf8");
-  const bar = shell.slice(shell.indexOf('className="bg-inverse-ground'), shell.indexOf("// ─── Muro di autenticazione"));
-  const links = [...bar.matchAll(/<Link\b[^>]*>/g)].map(([tag]) => tag);
-  assert.ok(links.length >= 1, "non trovo il link della barra");
-  assert.deepEqual(links.filter((tag) => !/\btext-(?:inherit|inverse-ink)\b/.test(tag)), []);
 });
 
 // ── Prima del primo disegno ──────────────────────────────────────────────────

@@ -64,7 +64,7 @@ type VerdictProps = {
    * task's own title, and two `<h1>`s would leave a screen reader with no page name at all.
    */
   headingAs?: "h1" | "p";
-  /** Rendered under the paragraph — the running session, a primary action. */
+  /** Rendered under the paragraph — the page's own actions or filters. */
   children?: ReactNode;
   size?: "regular" | "large";
 };

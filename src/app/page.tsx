@@ -17,7 +17,6 @@ import { useAiAccess } from "../hooks/useAiAccess";
 import { useAuth } from "../hooks/useAuth";
 import { useNow } from "../hooks/useNow";
 import { useTaskStore } from "../hooks/useTaskStore";
-import { useTimer } from "../hooks/useTimer";
 import { formatDayKey, formatMinutes, todayKey } from "../lib/dates";
 import { buildTaskActivity } from "../lib/insights";
 import { nextDecisions, readToday } from "../lib/verdicts";
@@ -40,23 +39,11 @@ const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
   const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
-  const { timerState, isLive, elapsedMinutes } = useTimer();
   const now = useNow();
 
-  // «Stai lavorando» is said of a live session only: one that has been stopped and is waiting
-  // to be saved is not work in progress.
-  const running =
-    timerState.status === "running" && isLive
-      ? {
-          taskTitle: timerState.taskTitle,
-          stepTitle: timerState.stepTitle,
-          elapsedMinutes,
-        }
-      : undefined;
-
   const reading = useMemo(
-    () => readToday({ tasks, steps, workLogs, running, now }),
-    [tasks, steps, workLogs, running, now],
+    () => readToday({ tasks, steps, workLogs, now }),
+    [tasks, steps, workLogs, now],
   );
 
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);

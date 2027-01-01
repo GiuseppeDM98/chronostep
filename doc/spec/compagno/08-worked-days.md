@@ -518,7 +518,11 @@ const week = {
   `durationMinutes` only when its field was changed, `null` when it was emptied. The duration field
   holds the stored minutes as hours, with a comma and two decimals at most, and its hint reads «Adesso: *1h 12m*.»
   from `formatMinutes`: the true minutes, not the quarter. A `stop` shows the duration only, a
-  `start` neither: moving their instant would change how they pair.
+  `start` neither: moving their instant would change how they pair. A `start`, and a `stop` with no
+  duration, keep their step for the same reason (`isBoundToItsStep` in `src/lib/insights.ts`, asked
+  by the dialog since 2027-01-01); so the question is
+  asked of the entry as the form would save it: while the duration of a `stop` is empty, «Step» goes
+  back to the stored step and is locked, with its hint.
 - When the field was changed, `undefined` and anything outside 1–720 minutes are refused beside it,
   and the dialog stays open with nothing written: «Fra 1 minuto e 12 ore: per esempio 1,25.»
 

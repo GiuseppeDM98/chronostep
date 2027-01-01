@@ -142,12 +142,6 @@ components:
     typography: "{typography.body-small}"
     rounded: "{rounded.none}"
     padding: "12px 16px"
-  running-session-bar:
-    backgroundColor: "{colors.inverse-ground}"
-    textColor: "{colors.inverse-ink}"
-    typography: "{typography.body-small}"
-    rounded: "{rounded.none}"
-    padding: "12px 24px"
   dialog-panel:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
@@ -207,8 +201,8 @@ operating system.
   controls — the split is the identity.
 - Colour means judgement; a world's identity marks and never colours a word; the primary action is
   ink, and in Fucina alone an armour plate.
-- In Verdetto, Erg and Fucina, square corners everywhere except the focus ring (2px), two circular
-  dots, the scrollbar thumb and a world's ornament: Erg's sun, Fucina's gauge. In Fucina a button
+- In Verdetto, Erg and Fucina, square corners everywhere except the focus ring (2px), the pending
+  spinner, the scrollbar thumb and a world's ornament: Erg's sun, Fucina's gauge. In Fucina a button
   is a plate with two opposite corners cut; nothing there is rounded either. Parsec is the world
   that rounds: its controls, fields, notes and dialogs (see «Shapes»).
 - No text colour lighter than `ink-muted`; anything lighter may only draw a rule.
@@ -315,8 +309,9 @@ there are eighteen. Of the markup and of the worlds together: that each of the f
 work-log message today (Timeline, a task's page, Insights, Report, Cattura) carries the class that
 breaks a word too long for its column — a sixth place added elsewhere is not seen; that every other
 word with no space takes the break from one rule on `body`, that the app's own words (a label, a
-button, a figure, a table's heading) are taken out of it and stay whole, that the three places
-where one of those holds the person's words carry the class instead, and that no costume sets
+button, a figure, a table's heading) are taken out of it and stay whole, that the places where one
+of those holds the person's words
+(a tag, twice in Insights) carry the class instead, and that no costume sets
 `overflow-wrap` on a block to anything else (the reasons: `doc/guide/temi.md`, «Parsec»); that a day of Timeline and the
 calendar of Insights are `day` and not `section`, and that Fucina's tick stays on such a heading, removed in forced colours too; and that
 the app's root clips sideways only from the width at which a world's ornament leaves the window
@@ -468,7 +463,7 @@ their own, never a judgement hue.
 - **What stays square.** Inputs, textareas, selects, notes and dialogs are rectangles as in
   Verdetto: a note would lose the corners of its border, a dialog its shadow, and a native select
   cannot carry the pseudo-element. So is every button that is not a `Button`, among them the two of the
-  unsaved-edits band, «Scarta le modifiche» and «Continua a modificare», and the session bar's.
+  unsaved-edits band, «Scarta le modifiche» and «Continua a modificare».
 - **Forced colours.** The verdict block gets a real 1px bottom border back and loses its ticks;
   the tick before a label is removed with its room; a plate loses its diagonals and its shadow,
   and the button's own border is what is left. The primary plate then has no edge, as the primary
@@ -534,7 +529,7 @@ a `box-shadow` that is not such a ring; it does not read a utility class of the 
   `radius-control`, 1.25rem: half the height of a one-line button, so a pill, and a rounded plate
   when the label wraps. An input, a textarea, a select and an error note take `radius-field`,
   0.75rem; a dialog takes `radius-panel`, 1rem. A `Button`'s inline padding is 1.25rem. The mode
-  toggle is a pill holding round segments, and the session bar's buttons are pills. What stays
+  toggle is a pill holding round segments. What stays
   square is under «Shapes».
 - **The ring of the primary action.** A primary `Button` is inverted ink, as in Verdetto, inside a
   1px `accent` ring 3px off it. The gap is `ring-gap`: `ground` on the page, `panel` inside a
@@ -585,8 +580,8 @@ faint fields for the rare moment a judgement needs a background.
 ### Primary
 - **Ink** — the near-black cool navy that carries all primary text, the underline of the selected
   status filter, the border of the selected theme, the filled bars in the load charts, and,
-  inverted, every primary button (in Fucina the primary is an armour plate instead) and the
-  running-session bar. It is the closest thing Verdetto has
+  inverted, every primary button (in Fucina the primary is an armour plate instead). It is the
+  closest thing Verdetto has
   to a brand colour, and it is deliberately not a hue.
 - **Accent** — the world's identity colour, equal to `ink` in Verdetto. In Verdetto, Erg and
   Fucina it draws one mark, the active nav item's bottom border, which in Fucina's header is
@@ -594,12 +589,13 @@ faint fields for the rare moment a judgement needs a background.
   one dashed orbit and the two small filled bodies of the orbit drawing. It never colours a word
   and never fills a control or a surface.
 - **Inverse Ground / Inverse Ink** — the same pair flipped. Used only by the primary button (not in
-  Fucina, where it is armour), the selected mode-toggle segment, and the running-session bar, so an inverted surface always means
-  "this is the action" or "this is live right now".
+  Fucina, where it is armour), the filled button of the unsaved-edits band (in Fucina too) and the
+  selected mode-toggle segment, so an inverted surface always means "this is the action", or in the
+  toggle "this is the one chosen".
 
 ### Secondary
 - **On-Track Green** — the judgement colour for a healthy reading: the verdict's full stop, a
-  `figure` run inside the paragraph, the "Fatto" status chip, the pulsing dot on a live session.
+  `figure` run inside the paragraph, the "Fatto" status chip.
 - **Wants-Attention Amber** — due today, in progress, the unsaved-changes confirmation band.
 - **Behind Red** — overdue, blocked, destructive actions, required-field asterisks, error notes.
 
@@ -621,9 +617,7 @@ Fields never appear on their own as decoration.
   else: a blue in Verdetto, Erg and Fucina, an ultraviolet in Parsec. It is not a judgement colour
   and never carries meaning. In Erg the accent is the same blue, and in Parsec the same
   ultraviolet: the two tokens stay separate, each with its own job. Inside Fucina's header the ring is `gold`,
-  which the suite holds at 3:1 on `armour`. In the running-session bar the ring takes
-  `inverse-ink`, because on the inverted ground the focus colour falls below 3:1 in every look but
-  Verdetto's light one.
+  which the suite holds at 3:1 on `armour`.
 
 ### Named Rules
 
@@ -670,7 +664,7 @@ The verdict's and the labels' values are Verdetto's: they are the tokens a world
   it is in the display face at 600 at this size and in Parsec in the display face at 300 at this
   size; the task's `<h1>`, the person's own words, stays
   as here.
-- **Lead** (400, 1.25rem / 1.75rem): a decision row's label; the running elapsed clock, in mono.
+- **Lead** (400, 1.25rem / 1.75rem): a decision row's label.
 - **Body** (400, 1.0625rem / 1.7rem): the verdict paragraph, capped at 68ch. The only real body copy.
 - **Body Small** (400, 0.9375rem / 1.55rem): input text, error notes, in-row prose.
 - **Small** (0.8125rem / 1.25rem): mono selects, date inputs, tag readouts.
@@ -702,8 +696,8 @@ a word like "oggi" in mono is monospace as costume.
 title, a description and a note stay in Literata, in the case they were typed in; a tag, and a title
 set as data, stay in JetBrains Mono with no tracking — also inside a label or a control, where the
 costume's capitals and stroke stop at them, and its tracking stops at the mono ones. One exception:
-a sentence of the app that quotes such a word dresses it like itself — the button «Avvia su
-«step»», and the tag in the verdict of Timeline and Report under a tag filter. Under a decision
+a sentence of the app that quotes such a word dresses it like itself — the tag in the verdict of
+Timeline and Report under a tag filter. Under a decision
 on Oggi the tags are mono like everywhere else, the first two of them; where a step sits, on the
 same line, is a sentence about the work and stays Literata.
 
@@ -743,8 +737,9 @@ decision row's metadata drops beneath its title below the breakpoint, and so do 
 step row, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
 work-log entry (the controls of a step row also go to a line of their own, keeping their boxes and starting at
 the row's indent, wherever they would leave its title less than 6rem: in the task page's two
-columns from 1024px to about 1127px for a step up to two levels down, at every width from 1024px
-for a deeper one); the theme options go from two columns to one; in the header the
+columns, for a step three levels down up to about 1060px, four up to about 1105px, five up to about
+1150px, and at every width for a deeper one; in one column, just above 640px, for a step seven
+levels down or more); the theme options go from two columns to one; in the header the
 user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
 is two rows at every width, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina, and the nav scrolls
 horizontally in the lower one rather than wrapping into a column one line per link tall. There is
@@ -765,10 +760,6 @@ also caps other prose where a screen holds it at length: a task's description, a
 log, most of the messages that explain an empty list.
 
 ### Named Rules
-
-**The Chrome-Above Rule.** The running session lives in the application chrome, above the dateline,
-never inside a page. A session outlives the page it was started from, and a Stop that existed only
-on one task's screen stranded the timer when that task was deleted.
 
 **The No-Tile Rule.** A figure stated in the verdict paragraph is never also drawn as a tile, a
 counter, or a KPI card. If a number deserves a screen, it goes in the sentence.
@@ -794,8 +785,8 @@ blur: Parsec's rings and the inset edge of Fucina's plates have no blur and no o
 nothing.
 
 **The Inversion Rule.** When something must dominate the screen it inverts (`inverse-ground` on
-`inverse-ink`) rather than lifting. That is how the primary button, the live session bar, and the
-selected mode segment all read as foreground without a single pixel of blur. In Fucina the primary
+`inverse-ink`) rather than lifting. That is how the primary button and the
+selected mode segment read as foreground without a single pixel of blur. In Fucina the primary
 button does not invert: it is an armour plate, and reads as foreground by its fill and its gold
 edge, still without lifting. In Parsec it inverts as in Verdetto and wears an accent ring besides.
 
@@ -806,18 +797,18 @@ Three worlds are square and one rounds.
 **Verdetto, Erg and Fucina are square.** Corner radius is `0` on every button, input, select, textarea, chip, dialog, error note and
 status glyph. In Fucina two opposite corners of a `Button` are cut by 10px, a plate, and a marker
 and the tick before a label are notched: cut, never rounded. Four exceptions exist. Three are functional rather than stylistic: the focus ring
-takes a 2px radius so it does not read as a hard box on inline text; the live-session pulse dot and
-the pending spinner are circles by nature; the scrollbar thumb is a pill so it does not collide
+takes a 2px radius so it does not read as a hard box on inline text; the pending spinner is a circle
+by nature; the scrollbar thumb is a pill so it does not collide
 visually with the square UI it scrolls. The fourth is a world's ornament, which is no control and holds nothing: Erg's sun, a ring and a
 disc (see «Erg»), and Fucina's gauge, a dial of rings and graduations (see «Fucina»).
 
 **Parsec rounds where a hand lands**, with three radii of its own. `radius-control`, 1.25rem, is
 on every `Button` and every control drawn by hand, the segments of the mode toggle and the box
-that holds them and the session bar's buttons among them: half the height of a one-line button,
+that holds them among them: half the height of a one-line button,
 so a pill, and a rounded plate when the label wraps. `radius-field`, 0.75rem, is on inputs,
 textareas, selects and error notes. `radius-panel`, 1rem, is on the dialog. A row's marker is a
 disc. What stays square there: the calendar's day cells and the theme picker's cards; the
-read-only band and the session bar, which are full-bleed; native checkboxes and radios; the
+read-only band, which is full-bleed; native checkboxes and radios; the
 status glyphs; and the bars of a chart, which keep square ends because a rounded end misstates a
 length. A text link stays text.
 
@@ -899,11 +890,11 @@ a border because each one is a radio button, not a card that holds content.
   questions.
 
 ### Read-Only Band
-A full-width band in the chrome, above the running-session bar: `warn-field` ground, `ink` text, a
+A full-width band in the chrome, directly under the header: `warn-field` ground, `ink` text, a
 bottom rule in `line`. It carries one sentence — this account may look and not change. `warn` rather
 than `bad` because nothing is wrong; it is a condition to know about before trying something, not a
-failure. It lives in the chrome for the same reason the session bar does: it is true of the whole
-application, not of whichever screen is open. While it shows, the screens below it render no write
+failure. It lives in the chrome because it is true of the whole application, not of whichever
+screen is open. While it shows, the screens below it render no write
 controls at all rather than disabled ones — except where disabling carries the meaning better, as a
 step's status menu does, because its value is information worth reading. The mode and the theme can
 still be chosen: the choice stays on the device and writes nothing to the account.
@@ -1017,21 +1008,6 @@ and may carry one primary action beneath it. It is the page's `<h1>` unless some
 the room of a sentence that is not being said just now, invisible and unread, so that what is below
 does not move under the pointer: the settings page uses it while a choice of theme is being saved.
 
-### Running Session Bar (signature)
-A full-bleed inverted bar in the app chrome, above every page's dateline. A pulsing `good` dot, the
-elapsed clock in mono lead with tabular figures, the task title as a linked sentence in serif, and
-the Stop action pinned right (on a phone, on the line under the title) as an `inverse-ink` button (a rectangle in Verdetto, Erg and Fucina,
-where it is no plate; a pill in Parsec, with «Scarta sessione» beside it, and no ring). The Stop is dimmed, with one line of
-prose under the bar saying why, while the archive is still being read, when its read failed (the
-line then carries «Riprova») and while the bar checks whether the session's task still exists.
-When that task no longer exists, the bar says so in prose and offers "Scarta sessione" instead;
-the same outlined button sits beside the Stop after a save that failed, or one that has waited
-twenty seconds. A session that has been
-stopped and not yet saved is not live: the dot stops pulsing and dims, the clock stands at the
-instant of the stop, and the action reads «Salva la sessione»; when nothing else on the bar
-explains it, a line says when it was stopped. A save that takes long gets its own line of prose
-in the same place.
-
 ## Do's and Don'ts
 
 ### Do:
@@ -1076,7 +1052,8 @@ in the same place.
 - **Don't** use slash-opacity on a colour token (`bg-panel/50`); the tokens are complete `oklch()`
   values and it silently fails.
 - **Don't** round a corner in Verdetto, Erg or Fucina. Square is their form language; the focus
-  ring, the two dots, the scrollbar thumb, Erg's sun and Fucina's gauge are the only exceptions. A
+  ring, the pending spinner, the scrollbar thumb, Erg's sun and Fucina's gauge are the only
+  exceptions. A
   plate's cut corner is not a round one. In Parsec round through its three radii and the hooks,
   and leave square what «Shapes» lists: a chart's bar never takes a round end.
 - **Don't** clip a focusable element: a `clip-path` cuts its focus ring with it. Draw the cut on a

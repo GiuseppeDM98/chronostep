@@ -17,7 +17,6 @@ import {
   doc,
   getDocFromServer,
   getDocsFromServer,
-  setDoc,
   getFirestore,
   query,
   updateDoc,
@@ -47,7 +46,7 @@ import {
   type CaptureWriteResult,
 } from "../lib/aiCapture";
 import { belongsTo } from "../lib/aiAccess";
-import { emptyLedger, sessionLogId, settleRead, type ReadLedger } from "../lib/readLedger";
+import { emptyLedger, settleRead, type ReadLedger } from "../lib/readLedger";
 import { normalizeDayKey } from "../lib/dates";
 import { READ_ONLY_MESSAGE, isDemoAccount } from "../lib/demoAccount";
 import { firebaseApp } from "../lib/firebaseClient";
@@ -302,13 +301,7 @@ export type TaskStore = TaskStoreState & {
   updateStep: (id: string, input: UpdateStepInput) => Promise<void>;
   updateStepOrders: (updates: Array<{ id: string; order: number }>) => Promise<void>;
   deleteStep: (id: string) => Promise<void>;
-  /** With `session`, the log is the save of that stopped session: saving it twice writes one log. */
-  createWorkLog: (input: CreateWorkLogInput, session?: { startedAt: string }) => Promise<void>;
-  /**
-   * Whether the server holds the log of the session that began at `startedAt`. Asked before a
-   * stopped session is saved a second time; throws when the server cannot be asked.
-   */
-  hasSessionLog: (startedAt: string) => Promise<boolean>;
+  createWorkLog: (input: CreateWorkLogInput) => Promise<void>;
   updateWorkLog: (id: string, input: UpdateWorkLogInput) => Promise<void>;
   deleteWorkLog: (id: string) => Promise<void>;
   /** Write a whole reviewed capture plan. Once writing has begun it reports what landed and what did not, rather than rejecting. */
@@ -322,8 +315,8 @@ export type TaskStore = TaskStoreState & {
  * Calling this hook directly from each page — which is what the app used to do — gives every route
  * its own copy of the data and its own three Firestore queries, so navigating re-reads everything
  * and two mounted consumers can hold different snapshots of the same account. One provider at the
- * root fixes both, and it is what lets the app chrome write (the global Stop button needs the store
- * from outside any page).
+ * root fixes both, and it is what lets the app chrome, which is outside any page, ask whether the
+ * account is read-only.
  */
 const useTaskStoreState = (): TaskStore => {
   const { user } = useAuth();
@@ -439,9 +432,8 @@ const useTaskStoreState = (): TaskStore => {
    * The re-read that follows a single write. It never throws.
    *
    * The write has gone through by the time this runs, and a caller that heard an error here said
-   * so about the write: the dialog stayed open, the session stayed running, and a second click
-   * created the task, the step or the minutes a second time — or tried to delete what was already
-   * gone. A re-read that fails is tried once more; if that fails too it is in `loadError`, which
+   * so about the write: the dialog stayed open, and a second click created the task, the step or the
+   * log entry a second time — or tried to delete what was already gone. A re-read that fails is tried once more; if that fails too it is in `loadError`, which
    * every page shows with «Riprova», and the write is reported as what it was.
    */
   const rereadAfterWrite = useCallback(async () => {
@@ -735,32 +727,11 @@ const useTaskStoreState = (): TaskStore => {
     [db, ensureCanWrite, rereadAfterWrite],
   );
 
-  // The archive in memory cannot answer this: it is as old as this tab's last read, and a log
-  // saved by another tab, or corrected on another device since, is not in it. Nor can a read of
-  // the one document: the rules refuse the read of a log that does not exist. So the account's
-  // logs are asked for with the query every refresh already makes, and a write of this tab that
-  // the server has not accepted yet does not count as being there.
-  const hasSessionLog = useCallback(
-    async (startedAt: string) => {
-      const uid = ensureUserId();
-      const id = sessionLogId(uid, startedAt);
-      const found = await getDocsFromServer(query(workLogsCollection(db), where("userId", "==", uid)));
-      return found.docs.some((entry) => entry.id === id && !entry.metadata.hasPendingWrites);
-    },
-    [db, ensureUserId],
-  );
-
   const createWorkLog = useCallback(
-    async (input: CreateWorkLogInput, session?: { startedAt: string }) => {
+    async (input: CreateWorkLogInput) => {
       const uid = ensureCanWrite();
       const now = new Date().toISOString();
-      // A stopped session is saved under an id of its own (`sessionLogId`), so a second save of
-      // the same session rewrites the same log instead of adding its minutes again.
-      const write = (data: DocumentData) =>
-        session
-          ? setDoc(doc(db, "workLogs", sessionLogId(uid, session.startedAt)), data)
-          : addDoc(workLogsCollection(db), data);
-      await write({
+      await addDoc(workLogsCollection(db), {
         userId: uid,
         taskId: input.taskId,
         stepId: input.stepId ?? null,
@@ -772,11 +743,7 @@ const useTaskStoreState = (): TaskStore => {
         createdAt: now,
         updatedAt: now,
       });
-      // A stopped session does not wait for the re-read: its caller ends the session as soon as
-      // the log is in the archive. While it waited — two reads and a pause, when the first
-      // failed — the session was still «running» for a reload or another tab to stop again.
-      const reread = rereadAfterWrite();
-      if (!session) await reread;
+      await rereadAfterWrite();
     },
     [db, ensureCanWrite, rereadAfterWrite],
   );
@@ -903,8 +870,7 @@ const useTaskStoreState = (): TaskStore => {
             stepId: log.stepId ?? null,
             message: log.message,
             tags: log.tags,
-            // Always a note. A start/stop pair is the record of a timer that ran; see
-            // CaptureLogDraft in src/lib/aiCapture.ts.
+            // Always a note: see CaptureLogDraft in src/lib/aiCapture.ts.
             type: "note",
             timestamp: logTimestamp(log.dayKey, now),
             durationMinutes: log.durationMinutes ?? null,
@@ -945,7 +911,6 @@ const useTaskStoreState = (): TaskStore => {
     updateStepOrders,
     deleteStep,
     createWorkLog,
-    hasSessionLog,
     updateWorkLog,
     deleteWorkLog,
     applyCapturePlan,
