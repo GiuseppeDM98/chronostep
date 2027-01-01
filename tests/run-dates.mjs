@@ -1,11 +1,12 @@
 /**
  * Runs every suite it is given once per timezone, started with the same hooks as the other suites:
- * application code imports its siblings without an extension, and dates are read in Italian.
+ * application code imports its siblings without an extension.
  *
  * TZ has to be set before the process starts — assigning process.env.TZ afterwards does not
  * reliably move Date/Intl — so each zone gets its own child process. The zones are chosen to sit
  * on either side of Greenwich and to include two that observe DST, since a date bug in this app
- * is invisible from UTC.
+ * is invisible from UTC. The shell each child sees is English on purpose: the app writes its dates
+ * in Italian whatever the machine speaks, and a suite run on an Italian machine could not tell.
  */
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -23,7 +24,7 @@ let failed = 0;
 for (const zone of ZONES) {
   for (const suite of suites) {
     const run = spawnSync(process.execPath, ["--import", hooks, resolve(suite)], {
-      env: { ...process.env, TZ: zone },
+      env: { ...process.env, TZ: zone, LC_ALL: "en_US.UTF-8" },
       stdio: "inherit",
       // A day-by-day loop that never reaches its end must fail, not hang the run.
       timeout: 20_000,

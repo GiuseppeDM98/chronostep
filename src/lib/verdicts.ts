@@ -371,7 +371,9 @@ export type RestingTask = {
  * last touched first. A step's deadline counts for its task when it is that near and comes before
  * the task's own: nothing else on the screen would say that a step is due tomorrow. A late task
  * that did not fit in the decisions is not here: it is not one that can wait. Nor is a task the
- * decisions already show.
+ * decisions already show, even with a step due tomorrow: its own row is the one to open.
+ *
+ * `limit` cuts only what is not near: a deadline of this week is never dropped in silence.
  */
 export const restOfTheDesk = (
   tasks: Task[],
@@ -392,7 +394,7 @@ export const restOfTheDesk = (
   });
 
   const shown = new Set(decisions.map((decision) => decision.id));
-  return tasks
+  const rows = tasks
     .flatMap((task): RestingTask[] => {
       const due = dueDayOf(task.dueDate);
       if (task.status === "done" || shown.has(`task-${task.id}`)) return [];
@@ -408,8 +410,9 @@ export const restOfTheDesk = (
       if (nearA && nearB && a.due !== b.due) return a.due.localeCompare(b.due);
       if (nearA !== nearB) return nearA ? -1 : 1;
       return b.task.updatedAt.localeCompare(a.task.updatedAt);
-    })
-    .slice(0, limit);
+    });
+  const nearCount = rows.filter((row) => row.due !== undefined && isNear(row.due)).length;
+  return rows.slice(0, Math.max(limit, nearCount));
 };
 
 // ─── Dettaglio task ──────────────────────────────────────────────────────────

@@ -540,6 +540,9 @@ check("il resto: prima chi scade entro cinque giorni lavorativi, poi l'ultimo to
   const titles = restOfTheDesk([...hidden, ...open], [], [], MONDAY).map((item) => item.task.title);
   assert.deepEqual(titles, ["domani", "fra cinque", "toccato per ultimo", "lontano", "toccato prima"]);
   assert.equal(restOfTheDesk([...open, ...open], [], [], MONDAY).length, 6);
+  // Il limite taglia chi può aspettare, mai una scadenza di questa settimana.
+  const week = Array.from({ length: 8 }, () => task({ dueDate: "2026-01-14" }));
+  assert.equal(restOfTheDesk([...open, ...week], [], [], MONDAY).length, 10);
   // Ciò che sta già fra le decisioni non si ripete, qualunque sia la sua scadenza.
   const shown = [{ id: `task-${open[4].id}`, label: "domani", sentiment: "warn" as const, href: "" }];
   assert.equal(restOfTheDesk(open, [], shown, MONDAY)[0].task.title, "fra cinque");
@@ -575,6 +578,22 @@ check("il resto: lo step che scade a giorni porta su il suo task, e la data è l
       ["recente", undefined, undefined],
     ],
   );
+});
+
+// No suite mounts a page: what only the page does is read from its source.
+check("Oggi conta e apre ciò che non entra nelle prime righe, e Insights dice che le ore sono di sempre", () => {
+  const source = (name: string) => readFileSync(new URL(`../src/app/${name}`, import.meta.url), "utf8");
+  const today = source("page.tsx");
+  // Senza un limite esplicito la funzione taglierebbe da sé, e la pagina non avrebbe niente da contare.
+  assert.match(today, /nextDecisions\([^;]*Number\.POSITIVE_INFINITY,?\s*\)/);
+  assert.match(today, /decisions = showsAll \? allDecisions : allDecisions\.slice\(0, FIRST_DECISIONS\)/);
+  assert.match(today, /leftOut = allDecisions\.length - FIRST_DECISIONS/);
+  assert.match(today, /cose sono scadute o scadono oggi/);
+  assert.match(today, /onClick=\{\(\) => setShowsAll\(!showsAll\)\}/);
+  const insights = source("insights/page.tsx");
+  for (const words of ["ore di sempre, task aperti", "ore di sempre, per tag"]) {
+    assert.ok(insights.includes(`>${words}<`), `manca «${words}»`);
+  }
 });
 
 check("«senza fretta» non si dice se qualcosa scade entro il prossimo giorno lavorativo", () => {

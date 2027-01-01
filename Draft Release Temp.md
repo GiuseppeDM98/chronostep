@@ -53,6 +53,7 @@
 - Fixed a tag repeated on the same entry counting its minutes twice.
 - Fixed "Cosa faccio oggi?" showing the wrong day's work for several hours a day outside UTC, and staying on yesterday when the tab was left open overnight.
 - Fixed due dates displaying one day earlier for anyone west of Greenwich.
+- Fixed days and months appearing in the browser's language inside Italian sentences.
 - Fixed Timeline entries appearing under a date heading that contradicted the time printed on the entry itself.
 - Fixed tasks due on the 1st of a month vanishing from the Insights calendar.
 - Fixed "Prossime scadenze" filling up with long-overdue items and hiding what is actually coming.

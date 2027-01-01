@@ -113,7 +113,7 @@ it did not move that boundary.
 ```bash
 npm test              # everything
 npm run test:rules    # 57 checks on the rules, in the emulator
-npm run test:dates    # dates (14 checks) and working days (13), each × 4 timezones
+npm run test:dates    # dates (15 checks) and working days (13), each × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news, and how a distance in days is worded
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint

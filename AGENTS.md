@@ -274,10 +274,11 @@ Each of these cost an hour to diagnose and gives no useful error.
   all the suites stayed green (found 2026-12-25). `test:capture` now reads that one line from the
   source; it does not mount the hook. In the browser, against the emulators: create a task, change a
   step's status, confirm a Cattura proposal, then read the documents back from Firestore.
-- **The suites read dates in Italian because `tests/register-hooks.mjs` says so**, not because the
-  machine does. The application formats in the viewer's locale; on a Mac with no `LANG`, Node falls
-  back to English and «luglio» became «July» in two verdict checks (2026-12-25). `test:dates` loads it
-  too, through `tests/run-dates.mjs`; `test:rules` alone does not, and does not need it.
+- **Dates are written in Italian, not in the browser's language** (`LOCALE` in `src/lib/dates.ts`,
+  2027-01-01): they stand inside Italian sentences, and `toLocaleDateString(undefined, …)` made them
+  «il passo di July» and «scaduto Friday». Never format a date with `undefined` as the locale.
+  `test:dates` holds it by running with an English `LC_ALL` (`tests/run-dates.mjs`); on an Italian
+  machine nothing else would notice.
 - **A request the Claude API refuses is usually the account, not the code.** An empty credit balance
   and a spend limit set in the Console are both a plain 400; the tier's monthly cap is a 429 that
   does not clear in a minute. `describeRejection` (`src/lib/aiReply.ts`) holds the sentences for a

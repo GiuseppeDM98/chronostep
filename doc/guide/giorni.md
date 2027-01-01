@@ -48,7 +48,7 @@ Settled with the owner on 2027-01-01, after the collaudo of this count.
 - **«Il resto» holds only what can wait** (`restOfTheDesk`): never something late or due today. What is
   due within five working days comes first, nearest on top, then the last touched; each row shows its
   date, not a distance. A step due that soon, before its task, brings the task up with the step's date
-  and title.
+  and title. It shows six rows, and more when more than six are due that soon.
 - **«Senza fretta» is not said when a task or a step is due by the next working day.**
 
 ## Two phrases for two counts
@@ -81,5 +81,10 @@ another form adds it to `BARE_DAYS` in the same commit.
 
 - **A holiday is a working day to the app**, and so is a day of leave: the count is one too high in a
   week with a holiday, and no screen says so. There is no calendar of holidays to keep, by choice.
+- **On Oggi, a step due tomorrow is not named when its task is itself late or due today**: the task's
+  own row, among the first five or behind «Mostrale», is the one to open. Nor is it when the task is
+  due on the same day or before; and of several near steps of one task only the first is.
+- **An open step of a closed task counts** for what is late and what is due today, as it always did,
+  and so for «senza fretta», which can be missing with nothing on the screen to say why.
 - `daysUntilDue` and `daysBetweenKeys` (`src/lib/dates.ts`) count calendar days. They place a day on
   an axis; no screen prints them.

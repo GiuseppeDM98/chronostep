@@ -557,8 +557,7 @@ const readFirstThing = (
 
 ## 6. Tests
 
-New suite `npm run test:status` → `tests/statusReport.test.mts` (with `register-hooks`, for the
-Italian dates), in `npm test` after the last suite before `test:capture`, by the order in the
+New suite `npm run test:status` → `tests/statusReport.test.mts` (with `register-hooks`, for the imports without an extension), in `npm test` after the last suite before `test:capture`, by the order in the
 index (after `test:jobs`). Its fixture is the week of § 7.
 
 | Check | Mutation |

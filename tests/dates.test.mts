@@ -15,7 +15,9 @@ import {
   dueDateToInputValue,
   formatDayKey,
   formatDueDate,
+  formatInstantTime,
   formatMinutes,
+  formatMonthKey,
   instantDayKey,
   instantMonthKey,
   normalizeDayKey,
@@ -116,6 +118,13 @@ check("un giorno bisestile non si perde", () => {
 check("formatDayKey non sposta il giorno", () => {
   const shown = formatDayKey("2026-08-01", { day: "numeric", month: "numeric" });
   assert.ok(shown.includes("1"), `atteso il giorno 1, ottenuto "${shown}"`);
+});
+
+check("giorni e mesi sono scritti in italiano, qualunque lingua parli la macchina", () => {
+  // It can go red because run-dates.mjs starts this file in English, where the system heeds LC_ALL.
+  assert.equal(formatDayKey("2026-01-09", { weekday: "long" }), "venerdì");
+  assert.equal(formatMonthKey("2026-07", { month: "long" }), "luglio");
+  assert.equal(formatInstantTime(new Date(2026, 0, 9, 14, 5).toISOString()), "14:05");
 });
 
 check("formatMinutes", () => {
