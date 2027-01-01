@@ -283,6 +283,6 @@ site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 is i
 2026-12-31 and closes the themes; what is left of it, the owner's look behind the sign-in, is in «State» above. The specs of 02, 03 and 04
 were deleted in the commits that implemented them (`git log -- doc/spec/compagno/02-erg.md`,
 `git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`), and those of 05, in production since 2027-01-01
-(merge `f93b400`), and of 06, which has nothing to deploy beside the merge, in their own (`git log -- doc/spec/compagno/05-timer-removal.md`,
+(merge `f93b400`), and of 06, in production since 2027-01-01 (merge `930bb86`), in their own (`git log -- doc/spec/compagno/05-timer-removal.md`,
 `git log -- doc/spec/compagno/06-working-days.md`); the next step is
 `/implementa doc/spec/compagno/07-facts.md`.
