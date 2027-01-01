@@ -113,9 +113,9 @@ it did not move that boundary.
 ```bash
 npm test              # everything
 npm run test:rules    # 57 checks on the rules, in the emulator
-npm run test:dates    # 14 checks × 4 timezones
+npm run test:dates    # dates (14 checks) and working days (13), each × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
-npm run test:verdicts # the verdict engine, including that it can deliver bad news
+npm run test:verdicts # the verdict engine, including that it can deliver bad news, and how a distance in days is worded
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
 npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
@@ -185,7 +185,8 @@ interface UserSettings {
 
 **Two kinds of date, handled differently.** A due date is a day on the calendar and is stored as
 `"2026-08-27"`: it cannot drift. A timestamp is an instant, and the day it is filed under is the
-**local** day of whoever is looking. See `src/lib/dates.ts`.
+**local** day of whoever is looking. See `src/lib/dates.ts`. A *distance* between two days is a third
+thing: it is counted in working days, Monday to Friday (`src/lib/workdays.ts`).
 
 ---
 
@@ -217,6 +218,7 @@ chronostep/
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
 │       ├── dates.ts            # the two species of date
+│       ├── workdays.ts         # distances between days, Monday to Friday
 │       ├── insights.ts         # aggregation and session pairing
 │       ├── aiCapture.ts        # plan shape, normalisation, outline
 │       ├── aiPrompt.ts         # JSON schema and system prompt

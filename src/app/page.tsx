@@ -9,7 +9,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import AppShell from "../components/AppShell";
 import Verdict from "../components/Verdict";
 import { Button, StatusChip, TagList } from "../components/controls";
@@ -19,7 +19,8 @@ import { useNow } from "../hooks/useNow";
 import { useTaskStore } from "../hooks/useTaskStore";
 import { formatDayKey, formatMinutes, todayKey } from "../lib/dates";
 import { buildTaskActivity } from "../lib/insights";
-import { nextDecisions, readToday } from "../lib/verdicts";
+import { nextDecisions, readToday, restOfTheDesk } from "../lib/verdicts";
+import { describeDue } from "../lib/workdays";
 import type { WorkLog } from "../lib/types";
 
 const greeting = (hour: number) => {
@@ -28,18 +29,15 @@ const greeting = (hour: number) => {
   return "Buonasera";
 };
 
-const dueLabel = (days?: number) => {
-  if (days === undefined) return null;
-  if (days < 0) return `in ritardo di ${Math.abs(days)} ${Math.abs(days) === 1 ? "giorno" : "giorni"}`;
-  if (days === 0) return "scade oggi";
-  return `fra ${days} ${days === 1 ? "giorno" : "giorni"}`;
-};
+/** How many decisions the screen opens on: a short list is the point, see `nextDecisions`. */
+const FIRST_DECISIONS = 5;
 
 const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
   const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
   const now = useNow();
+  const today = todayKey(now);
 
   const reading = useMemo(
     () => readToday({ tasks, steps, workLogs, now }),
@@ -66,23 +64,29 @@ const TodayPage = () => {
     return map;
   }, [logDurations, workLogs]);
 
-  const decisions = useMemo(
-    () => nextDecisions(reading, { stepsById, tasksById, minutesByTask, minutesByStep }, now),
+  // Everything late or due today, in order; the screen opens on the first few and offers the others.
+  const [showsAll, setShowsAll] = useState(false);
+  const allDecisions = useMemo(
+    () =>
+      nextDecisions(
+        reading,
+        { stepsById, tasksById, minutesByTask, minutesByStep },
+        now,
+        Number.POSITIVE_INFINITY,
+      ),
     [reading, stepsById, tasksById, minutesByTask, minutesByStep, now],
   );
+  const decisions = showsAll ? allDecisions : allDecisions.slice(0, FIRST_DECISIONS);
+  const leftOut = allDecisions.length - FIRST_DECISIONS;
 
-  // What is open but not urgent — shown small, below the fold of the decision, and capped.
-  const restOfTheDesk = useMemo(() => {
-    const urgent = new Set(decisions.map((decision) => decision.id.replace(/^task-/, "")));
-    return tasks
-      .filter((task) => task.status !== "done" && !urgent.has(task.id))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, 6);
-  }, [decisions, tasks]);
+  const rest = useMemo(
+    () => restOfTheDesk(tasks, steps, allDecisions, now),
+    [tasks, steps, allDecisions, now],
+  );
 
   const displayName = user?.displayName?.split(" ")[0] ?? "";
   const dateline = `${greeting(now.getHours())}${displayName ? ` ${displayName}` : ""} · ${formatDayKey(
-    todayKey(now),
+    today,
     { weekday: "long", day: "numeric", month: "long" },
   )}`;
 
@@ -151,9 +155,10 @@ const TodayPage = () => {
                   {decisions.map((decision) => (
                     <li key={decision.id} className="border-b border-line">
                       {/*
-                        Below sm the meta drops under the title. One wrapping flex row squeezed the
+                        Below lg the meta drops under the title. One wrapping flex row squeezed the
                         title into a narrow column while the context held the first line, and the two
-                        ran into each other.
+                        ran into each other. Not sm: «in ritardo di 12 giorni lavorativi» does not
+                        shrink, and on a tablet it leaves the title less room than one word.
                       */}
                       <Link
                         href={decision.href}
@@ -172,9 +177,9 @@ const TodayPage = () => {
                               : "bg-line-strong text-line-strong"
                           }`}
                         />
-                        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-                          {/* A floor from 640px, where the row is one line: beside a long context or two long tags the title was left no width at all. */}
-                          <span className="min-w-0 flex-1 font-prose text-lead text-ink sm:min-w-[10rem]">
+                        <span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-baseline lg:gap-4">
+                          {/* A floor from 1024px, where the row is one line: beside a long context or two long tags the title was left no width at all. */}
+                          <span className="min-w-0 flex-1 font-prose text-lead text-ink lg:min-w-[10rem]">
                             {decision.label}
                           </span>
                           {/* Where the step sits is a sentence about the work, so it is prose. */}
@@ -215,44 +220,94 @@ const TodayPage = () => {
                                 : "text-ink-muted"
                             }`}
                           >
-                            {dueLabel(decision.dueInDays)}
+                            {decision.due ? describeDue(decision.due, today) : null}
                           </span>
                         </span>
                       </Link>
                     </li>
                   ))}
                 </ul>
+                {leftOut > 0 ? (
+                  <p className="mt-3 font-prose text-base text-ink-muted">
+                    {showsAll ? null : leftOut === 1 ? (
+                      "Un'altra cosa è scaduta o scade oggi. "
+                    ) : (
+                      <>
+                        Altre{" "}
+                        <span data-numeric className="font-mono text-ink">
+                          {leftOut}
+                        </span>{" "}
+                        cose sono scadute o scadono oggi.{" "}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      aria-expanded={showsAll}
+                      onClick={() => setShowsAll(!showsAll)}
+                      className="cs-control text-tiny text-ink underline underline-offset-4"
+                    >
+                      {showsAll ? "Mostra solo le prime" : leftOut === 1 ? "Mostrala" : "Mostrale"}
+                    </button>
+                  </p>
+                ) : null}
               </section>
             ) : null}
 
-            {restOfTheDesk.length > 0 ? (
+            {rest.length > 0 ? (
               <section data-cs="section" className="mt-12" aria-labelledby="resto">
                 <div className="flex items-baseline justify-between gap-4">
                   <h2 id="resto" className="cs-label text-ink-muted">
-                    Il resto, senza fretta
+                    Il resto
                   </h2>
                   <Link href="/tasks" className="cs-control text-tiny text-ink-muted no-underline hover:text-ink">
                     Tutti i task →
                   </Link>
                 </div>
                 <ul data-cs="rows" className="mt-4 border-t border-line">
-                  {restOfTheDesk.map((task) => {
+                  {rest.map(({ task, due, dueStep }) => {
                     const minutes = taskActivity.get(task.id)?.totalMinutes ?? 0;
                     return (
                       <li key={task.id} className="border-b border-line">
                         <Link
                           href={`/tasks/${task.id}`}
-                          className="flex flex-col gap-1 py-3 no-underline transition-colors hover:bg-sunken sm:flex-row sm:items-baseline sm:gap-4"
+                          className="flex flex-col gap-1 py-3 no-underline transition-colors hover:bg-sunken lg:flex-row lg:items-baseline lg:gap-4"
                         >
-                          <span className="min-w-0 flex-1 font-prose text-base text-ink sm:min-w-[10rem]">
+                          <span className="min-w-0 flex-1 font-prose text-base text-ink lg:min-w-[10rem]">
                             {task.title}
                           </span>
-                          <span className="flex items-baseline gap-4">
+                          {/* Whose deadline the date is, when it is not the task's own. */}
+                          {dueStep ? (
+                            <span className="min-w-0 font-prose text-tiny text-ink-muted">
+                              step: {dueStep.title}
+                            </span>
+                          ) : null}
+                          <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                             {task.tags?.length ? <TagList tags={task.tags} limit={2} /> : null}
                             <StatusChip status={task.status} />
+                            {/* The date, as in the task list, and not the distance: this list is read, not acted on. An empty slot keeps its column only where there are columns. */}
                             <span
                               data-numeric
-                              className="w-16 shrink-0 text-right font-mono text-tiny text-ink-muted"
+                              className={`shrink-0 font-mono text-tiny text-ink-muted whitespace-nowrap lg:block lg:min-w-20 lg:text-right ${
+                                due ? "" : "hidden"
+                              }`}
+                            >
+                              {due ? (
+                                <>
+                                  <span className="sr-only">scade </span>
+                                  {formatDayKey(due, {
+                                    weekday: "short",
+                                    day: "numeric",
+                                    month: "short",
+                                    year: due.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+                                  })}
+                                </>
+                              ) : null}
+                            </span>
+                            <span
+                              data-numeric
+                              className={`shrink-0 font-mono text-tiny text-ink-muted lg:block lg:w-16 lg:text-right ${
+                                minutes > 0 ? "" : "hidden"
+                              }`}
                             >
                               {minutes > 0 ? formatMinutes(minutes) : ""}
                             </span>

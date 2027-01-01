@@ -38,9 +38,9 @@ verification every change goes through.
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
-- `src/lib/` — `verdicts`, `dates`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
+- `src/lib/` — `verdicts`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
   `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
-- `tests/` — rules, dates, insights, verdicts, themes, capture · `scripts/` — emulator seed, screenshots
+- `tests/` — rules, dates, workdays, insights, verdicts, themes, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
@@ -54,6 +54,11 @@ silently discard every "clear this field" edit. See `UpdatePayload` in `src/lib/
 **Never format a due date with `new Date(iso).toLocaleDateString()`.** Use `formatDueDate` from
 `src/lib/dates.ts`. Due dates are `YYYY-MM-DD` day keys; instants are a different species and get
 `formatInstantTime` / `instantDayKey`.
+
+**Never print a distance in days from `daysUntilDue` or `daysBetweenKeys`.** Use `describeDue` or
+`workdaysBetween` (`src/lib/workdays.ts`): what a person reads is in working days, and says
+«lavorativi». The calendar functions are for placing a day on an axis, never for a sentence. What is
+late and what is due today stay facts of the calendar: [doc/guide/giorni.md](./doc/guide/giorni.md).
 
 **Never import `@anthropic-ai/sdk` outside `src/app/api/`.** A client component that imports it
 bundles it, and takes `ANTHROPIC_API_KEY` along if it ever reads one. The route is the only place
@@ -271,8 +276,8 @@ Each of these cost an hour to diagnose and gives no useful error.
   step's status, confirm a Cattura proposal, then read the documents back from Firestore.
 - **The suites read dates in Italian because `tests/register-hooks.mjs` says so**, not because the
   machine does. The application formats in the viewer's locale; on a Mac with no `LANG`, Node falls
-  back to English and «luglio» became «July» in two verdict checks (2026-12-25). `test:dates` and
-  `test:rules` do not load that file and do not need it.
+  back to English and «luglio» became «July» in two verdict checks (2026-12-25). `test:dates` loads it
+  too, through `tests/run-dates.mjs`; `test:rules` alone does not, and does not need it.
 - **A request the Claude API refuses is usually the account, not the code.** An empty credit balance
   and a spend limit set in the Console are both a plain 400; the tier's monthly cap is a 429 that
   does not clear in a minute. `describeRejection` (`src/lib/aiReply.ts`) holds the sentences for a

@@ -515,7 +515,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         <div className="mt-12 grid gap-12 lg:grid-cols-[1.15fr_1fr]">
           {/* ── Step ───────────────────────────────────────────────────── */}
           <section data-cs="section" aria-labelledby="titolo-step">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
+            {/* The same height as the heading of the work log, which has no menu in it: side by side, from lg, their rules must meet. */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3 lg:min-h-[2.6rem]">
               <h2
                 id="titolo-step"
                 className="cs-label text-ink-muted"
@@ -691,7 +692,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
           {/* ── Work log ───────────────────────────────────────────────── */}
           <section data-cs="section" aria-labelledby="titolo-log">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3 lg:min-h-[2.6rem]">
               <h2
                 id="titolo-log"
                 className="cs-label text-ink-muted"

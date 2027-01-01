@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:rules": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-chronostep \"node tests/firestore-rules.test.mjs\"",
-    "test:dates": "node tests/run-dates.mjs",
+    "test:dates": "node tests/run-dates.mjs tests/dates.test.mts tests/workdays.test.mts",
     "test": "npm run test:dates && npm run test:insights && npm run test:verdicts && npm run test:themes && npm run test:capture && npm run test:rules",
     "test:insights": "node --import ./tests/register-hooks.mjs tests/insights.test.mts",
     "test:verdicts": "node --import ./tests/register-hooks.mjs tests/verdicts.test.mts",

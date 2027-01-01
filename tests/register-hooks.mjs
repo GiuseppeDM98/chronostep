@@ -1,6 +1,6 @@
 /**
- * Installs the TypeScript resolution hook for the suites started with it (insights, verdicts, themes, capture), and
- * pins the language their dates are read in (below).
+ * Installs the TypeScript resolution hook for the suites started with it (dates, insights, verdicts,
+ * themes, capture), and pins the language their dates are read in (below).
  * Passed to node via `--import` so it runs before any test module is resolved.
  */
 import { register } from "node:module";

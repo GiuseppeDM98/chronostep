@@ -597,7 +597,7 @@ hours; `nextDecisions` on a job never touched: `formatHours` of its `hours` is "
 compute the week from Sunday; add today's share to the week; compare the estimate with stated
 minutes only; print the hours clause without the guard.
 
-The source check of spec 06 on «giorno / giorni» stays green with its list as it is: the forms this
+The source check of `test:verdicts` (`BARE_DAYS`) on «giorno / giorni» stays green with its list as it is: the forms this
 spec writes are «giorno di lavoro», «giorni di lavoro» and «il giorno più affollato», which are on
 it, and the capitalised labels «Giorno» and «Giorni», which it does not read. A bare «*d* giorni» is
 written nowhere.
@@ -700,7 +700,7 @@ type and the `workdayMinutes` check).
 | The button «Era un errore» on the status rows of «Storia» | 07: this spec reads the flag and adds what it means for the days |
 | «How long do jobs like this usually take» | 16 |
 | Weighting the split by how much was done | Not planned: D27 chose equal parts |
-| Holidays and leave reducing the day | Not planned: spec 06, A27 |
+| Holidays and leave reducing the day | Not planned: A27, `doc/guide/giorni.md` |
 
 ---
 

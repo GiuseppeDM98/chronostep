@@ -845,12 +845,16 @@ Oggi and the task page pass `remindAfterDays: settings.remindAfterDays ?? DEFAUL
   earliest `remindOn` through `dayRuns("il", …)` and `yearOrMonth` («l'*8* gennaio»); absent at zero.
   Headline order: late → due today → **to chase** («C'è una risposta da
   sollecitare.» / «Ci sono *n* risposte da sollecitare.», `warn`) → nothing open → nothing due.
-- **`nextDecisions`**: `limit` holds the late and due rows as today; after them come at most `limit`
-  rows to chase, steps first, sentiment `warn`, with a new `NextDecision.waiting?: Waiting`, its
+- **`nextDecisions`**: `limit` holds the late and due rows as today, sorted from the oldest deadline;
+  after them, outside that sort, come at most five rows to chase, a ceiling of their own because Oggi
+  passes no limit for the first group (its test passes `Number.POSITIVE_INFINITY` and six to chase),
+  steps first, sentiment `warn`, with a new `NextDecision.waiting?: Waiting`, its
   `workdays` counted from `waitingSince` to `todayKey(now)` and absent without a `waitingSince`. Such
   a row prints `waitingRuns(decision.waiting, "warn")` in the place of its due phrase, in
-  `font-prose text-tiny text-warn`: «in attesa di *chi* da *n* giorni lavorativi». `Verdict.tsx`
-  exports `Runs` (`{ runs: Run[] }`), which draws a list of runs; `RunSpan`, which draws one, stays
+  `font-prose text-tiny text-warn`: «in attesa di *chi* da *n* giorni lavorativi».
+  The page cuts the late and due rows itself and counts what it leaves out («Altre *n* cose sono scadute o
+  scadono oggi.», `FIRST_DECISIONS`): the rows to chase stay out of that cut and of that count.
+  `Verdict.tsx` exports `Runs` (`{ runs: Run[] }`), which draws a list of runs; `RunSpan`, which draws one, stays
   private to that file. The rows and «Storia» use `Runs`.
 - **Words shared by the screens**, in `verdicts.ts`:
 
@@ -1019,6 +1023,7 @@ New suite `npm run test:facts` → `tests/facts.test.mts` (with `register-hooks`
 | Headline order late > today > chase > nothing due; one waiting task due today, with no «Risentire il», and nothing else: «C'è una risposta da sollecitare.», `warn`, never «Oggi non scade niente.» | Move the chase rule after «nothing due» |
 | A111f, today 14 January 2026. One waiting task due today with `remindOn` the 20th, nothing else: headline «Oggi non scade niente.», `toChaseTasks` and `dueTodayTasks` empty, and the paragraph holds «1 cosa in attesa ha la scadenza arrivata o passata: la risenti il 20 gennaio.», with no `warn` or `bad` run. With a waiting step due last week and `remindOn` 8 February: «2 cose in attesa hanno la scadenza arrivata o passata: la prima la risenti il 20 gennaio.»; that step alone: «…la risenti l'8 febbraio.» On the 20th the sentence no longer counts the task, which is in `toChaseTasks` | Drop the sentence; take the latest `remindOn` |
 | `nextDecisions` with six late things and one to chase: five late rows, then the one to chase, with `waiting` | Cut the whole list at `limit` |
+| `nextDecisions` with no limit, six late things and six to chase: the six late, then five to chase | Use `limit` for the second group too |
 | `readTask` of a task «In attesa»: «In attesa.», `neutral`; with a «chi», «In attesa di Rossi.»; to chase, «Da sollecitare: aspetti da 4 giorni lavorativi.», `warn`; with only `remindOn` and no `waitingSince`, «Da sollecitare.»; past its due date with `remindOn` next week, «In attesa.»; past its due date, no run of the detail is `bad` | Count from a missing `waitingSince`; leave `bad` on the due clause |
 | `waitingRuns`: «in attesa di Rossi da 4 giorni lavorativi», «in attesa del fornitore da 1 giorno lavorativo», and «in attesa» with a count of 0 or none | Print the zero |
 | The next step skips one «In attesa»; with only that one left, inside a parent «In corso», there is no `nextStep` | Return the parent |

@@ -305,7 +305,7 @@ stylesheet by family.
   than a date: the «← Task» link grows with it, while the due date set there as data is held at
   0.75rem, beside the tags, which have that size of their own. Every other label and control is
   weight 600, so the active nav item is told by `ink` and its gold mark, not by weight. The home
-  verdict is taller than Verdetto's (the gauge's floor), so at 1440×800 «Il resto, senza fretta»
+  verdict is taller than Verdetto's (the gauge's floor), so at 1440×800 «Il resto»
   starts below the fold. A long tag in a verdict breaks, as in Erg. The picker's preview of a
   theme shows its ground, its ink, a `line-strong` rule and the three judgement hues, so Fucina's shows
   neither armour nor gold. In forced colours the primary plate has no edge, as the primary has none in Verdetto.
@@ -412,9 +412,8 @@ what moves in every world moves here too: the pending spinner.
     and no base (a row of Oggi beside a long context) its column
     was already a few pixels wide, and with `anywhere` an ordinary title was written a letter
     or a syllable to a line there, where before its words ran under their neighbour (found by the reader,
-    measured on the seeded data, before the commit). Oggi's rows now have a minimum of 10rem from
-    640px, which near 640px takes the room from the tags of a late task: one of fifteen letters
-    may break there. **A step's row** in two columns at 1024px left its title 88px at most (64 and 40 when
+    measured on the seeded data, before the commit). Oggi's rows have a minimum of 10rem where
+    they are one line, from 1024px; below it they stack, since 2027-01-01. **A step's row** in two columns at 1024px left its title 88px at most (64 and 40 when
     nested; about 61 on the seeded task), and a word wider than that broke where it used to run
     under the status menu («Raccogliere» did, on the seeded data, in every world). Asked, the
     owner chose on 2026-12-31 to send the controls to a line of their own where the title would
@@ -557,9 +556,7 @@ what moves in every world moves here too: the pending spinner.
   served carries `overflow-wrap: anywhere` on `body` and the rule that takes the app's own words
   out of it. Nothing behind the sign-in was looked at there: a title of one very long word is
   the owner's to see. The control reading
-  before the merge found no defect of behaviour, and one thing left as it is: on Oggi, near
-  640px, a row of «Il resto, senza fretta» with two long tags may put its status on two lines
-  («In / corso»), the title keeping its 10rem (read, not measured).
+  before the merge found no defect of behaviour.
 
 ## Known limits
 
