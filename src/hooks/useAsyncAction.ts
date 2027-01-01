@@ -12,6 +12,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { describeFailure } from "../lib/lostSaves";
 
 type AsyncActionState = {
   pending: boolean;
@@ -39,10 +40,7 @@ export const useAsyncAction = () => {
       return true;
     } catch (error) {
       if (mounted.current) {
-        setState({
-          pending: false,
-          error: error instanceof Error && error.message ? error.message : fallbackMessage,
-        });
+        setState({ pending: false, error: describeFailure(error, fallbackMessage) });
       }
       return false;
     }

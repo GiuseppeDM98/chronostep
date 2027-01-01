@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-31T00:00:00.000Z",
+  "generatedAt": "2027-01-01T00:00:00.000Z",
   "title": "Design System: ChronoStep",
   "extensions": {
     "colorMeta": {
@@ -208,9 +208,9 @@
       "name": "Status Chip",
       "kind": "chip",
       "refersTo": "status-chip-in-progress",
-      "description": "A drawn glyph plus a tracked label in the world's label face. The glyph carries the status independently of colour.",
+      "description": "A drawn glyph plus a tracked label in the world's label face. The glyph carries the status independently of colour: empty square, half-filled, solid, two bars. «In attesa» is neutral with two bars: waiting is not a failure.",
       "html": "<span class=\"ds-status ds-status-progress\"><svg viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect x=\"1.5\" y=\"1.5\" width=\"9\" height=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\"/><rect x=\"1.5\" y=\"1.5\" width=\"4.5\" height=\"9\" fill=\"currentColor\"/></svg>In corso</span>",
-      "css": ".ds-status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-label, 'JetBrains Mono', ui-monospace, Menlo, monospace); font-size: 0.6875rem; line-height: 1rem; letter-spacing: var(--label-tracking, 0.05em); text-transform: uppercase; } .ds-status svg { width: 12px; height: 12px; flex-shrink: 0; } .ds-status-progress { color: var(--warn, oklch(0.508 0.115 68)); } .ds-status-done { color: var(--good, oklch(0.505 0.128 155)); } .ds-status-blocked { color: var(--bad, oklch(0.515 0.178 26)); } .ds-status-todo { color: var(--ink-muted, oklch(0.442 0.012 260)); }"
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-label, 'JetBrains Mono', ui-monospace, Menlo, monospace); font-size: 0.6875rem; line-height: 1rem; letter-spacing: var(--label-tracking, 0.05em); text-transform: uppercase; } .ds-status svg { width: 12px; height: 12px; flex-shrink: 0; } .ds-status-progress { color: var(--warn, oklch(0.508 0.115 68)); } .ds-status-done { color: var(--good, oklch(0.505 0.128 155)); } .ds-status-blocked { color: var(--ink-muted, oklch(0.442 0.012 260)); } .ds-status-todo { color: var(--ink-muted, oklch(0.442 0.012 260)); }"
     },
     {
       "name": "Tag",
@@ -240,9 +240,17 @@
       "name": "Ruled List Row",
       "kind": "card",
       "refersTo": "input-text",
-      "description": "This system's replacement for the card: rows divided by 1px rules, hovering to the sunken wash, with the cost of the work in mono at the right and an em dash where there is none. The marker is an 8px square in Verdetto, drawn here; a bar in Erg, a notched square in Fucina, and in Parsec a disc inside a 1px ring of its own colour, whose gap follows the row's wash.",
+      "description": "This system's replacement for the card: rows divided by 1px rules, hovering to the sunken wash, with the cost of the work in mono at the right and an em dash where there is none. On Oggi a row to chase has an amber marker and, in place of the due phrase, the waiting phrase in amber prose with its figure in mono. The marker is an 8px square in Verdetto, drawn here; a bar in Erg, a notched square in Fucina, and in Parsec a disc inside a 1px ring of its own colour, whose gap follows the row's wash.",
       "html": "<ul class=\"ds-list\"><li class=\"ds-row\"><a class=\"ds-row-link\" href=\"#\"><span class=\"ds-dot ds-dot-bad\" aria-hidden=\"true\"></span><span class=\"ds-row-body\"><span class=\"ds-row-title\">Preventivo Rossi</span><span class=\"ds-row-context\">in Offerte di settembre</span><span class=\"ds-row-cost\">1h 25m finora</span><span class=\"ds-row-due\">in ritardo di 3 giorni lavorativi</span></span></a></li><li class=\"ds-row\"><a class=\"ds-row-link\" href=\"#\"><span class=\"ds-dot\" aria-hidden=\"true\"></span><span class=\"ds-row-body\"><span class=\"ds-row-title\">Richiamare il fornitore</span><span class=\"ds-row-cost\">—</span></span></a></li></ul>",
       "css": ".ds-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line, oklch(0.893 0.006 255)); } .ds-row { border-bottom: 1px solid var(--line, oklch(0.893 0.006 255)); } .ds-row-link { display: flex; gap: 12px; padding: 16px 8px; text-decoration: none; transition: background-color 0.15s; } .ds-row-link:hover { background: var(--sunken, oklch(0.952 0.005 255)); } .ds-dot { width: 8px; height: 8px; flex-shrink: 0; margin-top: 8px; background: var(--line-strong, oklch(0.795 0.008 255)); } .ds-dot-bad { background: var(--bad, oklch(0.515 0.178 26)); } .ds-row-body { display: flex; flex: 1 1 0; min-width: 0; align-items: baseline; gap: 16px; } .ds-row-title { flex: 1 1 0; min-width: 0; font-family: Literata, Georgia, serif; font-size: 1.25rem; line-height: 1.75rem; color: var(--ink, oklch(0.22 0.014 260)); } .ds-row-context { font-family: Literata, Georgia, serif; font-size: 0.75rem; color: var(--ink-muted, oklch(0.442 0.012 260)); } .ds-row-cost { flex-shrink: 0; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--ink-muted, oklch(0.442 0.012 260)); } .ds-row-due { flex-shrink: 0; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 0.75rem; color: var(--bad, oklch(0.515 0.178 26)); }"
+    },
+    {
+      "name": "Storia (dated records)",
+      "kind": "custom",
+      "refersTo": "button-quiet",
+      "description": "A ruled list on the task page, newest first: date in mono, sentence in prose, the step's title as typed, the reason muted after a colon, a quiet underlined control. A marked row stays in place, muted with its figures. Below 640px date and control share the first line. While it works the control takes aria-disabled, not disabled, so the focus stays.",
+      "html": "<ul class=\"ds-history\"><li class=\"ds-history-row\"><time class=\"ds-history-date\">31 dic 2026</time><p class=\"ds-history-text\">da «In corso» a «Fatto» · Codici delle scatole</p><button type=\"button\" class=\"ds-history-action\">Era un errore</button></li><li class=\"ds-history-row ds-history-marked\"><time class=\"ds-history-date\">28 dic 2026</time><p class=\"ds-history-text\">scadenza dal <span class=\"ds-history-figure\">6</span> all'<span class=\"ds-history-figure\">11</span> gennaio<span class=\"ds-history-reason\">: manca il listino</span><span class=\"ds-history-note\"> (segnato come errore)</span></p><button type=\"button\" class=\"ds-history-action\">Conta di nuovo</button></li></ul>",
+      "css": ".ds-history { list-style: none; margin: 0; padding: 0; } .ds-history-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line, oklch(0.893 0.006 255)); } .ds-history-date { flex-shrink: 0; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 0.75rem; line-height: 1.1rem; font-variant-numeric: tabular-nums; color: var(--ink-muted, oklch(0.442 0.012 260)); } .ds-history-text { order: 1; flex: 0 0 100%; min-width: 0; margin: 0; font-family: Literata, Georgia, serif; font-size: 0.9375rem; line-height: 1.55rem; color: var(--ink, oklch(0.22 0.014 260)); } .ds-history-figure { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-history-reason, .ds-history-note, .ds-history-marked .ds-history-text { color: var(--ink-muted, oklch(0.442 0.012 260)); } .ds-history-note { font-size: 0.75rem; } .ds-history-action { margin-left: auto; flex-shrink: 0; padding: 0; border: 0; background: none; font-family: var(--font-label, 'JetBrains Mono', ui-monospace, Menlo, monospace); font-size: 0.75rem; line-height: 1.1rem; color: var(--ink-muted, oklch(0.442 0.012 260)); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .ds-history-action:hover { color: var(--ink, oklch(0.22 0.014 260)); } .ds-history-action:focus-visible { outline: 2px solid var(--focus, oklch(0.55 0.17 258)); outline-offset: 2px; border-radius: 2px; } .ds-history-action[aria-disabled=\"true\"] { opacity: 0.5; cursor: not-allowed; } @media (min-width: 640px) { .ds-history-row { flex-wrap: nowrap; } .ds-history-date { width: 6rem; } .ds-history-text { order: 0; flex: 1 1 0; } .ds-history-action { margin-left: 0; } }"
     },
     {
       "name": "Mode Toggle",
@@ -325,7 +333,7 @@
       "Do keep all text at `ink` or `ink-muted`; use `line` / `line-strong` for rules only.",
       "Do draw magnitude as a filled `ink` bar on a `sunken` track, or as column height.",
       "Do draw zero rather than leaving a slot blank: an em dash (—) with an `sr-only` explanation is this system's mark for \"nothing here\".",
-      "Do pass `pending` to every button that fires an async write; it disables, announces `aria-busy`, and shows a spinner.",
+      "Do pass `pending` to every button that fires an async write; it disables, announces `aria-busy`, and shows a spinner. The controls of «Storia» take `aria-disabled` instead.",
       "Do pair every status colour with its drawn glyph, so status survives greyscale.",
       "Do ship every world in light and dark: a colour token every world shares needs a value in each world's two blocks, and `npm run test:themes` fails when one of its list is missing.",
       "Do divide regions with 1px rules and vertical rhythm: `line` in Verdetto, `line-strong` for Erg's lists and verdict block and for the top rule of Fucina's lists; in Parsec `line`, and the `line-strong` horizon under the verdict block.",

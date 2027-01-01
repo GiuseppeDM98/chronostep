@@ -366,7 +366,7 @@ const InsightsPageContent = () => {
                           "Niente registrato in questa giornata"
                         )}
                         {selectedTasks.length > 0
-                          ? `, e ${selectedTasks.length === 1 ? "un task scade" : `${selectedTasks.length} task scadono`} qui.`
+                          ? `. È la scadenza di ${selectedTasks.length === 1 ? "un task" : `${selectedTasks.length} task`}.`
                           : "."}
                       </p>
                       {selectedTasks.length > 0 ? (

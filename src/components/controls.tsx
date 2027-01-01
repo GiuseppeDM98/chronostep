@@ -159,24 +159,26 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "Da fare",
   in_progress: "In corso",
   done: "Fatto",
-  blocked: "Fermo",
+  blocked: "In attesa",
 };
 
 export const STEP_STATUS_LABELS: Record<StepStatus, string> = {
   todo: "Da fare",
   in_progress: "In corso",
   done: "Fatto",
+  blocked: "In attesa",
 };
 
 const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "text-ink-muted",
   in_progress: "text-warn",
   done: "text-good",
-  blocked: "text-bad",
+  // Waiting for somebody is not a failure. It turns amber on Oggi, when it is time to chase.
+  blocked: "text-ink-muted",
 };
 
 /**
- * A drawn glyph per status: empty square, half-filled, solid, crossed.
+ * A drawn glyph per status: empty square, half-filled, solid, two bars.
  *
  * Colour alone is not a channel. These read correctly in greyscale and to anyone who cannot
  * separate the green from the amber.
@@ -187,7 +189,7 @@ const StatusGlyph = ({ status }: { status: TaskStatus }) => (
     {status === "in_progress" ? <rect x="1.5" y="1.5" width="4.5" height="9" fill="currentColor" /> : null}
     {status === "done" ? <rect x="1.5" y="1.5" width="9" height="9" fill="currentColor" /> : null}
     {status === "blocked" ? (
-      <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M4.5 3.5v5M7.5 3.5v5" fill="none" stroke="currentColor" strokeWidth="1.25" />
     ) : null}
   </svg>
 );

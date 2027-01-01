@@ -112,11 +112,12 @@ it did not move that boundary.
 
 ```bash
 npm test              # everything
-npm run test:rules    # 57 checks on the rules, in the emulator
+npm run test:rules    # 74 checks on the rules, in the emulator
 npm run test:dates    # dates (15 checks) and working days (13), each × 4 timezones
 npm run test:insights # aggregation: start/stop pairing, buckets, totals
 npm run test:verdicts # the verdict engine, including that it can deliver bad news, and how a distance in days is worded
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
+npm run test:facts    # what a change of status, deadline or estimate stamps and records, and what a history adds up to
 npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
@@ -136,7 +137,18 @@ Greenwich.
 ## Data model
 
 ```typescript
-interface Task {
+// What a task and a step both know about their own course. Days, never instants.
+interface Course {
+  startedOn?: string;
+  closedOn?: string;
+  waitingFor?: string;       // only while the status is "blocked", read «In attesa»
+  waitingSince?: string;
+  remindOn?: string;         // the day to chase
+  estimateMinutes?: number;
+  estimateBy?: "me" | "ai";
+}
+
+interface Task extends Course {
   id: string;
   userId: string;
   title: string;
@@ -149,14 +161,14 @@ interface Task {
   updatedAt: string;
 }
 
-interface Step {
+interface Step extends Course {
   id: string;
   userId: string;
   taskId: string;
   parentStepId?: string; // nesting
   title: string;
   description?: string;
-  status: "todo" | "in_progress" | "done";
+  status: "todo" | "in_progress" | "done" | "blocked";
   order: number;         // relative to SIBLINGS, not global
   dueDate?: string;
   createdAt: string;
@@ -175,10 +187,28 @@ interface WorkLog {
   durationMinutes?: number;
 }
 
+// One dated fact about a task or a step, written in the same batch as the change it records.
+interface Change {
+  id: string;
+  userId: string;
+  taskId: string;
+  stepId?: string;
+  field: "status" | "dueDate" | "estimateMinutes";
+  from: string | number | null;
+  to: string | number | null;
+  at: string;                // when it was recorded
+  day: string;               // the day it happened
+  reason?: string;
+  correction?: boolean;      // «era un errore»: the only field that may change
+  via: "hand" | "capture" | "routine";
+  cause?: "created" | "cascade";
+}
+
 // What an account chose about the app itself: one document, its id is the uid.
 interface UserSettings {
   userId: string;
   world?: string;            // the theme
+  remindAfterDays?: number;  // working days of waiting before something is to be chased
   updatedAt: string;
 }
 ```
@@ -201,7 +231,7 @@ chronostep/
 │   │   ├── capture/            # Cattura — notes in, a proposal out
 │   │   ├── api/ai/capture/     # the only server route: a proxy for the Claude API
 │   │   ├── timeline/ report/ insights/
-│   │   ├── settings/           # light or dark, and the theme
+│   │   ├── settings/           # light or dark, the theme, when to chase
 │   │   ├── layout.tsx          # fonts, theme before paint, the direction contract
 │   │   └── globals.css         # OKLCH tokens of every theme, light and dark
 │   ├── components/
@@ -212,11 +242,15 @@ chronostep/
 │   │   ├── WorldOrnament.tsx   # the drawings a theme shows where its stylesheet says
 │   │   ├── Dialog.tsx          # dialog with a focus trap
 │   │   ├── controls.tsx        # labelled fields, buttons with state
+│   │   ├── ChangeHistory.tsx   # «Storia»: the dated records of a task
+│   │   ├── CourseFields.tsx    # waiting, estimate and dates in the dialogs
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   └── CaptureReview.tsx   # the proposal, before it becomes data
 │   ├── hooks/                  # auth, store, theme, settings, clock, AI access
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
+│       ├── facts.ts            # what a change means, and what it leaves in the history
+│       ├── courseForm.ts       # what those dialog fields send and refuse
 │       ├── dates.ts            # the two species of date
 │       ├── workdays.ts         # distances between days, Monday to Friday
 │       ├── insights.ts         # aggregation and session pairing
@@ -232,7 +266,7 @@ chronostep/
 │       ├── colorMath.ts        # contrast and distance of OKLCH colours
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
-├── tests/                      # rules, dates, aggregation, verdicts, themes, capture
+├── tests/                      # rules, dates, aggregation, verdicts, themes, facts, capture
 ├── scripts/                    # emulator seed, screenshots
 ├── firestore.rules
 ├── PRODUCT.md                  # product truth

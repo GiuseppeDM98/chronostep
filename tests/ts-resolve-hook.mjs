@@ -8,7 +8,7 @@
  * with `.ts`.
  *
  * Registered by tests/register-hooks.mjs, which `test:dates` (through run-dates.mjs),
- * `test:insights`, `test:verdicts`, `test:themes` and `test:capture` pass via `node --import`.
+ * `test:insights`, `test:verdicts`, `test:themes`, `test:facts` and `test:capture` pass via `node --import`.
  */
 export async function resolve(specifier, context, nextResolve) {
   try {

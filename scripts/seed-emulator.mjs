@@ -63,6 +63,27 @@ const at = (date, hours, minutes) => {
 
 const now = new Date();
 const today = dayKey(now);
+
+const isWorkday = (date) => date.getDay() !== 0 && date.getDay() !== 6;
+/** The nth working day after today, or before it when `count` is negative. Found by walking. */
+const workday = (count) => {
+  const direction = count < 0 ? -1 : 1;
+  let cursor = now;
+  for (let left = Math.abs(count); left > 0; ) {
+    cursor = addDays(cursor, direction);
+    if (isWorkday(cursor)) left -= 1;
+  }
+  return cursor;
+};
+/** W(n): the nth working day before today, as a day key. F(n): the nth after. */
+const W = (count) => dayKey(workday(-count));
+const F = (count) => dayKey(workday(count));
+/** The last Saturday before today: a day off on which something was written down. */
+const lastSaturday = (() => {
+  let cursor = addDays(now, -1);
+  while (cursor.getDay() !== 6) cursor = addDays(cursor, -1);
+  return cursor;
+})();
 const endOfMonth = dayKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
 // ── Fixture ──────────────────────────────────────────────────────────────────
@@ -101,6 +122,8 @@ const build = (userId) => {
       priority: "high",
       tags: ["legale"],
       dueDate: dayKey(addDays(now, 2)),
+      waitingFor: "lo studio legale",
+      waitingSince: W(2),
     },
     {
       id: "report-mensile",
@@ -132,6 +155,81 @@ const build = (userId) => {
       priority: null,
       tags: ["interno"],
       dueDate: dayKey(addDays(now, -9)),
+    },
+    {
+      // The one with a whole history: a start, two moves of the deadline, steps closed on days.
+      id: "revisione-catalogo",
+      ...base,
+      title: "Revisione del catalogo",
+      description: null,
+      status: "in_progress",
+      priority: "medium",
+      tags: ["interno", "catalogo"],
+      dueDate: F(10),
+      startedOn: W(8),
+    },
+    {
+      // With «Migrazione listino 2026» it makes «il listino» ambiguous, on purpose.
+      id: "listino-ricambi",
+      ...base,
+      title: "Listino ricambi",
+      description: null,
+      status: "todo",
+      priority: "low",
+      tags: ["listino"],
+      dueDate: null,
+    },
+    {
+      id: "revisione-mensile",
+      ...base,
+      title: "Revisione mensile",
+      description: null,
+      status: "todo",
+      priority: null,
+      tags: [],
+      dueDate: null,
+    },
+    {
+      id: "etichette-magazzino",
+      ...base,
+      title: "Etichette magazzino",
+      description: null,
+      status: "done",
+      priority: null,
+      tags: ["interno"],
+      dueDate: null,
+      startedOn: W(30),
+      closedOn: W(26),
+      estimateMinutes: 16 * 60,
+      estimateBy: "me",
+    },
+    {
+      id: "scheda-scatole",
+      ...base,
+      title: "Scheda tecnica scatole",
+      description: null,
+      status: "done",
+      priority: null,
+      tags: ["interno"],
+      dueDate: null,
+      startedOn: W(22),
+      closedOn: W(20),
+      estimateMinutes: 8 * 60,
+      estimateBy: "me",
+    },
+    {
+      id: "ordine-pallet",
+      ...base,
+      title: "Ordine pallet",
+      description: null,
+      status: "done",
+      priority: null,
+      tags: ["interno"],
+      dueDate: null,
+      startedOn: W(15),
+      closedOn: W(8),
+      estimateMinutes: 24 * 60,
+      estimateBy: "ai",
     },
   ];
 
@@ -166,7 +264,65 @@ const build = (userId) => {
     step("m3", "migrazione-listino", "Caricare il nuovo listino", "todo", 3),
 
     step("c1", "contratto-fornitore", "Rileggere le clausole di recesso", "in_progress", 1),
+
+    step("r1", "revisione-catalogo", "Raccogliere le schede prodotto", "done", 1, {
+      startedOn: W(8),
+      closedOn: W(5),
+    }),
+    step("r2", "revisione-catalogo", "Controllare i codici", "in_progress", 2, { startedOn: W(5) }),
+    step("r2a", "revisione-catalogo", "Codici delle scatole", "done", 1, {
+      parentStepId: "r2",
+      startedOn: W(5),
+      closedOn: W(1),
+    }),
+    step("r2b", "revisione-catalogo", "Codici dei sacchetti", "todo", 2, { parentStepId: "r2" }),
+    step("r3", "revisione-catalogo", "Mandare in stampa", "todo", 3),
   ];
+
+  // The history. Every date above that comes from a change of status has its record here, at noon
+  // of its day; «Sistemare l'archivio 2025» has none: it was closed before the history began.
+  const changes = [];
+  const change = (taskId, stepId, field, from, to, daysBack, reason = null) => {
+    const day = workday(-daysBack);
+    changes.push({
+      id: `change-${changes.length + 1}`,
+      userId,
+      taskId,
+      stepId,
+      field,
+      from,
+      to,
+      // One second apart: several changes of one noon keep the order they are written in.
+      at: new Date(new Date(at(day, 12, 0)).getTime() + changes.length * 1000).toISOString(),
+      day: dayKey(day),
+      reason,
+      cause: null,
+      correction: false,
+      via: "hand",
+    });
+  };
+  const moved = (taskId, stepId, from, to, daysBack) =>
+    change(taskId, stepId, "status", from, to, daysBack);
+
+  moved("revisione-catalogo", null, "todo", "in_progress", 8);
+  moved("revisione-catalogo", "r1", "todo", "in_progress", 8);
+  moved("revisione-catalogo", "r1", "in_progress", "done", 5);
+  moved("revisione-catalogo", "r2", "todo", "in_progress", 5);
+  moved("revisione-catalogo", "r2a", "todo", "in_progress", 5);
+  moved("revisione-catalogo", "r2a", "in_progress", "done", 1);
+  change("revisione-catalogo", null, "dueDate", F(3), F(6), 4, "manca il listino");
+  change("revisione-catalogo", null, "dueDate", F(6), F(10), 2);
+
+  for (const [taskId, start, close] of [
+    ["etichette-magazzino", 30, 26],
+    ["scheda-scatole", 22, 20],
+    ["ordine-pallet", 15, 8],
+  ]) {
+    moved(taskId, null, "todo", "in_progress", start);
+    moved(taskId, null, "in_progress", "done", close);
+  }
+
+  moved("contratto-fornitore", null, "in_progress", "blocked", 2);
 
   // Sessions spread over the last seven weeks, so the heatmap fills and the previous month has a
   // total worth comparing against. Weekends stay light, as they would in a real diary.
@@ -192,8 +348,13 @@ const build = (userId) => {
     { offset: 0, minutes: 72, task: "preventivo-rossi", tags: ["cliente"], step: "s2a", note: "Ripreso il calcolo dei costi materiali." },
   ];
 
+  // The last working day and the last Saturday hold only what is planted on them below, whatever
+  // day the seed runs on: a session that falls there goes to the third working day back.
+  const reserved = new Set([W(1), dayKey(lastSaturday)]);
+
   sessions.forEach((session, index) => {
-    const day = addDays(now, session.offset);
+    const meant = addDays(now, session.offset);
+    const day = reserved.has(dayKey(meant)) ? workday(-3) : meant;
     workLogs.push({
       id: `log-${index}`,
       userId,
@@ -217,13 +378,33 @@ const build = (userId) => {
     message: "Il cliente ha chiesto anche la variante con stampa a due colori.",
     tags: ["cliente"],
     type: "note",
-    timestamp: at(addDays(now, -1), 9, 52),
+    timestamp: at(workday(-1), 9, 52),
     durationMinutes: null,
     createdAt: stamp,
     updatedAt: stamp,
   });
 
-  return { tasks, steps, workLogs };
+  const note = (id, taskId, day, durationMinutes, message) =>
+    workLogs.push({
+      id,
+      userId,
+      taskId,
+      stepId: null,
+      message,
+      tags: [],
+      type: "note",
+      timestamp: at(day, 12, 0),
+      durationMinutes,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+  note("log-listino", "migrazione-listino", workday(-1), 120, "Ricontrollati i codici doppi.");
+  note("log-sabato", "migrazione-listino", lastSaturday, null, "Riletto il listino a casa.");
+  note("log-etichette", "etichette-magazzino", workday(-29), 120, "Provate le etichette nuove.");
+  note("log-scheda", "scheda-scatole", workday(-21), 90, "Misurate le scatole campione.");
+  note("log-pallet", "ordine-pallet", workday(-14), 180, "Confrontati due fornitori di pallet.");
+
+  return { tasks, steps, workLogs, changes };
 };
 
 // ── Write ────────────────────────────────────────────────────────────────────
@@ -236,7 +417,7 @@ const testEnv = await initializeTestEnvironment({
 });
 
 await testEnv.clearFirestore();
-const { tasks, steps, workLogs } = build(userId);
+const { tasks, steps, workLogs, changes } = build(userId);
 
 await testEnv.withSecurityRulesDisabled(async (context) => {
   const db = context.firestore();
@@ -247,6 +428,7 @@ await testEnv.withSecurityRulesDisabled(async (context) => {
   await write("tasks", tasks);
   await write("steps", steps);
   await write("workLogs", workLogs);
+  await write("changes", changes);
 });
 
 await testEnv.cleanup();
@@ -257,6 +439,7 @@ console.log(`
     task       ${tasks.length}
     step       ${steps.length}
     work log   ${workLogs.length}
+    storia     ${changes.length}
 
   Avvia l'app contro gli emulatori:
     NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev

@@ -13,27 +13,22 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2027-01-01. Every distance in days is in working days, Monday to Friday**, and says so:
-«in ritardo di 1 giorno lavorativo», or the name of the day when there is none in between («scaduto
-venerdì», «scade domenica»). Verified against the emulators with the clock on a Friday, a Saturday
-and a Monday, in the four worlds, light and dark.
+**Latest — 2027-01-01. A task and a step know when they were started and closed, whom they wait for
+and what they were estimated at; every change of status, deadline or estimate leaves a dated record.**
+Verified against the emulators, in the four worlds, light and dark.
 
-- **What is late and what is due today did not change**: the calendar decides it. The contract, the
-  two phrases and the traps: [doc/guide/giorni.md](./doc/guide/giorni.md).
-- **Oggi** lists from the oldest deadline, counts and offers the late or due things that do not fit
-  in five rows, and «Il resto» never holds one; its rows stack up to 1023px, the phrase being
-  longer. In **Insights** the two breakdowns that look at the whole history say so beside their
-  heading.
-- **In production since 2027-01-01** (merge `930bb86`; no rules to deploy), on the owner's «ok fino
-  a main». Seen on the live site without signing in.
-- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). Until
-  `doc/spec/compagno/08-worked-days.md` no manual control records minutes, only Cattura does, so
-  Insights can say that a month does not keep pace for this reason alone.
-- **The owner's, behind the sign-in on the live site**: Oggi and Insights as they are now, the pages
-  without the timer, Parsec, the long words, the form dialogs, and his first use of Cattura in
-  production.
-- **Next**: the series `doc/spec/compagno/` — thirteen specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/07-facts.md`.
+- «Fermo» is «In attesa», on steps too: not lateness, but something to chase, in amber. The task page
+  has «Storia», where a record can be marked «Era un errore»; the settings, «Sollecita dopo». How it
+  all works, its traps and limits: [doc/guide/fatti.md](./doc/guide/fatti.md).
+- **Not in production yet. The owner's, and in this order**: `firebase deploy --only
+  firestore:rules` **before** the merge (with the old rules the new code loads no page); «ok,
+  unisci»; then move a deadline on the live site, read «Storia», and mark it if it was a trial.
+- **Also the owner's, behind the sign-in on the live site**: Oggi and Insights with the working
+  days, the pages without the timer, Parsec, the long words, the form dialogs, and his first use of
+  Cattura in production.
+- **Next**: the series `doc/spec/compagno/` — twelve specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/08-worked-days.md`. Until it no manual
+  control records minutes, only Cattura does.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -74,6 +69,10 @@ full contract is an HTML comment at the top of `<body>` in `src/app/layout.tsx` 
 cleared control as `{ dueDate: undefined }` — a key that is present but empty — and the old
 value-presence guard silently discarded every "empty this field" edit, including the one that moves
 a substep back to the top level. See `UpdatePayload` in `src/lib/types.ts`.
+
+**A change and its record are one batch, and only a move out of «Da fare» is a start**
+(`src/lib/facts.ts`; `writeWithFacts` and `createWithFacts` are the only writers). The waiting status is
+stored as `blocked`. Of these fields a dialog sends only what was touched.
 
 **Two kinds of date, handled differently** (`src/lib/dates.ts`), and a distance between two days. A due date is a calendar day and is
 stored as `"2026-08-27"`. A work-log timestamp is an instant, and the day it is filed under is the
@@ -145,6 +144,8 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions`, `restOfTheDesk` |
 | `src/lib/dates.ts` | Day keys, due dates, instants, formatting, `formatMinutes` |
 | `src/lib/workdays.ts` | Working-day arithmetic, `dueDayOf` for a stored due date, `readDue`, and `describeDue`, the phrase a row carries beside a due date |
+| `src/lib/facts.ts` | What a change means for the course of a task or a step, the record it leaves, and what a history adds up to: `deriveFacts`, `beginningOf`, `beginningUnder`, `creationRecords`, `dueMoves`, `waitingStretches`, `readHistory`, `isDueToChase`, `ofWhom`, `parseEstimate` |
+| `src/lib/courseForm.ts` | The course fields of the three dialogs: which are on screen, what is refused, and only what was touched is sent |
 | `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
 | `src/lib/aiPrompt.ts` | The JSON schema, the system prompt (one per round), the archive the model is shown |
@@ -153,7 +154,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/readLedger.ts` | `settleRead`: which of several reads of the archive may show its data and which its error |
 | `src/lib/aiReply.ts` | What the route makes of Claude's answer: `readPlanReply`, `describeRejection` for a refused request, and `withDeadline`, the one clock around the call |
 | `src/app/api/ai/capture/route.ts` | The only server route: token, allow list, frequency limit, Claude |
-| `src/hooks/useTaskStore.tsx` | All reads and writes of tasks, steps and logs, cascade deletes, auto-complete, `loadError`, `applyCapturePlan` |
+| `src/hooks/useTaskStore.tsx` | All reads and writes of tasks, steps, logs and changes, `writeWithFacts` and `createWithFacts`, cascade deletes, auto-complete (`settleAboveStep`), `loadError`, `applyCapturePlan` |
 | `src/lib/worlds.ts` | The themes: `WORLDS`, `WORLD_META`, the script that stamps the choice before paint, `worldAfterRead`, `whereWorldIsKept` |
 | `src/lib/colorMath.ts` | OKLCH to sRGB, WCAG contrast, distance between hues; used by `test:themes` |
 | `src/hooks/useTheme.tsx` | The mode and the world on screen, and their copy on the device |
@@ -165,6 +166,8 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/lostSaves.ts` | Saves that failed with their dialog gone, kept above the pages: each for the account that made it, until dismissed; the shell shows them stuck to the top of the window. `describeLostSave` and `lostSaveLabel` write what the note says |
 | `src/hooks/useAsyncAction.ts` | One async action at a time, with `pending` and a visible `error`; `isMounted()` for what an action does after it ends to things outside its page (a navigation) |
 | `src/hooks/useNow.ts` | A clock that moves, so a tab left open overnight is not stuck on yesterday |
+| `src/components/ChangeHistory.tsx` | «Storia»: the records, newest first, and the mark «Era un errore» |
+| `src/components/CourseFields.tsx` | The fields of `courseForm.ts`, and the note of a refused form |
 | `src/components/CaptureQuestions.tsx` | The question form: ready answers, «Altro, lo scrivo io», and a way to leave each one alone |
 | `src/components/AccountBoundary.tsx` | Remounts every page when a different account signs in; the number it keys on is `nextScreenEpoch` in `src/lib/aiAccess.ts` |
 | `src/components/Dialog.tsx` | role, aria-modal, focus trap, focus restore, scroll lock, discard confirmation (asked by Escape, the cross, the backdrop and a form's «Annulla», through `footer(requestClose)`) |
@@ -176,17 +179,18 @@ See the README for the shapes. Every document carries `userId`. Timestamps are I
 dates are `YYYY-MM-DD`.
 
 ## Tests
-`npm test` runs six suites. Each was checked against a deliberately broken copy of the code it
+`npm test` runs seven suites. Each was checked against a deliberately broken copy of the code it
 covers, to prove it is not vacuous.
 
 | Command | What it covers |
 |---|---|
-| `npm run test:rules` | 57 checks in the Firestore emulator: cross-account attacks, every real app flow, field validation, the demo account's read-only pairs, and an account's settings |
+| `npm run test:rules` | 74 checks in the Firestore emulator: cross-account attacks, every real app flow, field validation, the demo account's read-only pairs, an account's settings, and the history: written with its change, never edited but for its mark |
 | `npm run test:dates` | Two files, dates (15 checks) and working days (13), each × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, which entries must keep their step, bucket agreement, tag de-duplication |
-| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session; that the calendar decides what is late and working days only how far; and, read from the source of the verdicts, the pages and the components, that no screen writes «giorni» without saying which |
+| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session; that a closed task is not measured against today; that the calendar decides what is late and working days only how far; and, read from the source of the verdicts, the pages and the components, that no screen writes «giorni» without saying which |
 | `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict; in Parsec nothing that glows or moves, the section number on `h2` alone and unread where the engine allows, `compact` read by that theme alone, a section headed by a date (a day of Timeline, the month of Insights) not numbered, the stars only in the margins beside the column and the class that breaks a work-log message in the five places that show one today, and for every other word with no space the rule on `body` with the app's own words taken out of it, the class where a button or a label holds the person's words, and no costume undoing it, the orbits only in their two places, the root clipping sideways only from the width at which an ornament leaves the window), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
-| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that an entry written by hand is a note and an edit never sends its type, nor the step of one that counts only in its pair, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`) |
+| `npm run test:facts` | What every change of status, deadline and estimate stamps and records, which day a task takes as its start from its steps, the folding of a mistake, waits and durations, when to chase, the words «di Rossi», «dall'11», hours typed by hand, and what a dialog sends and refuses |
+| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that an entry written by hand is a note and an edit never sends its type, nor the step of one that counts only in its pair, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`); and, from the source of the store, that no task or step is written without its records, and that the cascade starts only from a step just done and stops at «In attesa» |
 
 ## Local development against the emulators
 ```bash
@@ -203,14 +207,16 @@ one, plus an unchanged `userId` and `taskId`. A single OR-ed rule authorised an 
 incoming `userId` alone, which let anyone holding a document id (they travel in `/tasks/<id>` URLs)
 take over or destroy another account's data. `create` also verifies the referenced task is yours,
 and validates shape and size. `userSettings` is the exception: one document per account named by its
-uid, its shape checked on update too, never deleted. `npm run test:rules` proves it all.
+uid, its shape checked on update too, never deleted. `changes` is another: only its mark may be updated. `npm run test:rules` proves it all.
 
 ## Known risks and gaps
 - `useTaskStore` reads every document for the user on each refresh. Paginate before the data grows.
 - No realtime listeners: read on demand, re-read after every write.
 - A holiday counts as a working day: in its week a distance reads one too high (`doc/guide/giorni.md`).
-- Cascade deletes are chunked at 400 operations but are not transactional; a failure midway leaves a
-  partial state.
+- Cascade deletes, `changes` included, are chunked at 400 operations but are not transactional; a
+  failure midway leaves a partial state.
+- The history starts at its release, with no backfill; two windows changing one task at once can leave a
+  record with the older «before»; every change adds a record each refresh reads (`doc/guide/fatti.md`).
 - `NEXT_PUBLIC_DISABLE_SIGNUPS` is a UI filter, not a control. Closing registrations for real is a
   Firebase Auth setting.
 - The demo account on the sign-in screen is shared with anyone holding the link. This is why
@@ -227,10 +233,12 @@ uid, its shape checked on update too, never deleted. `npm run test:rules` proves
 - **A capture write that is waiting for the connection lives in the SDK's memory**: a reload loses
   what had not been sent, and no list of what had.
 - **A dialog reopened on the same document while its save is on its way holds the old values**,
-  the archive not being re-read yet: saving it again writes them back over the first save.
+  the archive not being re-read yet: saving it again writes back its title, description, priority
+  and tags, and a step's parent and position (status, dates and estimate go only when touched).
   While one form's save is on its way, the next dialog of that form has «Salva» and «Annulla»
   disabled until it lands. A dialog dismissed during «Salvo…» closes without a word, with no
-  connection too: the write waits in memory and a reload loses it. A save that fails after its
+  connection too: something new, or a change to a log entry, waits in memory and a reload loses it; a
+  change to a task or a step fails, because it reads first. A save that fails after its
   dialog was dismissed is said above every page (`lostSaves`), in that tab and in memory only:
   a reload, before it fails or before the note is read, and nothing says it; nor does anything
   when the dialog was still open and its task's page turned to «Questo task non c'è più». The
@@ -254,10 +262,8 @@ uid, its shape checked on update too, never deleted. `npm run test:rules` proves
   then reads «Una parte non è stata scritta» with what failed, by name; rarely it stays on
   «Sto ancora scrivendo…» until a reload. Nothing reaches another account. Already so before
   2026-12-25. Waiting for the account to come back, instead of writing on, would close it.
-- **Not measured: a write whose confirmation was lost.** `addDoc` carries «must not exist»;
-  sent again after a sign-out or a dropped connection, a write the server already made may be
-  answered «already exists» and reported as failed while the document is there. Read off the
-  SDK, never produced. `setDoc` on a `doc()` made first would not have the precondition.
+- **Not measured: a log entry whose confirmation was lost.** `addDoc`, left only there, carries
+  «must not exist»: sent again, a write already made may be reported as failed. Read off the SDK.
 - **A day work starts on has no rule of its own in the prompt** beyond «it is not the
   deadline»: in three real calls it was always kept (summary, description), twice of three
   also in «Da sapere».

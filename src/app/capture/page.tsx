@@ -233,7 +233,7 @@ const CapturePage = () => {
     };
   }, [uid]);
 
-  // With no connection a write neither fails nor ends, and «Scrivo…» said nothing about it.
+  // With no connection the creation of a task or of a log entry neither fails nor ends, and «Scrivo…» said nothing about it.
   // Counted from when the write began, wherever that was.
   const [slowWrite, setSlowWrite] = useState(false);
   const writing = write.pending || resuming;

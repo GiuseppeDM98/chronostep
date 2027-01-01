@@ -26,7 +26,8 @@ compiler does not ask.
 
 ## Late is a fact of the calendar, its distance is in working days
 
-Something due on Saturday and read on Sunday *is* late, and it is red. Only the number is counted in
+Something due on Saturday and read on Sunday *is* late, and it is red — unless it is «In attesa»:
+what waits for somebody is never late, it is to be chased ([fatti.md](./fatti.md)). Only the number is counted in
 working days, so the calendar still decides which things are late and which are due today.
 
 When the number is zero no zero is printed: the sentence names the day.
@@ -45,7 +46,9 @@ Settled with the owner on 2027-01-01, after the collaudo of this count.
 - **«Da qui si riparte» goes from the oldest deadline**, steps before tasks on the same day, and is cut
   at five after the sort (`nextDecisions`): «la più vecchia» of the paragraph is always on top. What is
   late or due today and did not fit is counted in a sentence under the list, with a button that shows it.
-- **«Il resto» holds only what can wait** (`restOfTheDesk`): never something late or due today. What is
+  After them, outside that order and that cut, come at most five rows to chase.
+- **«Il resto» holds only what can wait** (`restOfTheDesk`): never something late or due today, nor
+  a task to chase, even one the five rows left out. What is
   due within five working days comes first, nearest on top, then the last touched; each row shows its
   date, not a distance. A step due that soon, before its task, brings the task up with the step's date
   and title. It shows six rows, and more when more than six are due that soon.
@@ -81,10 +84,12 @@ another form adds it to `BARE_DAYS` in the same commit.
 
 - **A holiday is a working day to the app**, and so is a day of leave: the count is one too high in a
   week with a holiday, and no screen says so. There is no calendar of holidays to keep, by choice.
-- **On Oggi, a step due tomorrow is not named when its task is itself late or due today**: the task's
-  own row, among the first five or behind «Mostrale», is the one to open. Nor is it when the task is
+- **On Oggi, a step due tomorrow is not named when its task is itself late, due today or to chase**: the task's
+  own row, among the first five or behind «Mostrale», is the one to open; one to chase beyond its
+  five rows is reached from «Vai ai task», and one put off has no row at all. Nor is it when the task is
   due on the same day or before; and of several near steps of one task only the first is.
-- **An open step of a closed task counts** for what is late and what is due today, as it always did,
-  and so for «senza fretta», which can be missing with nothing on the screen to say why.
+- **An open step of a closed task counts**, unless it is «In attesa», for what is late and what is due
+  today, as it always did; for «senza fretta» it counts even then, and the words can be missing with
+  nothing on the screen to say why.
 - `daysUntilDue` and `daysBetweenKeys` (`src/lib/dates.ts`) count calendar days. They place a day on
   an axis; no screen prints them.

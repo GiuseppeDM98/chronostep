@@ -257,13 +257,18 @@ export const readProjectCourse = (
   const starts = jobs.map((task) => task.startedOn).filter((day): day is DayKey => Boolean(day));
   const closes = jobs.map((task) => task.closedOn).filter((day): day is DayKey => Boolean(day));
 
-  // The statuses are asked as well as the dates: a job started before the app kept dates has none.
+  // The statuses are asked as well as the dates, the steps' too: a job started before the app kept
+  // dates has none, and can still read «Da fare» with its steps under way (A211, A212).
+  const hasBegun = (task: Task) =>
+    Boolean(task.startedOn) ||
+    task.status !== "todo" ||
+    steps.some((step) => step.taskId === task.id && step.status !== "todo");
   const state: ProjectState =
     jobs.length === 0
       ? "empty"
       : open.length === 0
       ? "done"
-      : starts.length > 0 || jobs.some((task) => task.status !== "todo")
+      : jobs.some(hasBegun)
       ? "in_progress"
       : "todo";
 
@@ -392,7 +397,10 @@ The verdict:
 
 `nextDecisions` takes the projects from the reading. `overdueProjects` (`bad`) and
 `dueTodayProjects` (`warn`) are pushed after the tasks and enter the sort by deadline those rows
-share, so on the same day a project comes last, under their one `limit`; `waitingProjects` after the things to chase (`warn`), under the ceiling of that second group.
+share, so on the same day a project comes last, under their one `limit`; `waitingProjects` after the things to chase (`warn`), under the ceiling of that second group. The
+page tells that group by `NextDecision.waiting`, which a project's row does not have (it prints `describeDue`): this spec
+adds `isToChase?: boolean`, set on every row of the group, and the page splits on it. `chaseLeftOut`, the
+line that says how many the five rows leave out, counts the projects too.
 A row carries `id: "project-<id>"`, the project's title as `label`, `context` «progetto» (for
 `waitingProjects`, «progetto · aspetti su *n* task»), `hours: course.hours`, `due: project.dueDate`,
 which the page prints through `describeDue`, and `href: "/projects/<id>"`.
@@ -436,7 +444,7 @@ what it held at opening, not with `emptyForm`, or a project chosen beforehand re
   project that does not exist or is another account's: «Questo progetto non c'è più.», the task
   page's paragraph, «Torna ai task», and «Riprova» when `loadError` is set.
 - **`ProjectDialog`** (create and edit): «Titolo» (required, 500), «Descrizione», «Scadenza» (date);
-  while a stored deadline is being changed, «Perché si sposta» with the hint «Facoltativo.», as on a
+  while a stored deadline is being changed, «Perché si sposta» (`MoveReasonField` of `CourseFields.tsx`, its props narrowed to the two deadlines and the reason) with the hint «Facoltativo.», as on a
   task. Delete is a confirmation dialog: «I suoi *n* task restano, senza progetto.» / «Il suo task
   resta, senza progetto.» / «Non contiene task.», then, when the project has records, «La storia
   della sua scadenza sparisce con lui.» After deleting, `router.push("/tasks")`, only if
@@ -477,7 +485,7 @@ New suite `npm run test:projects` → `tests/projects.test.mts`, in `npm test` a
 | Check | Mutation |
 |---|---|
 | No jobs → `empty`; all closed → `done` with the latest `closedOn`; none started → `todo`; a `todo` job with a start → `in_progress` | Treat empty as done |
-| Two closed jobs with no dates and one open → `in_progress`; one job in progress with no `startedOn` → `in_progress` | Decide on `startedOn` alone |
+| Two closed jobs with no dates and one open → `in_progress`; one job in progress with no `startedOn` → `in_progress`; one `todo` job with no start and a step in progress → `in_progress` | Decide on `startedOn` alone |
 | `startedOn` is the earliest; `closedOn` is absent while a job is open; `fullyDated` is false when one job lacks one date | Take the latest start; `some` for `every` |
 | Two jobs worked on the same day count one day; hours are summed and keep stated apart from attributed | Sum the jobs' days |
 | The estimate is the sum only when every open job has one, a job estimated only on its steps included; with a closed job unestimated it still is, and that job's hours are in `hours` and not in `estimatedHours` | Read `task.estimateMinutes`; add every share to `estimatedHours` |

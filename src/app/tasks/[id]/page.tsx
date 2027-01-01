@@ -16,8 +16,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useMemo, useState } from "react";
 import AppShell from "../../../components/AppShell";
+import ChangeHistory from "../../../components/ChangeHistory";
+import {
+  CourseStatusFields,
+  EstimateField,
+  FormRefusal,
+  MoveReasonField,
+  type Refusal,
+} from "../../../components/CourseFields";
 import Dialog from "../../../components/Dialog";
-import Verdict from "../../../components/Verdict";
+import Verdict, { Runs } from "../../../components/Verdict";
 import {
   Button,
   DateInput,
@@ -33,7 +41,9 @@ import {
 } from "../../../components/controls";
 import { useAsyncAction } from "../../../hooks/useAsyncAction";
 import { useNow } from "../../../hooks/useNow";
+import { useSettings } from "../../../hooks/useSettings";
 import { useTaskStore } from "../../../hooks/useTaskStore";
+import { courseFormOf, emptyCourseForm, readCourseForm } from "../../../lib/courseForm";
 import {
   formatDueDate,
   formatInstantTime,
@@ -45,14 +55,14 @@ import { buildTaskActivity, isBoundToItsStep } from "../../../lib/insights";
 import { sameFields } from "../../../lib/formState";
 import { lostSaveLabel } from "../../../lib/lostSaves";
 import { useFormDialogSave } from "../../../hooks/useFormDialogSave";
-import { readTask } from "../../../lib/verdicts";
+import { readTask, waitingOf, waitingRuns } from "../../../lib/verdicts";
 import type { Step, StepStatus, Task, TaskStatus } from "../../../lib/types";
 
 type StepNode = Step & { children: StepNode[] };
 type FlatStep = { step: Step; depth: number; numbering: string };
 
 const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done", "blocked"];
-const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done"];
+const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done", "blocked"];
 const PRIORITIES: Array<{ value: NonNullable<Task["priority"]>; label: string }> = [
   { value: "high", label: "Alta" },
   { value: "medium", label: "Media" },
@@ -107,6 +117,7 @@ const emptyStepForm = {
   dueDate: "",
   parentStepId: "",
   order: 1,
+  ...emptyCourseForm,
 };
 
 const emptyLogForm = {
@@ -119,11 +130,13 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = use(params);
   const router = useRouter();
   const now = useNow();
+  const { settings } = useSettings();
 
   const {
     tasks,
     steps,
     workLogs,
+    changes,
     isHydrated,
     isReadOnly,
     loadError,
@@ -136,12 +149,15 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     deleteStep,
     deleteTask,
     deleteWorkLog,
+    flagChange,
     refresh,
   } = useTaskStore();
 
   const task = tasks.find((candidate) => candidate.id === id);
   const taskSteps = useMemo(() => steps.filter((step) => step.taskId === id), [steps, id]);
   const taskLogs = useMemo(() => workLogs.filter((log) => log.taskId === id), [workLogs, id]);
+  const taskChanges = useMemo(() => changes.filter((change) => change.taskId === id), [changes, id]);
+  const stepTitles = useMemo(() => new Map(taskSteps.map((step) => [step.id, step.title])), [taskSteps]);
 
   const [statusFilter, setStatusFilter] = useState<"tutti" | StepStatus>("tutti");
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
@@ -152,6 +168,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     priority: "" as "" | NonNullable<Task["priority"]>,
     tags: "",
     dueDate: "",
+    ...emptyCourseForm,
   });
   const [stepDialog, setStepDialog] = useState<{ mode: "create" | "edit"; stepId?: string } | null>(
     null,
@@ -167,6 +184,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const [logForm, setLogForm] = useState(emptyLogForm);
   const [pendingStepDelete, setPendingStepDelete] = useState<Step | null>(null);
   const [pendingLogDelete, setPendingLogDelete] = useState<string | null>(null);
+  // Why a form was not sent: two dates the wrong way round, hours that are not a number.
+  const [taskRefusal, setTaskRefusal] = useState<Refusal | null>(null);
+  const [stepRefusal, setStepRefusal] = useState<Refusal | null>(null);
   const [isTaskDeleteOpen, setIsTaskDeleteOpen] = useState(false);
 
   const saveTask = useAsyncAction();
@@ -211,10 +231,12 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             task,
             steps: taskSteps,
             workLogs: taskLogs,
+            changes: taskChanges,
             now,
+            remindAfterDays: settings.remindAfterDays,
           })
         : null,
-    [task, taskSteps, taskLogs, now],
+    [task, taskSteps, taskLogs, taskChanges, now, settings.remindAfterDays],
   );
 
   const orderedLogs = useMemo(
@@ -254,10 +276,12 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       priority: task.priority ?? ("" as const),
       tags: task.tags?.join(", ") ?? "",
       dueDate: task.dueDate ?? "",
+      ...courseFormOf(task),
     };
     setTaskForm(opened);
     setTaskFormOpened(opened);
     saveTask.clearError();
+    setTaskRefusal(null);
     taskSave.turned();
     setIsTaskDialogOpen(true);
   };
@@ -265,6 +289,13 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const handleTaskSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!task || !taskForm.title.trim()) return;
+    const course = readCourseForm(taskForm, taskFormOpened, todayKey(now));
+    if (course.ok === false) {
+      saveTask.clearError();
+      setTaskRefusal({ message: course.error });
+      return;
+    }
+    setTaskRefusal(null);
     const tags = taskForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
     const saved = await taskSave.save(
       () =>
@@ -272,10 +303,10 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           title: taskForm.title.trim(),
           // Every key is present, so an emptied control clears the stored value. See UpdatePayload.
           description: taskForm.description.trim() || null,
-          status: taskForm.status,
           priority: taskForm.priority || null,
           tags: tags.length > 0 ? tags : null,
-          dueDate: taskForm.dueDate || null,
+          // The status, the deadline and the rest of its course: only what was touched.
+          ...course.input,
         }),
       "Non sono riuscito a salvare il task.",
       // The stored name, not the one being sent: one write, so it is what the list still shows.
@@ -286,6 +317,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
   const openStepDialog = (mode: "create" | "edit", step?: Step) => {
     saveStep.clearError();
+    setStepRefusal(null);
     stepSave.turned();
     if (mode === "edit" && step) {
       const opened = {
@@ -295,6 +327,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         dueDate: step.dueDate ?? "",
         parentStepId: step.parentStepId ?? "",
         order: step.order,
+        ...courseFormOf(step),
       };
       setStepForm(opened);
       setStepFormOpened(opened);
@@ -309,6 +342,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const handleStepSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!task || !stepForm.title.trim()) return;
+    const isEditing = stepDialog?.mode === "edit";
+    const course = readCourseForm(stepForm, isEditing ? stepFormOpened : null, todayKey(now));
+    if (course.ok === false) {
+      saveStep.clearError();
+      setStepRefusal({ message: course.error });
+      return;
+    }
+    setStepRefusal(null);
     const parentStepId = stepForm.parentStepId || undefined;
 
     if (stepDialog?.mode === "edit" && stepDialog.stepId) {
@@ -322,12 +363,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         await updateStep(editingId, {
           title: stepForm.title.trim(),
           description: stepForm.description.trim() || null,
-          status: stepForm.status,
-          dueDate: stepForm.dueDate || null,
           // Present-and-null means "move to top level"; the old code skipped the field entirely, so
           // a substep could never be promoted back out.
           parentStepId: parentStepId ?? null,
           order: nextOrder,
+          ...course.input,
         });
         // Renumber the sibling group the step lands in, so two steps never share a position.
         const reordered = siblings.map((step) => step.id);
@@ -365,6 +405,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           status: stepForm.status,
           order: siblingOrders.length > 0 ? Math.max(...siblingOrders) + 1 : 1,
           dueDate: stepForm.dueDate || undefined,
+          ...course.input,
         }),
       "Non sono riuscito a creare lo step.",
       lostSaveLabel("Nuovo step", stepForm.title, task.title),
@@ -470,7 +511,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       <StatusChip status={task.status} />
       {task.dueDate ? (
         <span data-numeric className="font-mono text-ink-muted">
-          scade {formatDueDate(task.dueDate, { day: "numeric", month: "long" })}
+          {task.status === "done" ? "scadenza" : "scade"}{" "}
+          {formatDueDate(task.dueDate, { day: "numeric", month: "long" })}
         </span>
       ) : null}
       {task.tags?.length ? <TagList tags={task.tags} /> : null}
@@ -612,10 +654,19 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           width varied, so the select started at a different x on almost every row
                           and the tree read as two columns.
                         */}
-                        {step.dueDate ? (
-                          <span data-numeric className="mt-0.5 block font-mono text-tiny text-ink-muted">
-                            scade{" "}
-                            {formatDueDate(step.dueDate, { day: "numeric", month: "short" })}
+                        {step.dueDate || step.status === "blocked" ? (
+                          <span className="mt-0.5 flex flex-wrap gap-x-3 text-tiny text-ink-muted">
+                            {step.dueDate ? (
+                              <span data-numeric className="font-mono">
+                                {step.status === "done" ? "scadenza" : "scade"}{" "}
+                                {formatDueDate(step.dueDate, { day: "numeric", month: "short" })}
+                              </span>
+                            ) : null}
+                            {step.status === "blocked" ? (
+                              <span className="min-w-0 font-prose [&_[data-numeric]]:text-ink-muted">
+                                <Runs runs={waitingRuns(waitingOf(step, todayKey(now)))} />
+                              </span>
+                            ) : null}
                           </span>
                         ) : null}
                       </span>
@@ -812,6 +863,14 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           </section>
         </div>
 
+        <ChangeHistory
+          changes={taskChanges}
+          stepTitles={stepTitles}
+          today={todayKey(now)}
+          isReadOnly={isReadOnly}
+          onFlag={flagChange}
+        />
+
         {/* ── Dialoghi ─────────────────────────────────────────────────── */}
 
         <Dialog
@@ -841,6 +900,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           )}
         >
           <form id="form-task" onSubmit={handleTaskSave} className="flex flex-col gap-5">
+            <FormRefusal refusal={taskRefusal} />
             {saveTask.error ? <ErrorNote>{saveTask.error}</ErrorNote> : null}
             <fieldset disabled={taskSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
               <Field label="Titolo" required>
@@ -903,15 +963,31 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                     </Select>
                   )}
                 </Field>
-                <Field label="Scadenza" hint="Svuota il campo per togliere la scadenza.">
-                  {(props) => (
-                    <DateInput
-                      {...props}
-                      value={taskForm.dueDate}
-                      onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })}
-                    />
-                  )}
-                </Field>
+                <CourseStatusFields
+                  form={taskForm}
+                  opened={taskFormOpened}
+                  onChange={(patch) => setTaskForm({ ...taskForm, ...patch })}
+                />
+                <div className="flex flex-col gap-5">
+                  <Field label="Scadenza" hint="Svuota il campo per togliere la scadenza.">
+                    {(props) => (
+                      <DateInput
+                        {...props}
+                        value={taskForm.dueDate}
+                        onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })}
+                      />
+                    )}
+                  </Field>
+                  <MoveReasonField
+                    form={taskForm}
+                    opened={taskFormOpened}
+                    onChange={(patch) => setTaskForm({ ...taskForm, ...patch })}
+                  />
+                </div>
+                <EstimateField
+                  form={taskForm}
+                  onChange={(patch) => setTaskForm({ ...taskForm, ...patch })}
+                />
                 <Field label="Tag" hint="Separati da virgola.">
                   {(props) => (
                     <TextInput
@@ -949,6 +1025,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           )}
         >
           <form id="form-step" onSubmit={handleStepSave} className="flex flex-col gap-5">
+            <FormRefusal refusal={stepRefusal} />
             {saveStep.error ? <ErrorNote>{saveStep.error}</ErrorNote> : null}
             <fieldset disabled={stepSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
               <Field label="Titolo" required>
@@ -990,15 +1067,31 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                     </Select>
                   )}
                 </Field>
-                <Field label="Scadenza">
-                  {(props) => (
-                    <DateInput
-                      {...props}
-                      value={stepForm.dueDate}
-                      onChange={(event) => setStepForm({ ...stepForm, dueDate: event.target.value })}
-                    />
-                  )}
-                </Field>
+                <CourseStatusFields
+                  form={stepForm}
+                  opened={stepDialog?.mode === "edit" ? stepFormOpened : null}
+                  onChange={(patch) => setStepForm({ ...stepForm, ...patch })}
+                />
+                <div className="flex flex-col gap-5">
+                  <Field label="Scadenza">
+                    {(props) => (
+                      <DateInput
+                        {...props}
+                        value={stepForm.dueDate}
+                        onChange={(event) => setStepForm({ ...stepForm, dueDate: event.target.value })}
+                      />
+                    )}
+                  </Field>
+                  <MoveReasonField
+                    form={stepForm}
+                    opened={stepDialog?.mode === "edit" ? stepFormOpened : null}
+                    onChange={(patch) => setStepForm({ ...stepForm, ...patch })}
+                  />
+                </div>
+                <EstimateField
+                  form={stepForm}
+                  onChange={(patch) => setStepForm({ ...stepForm, ...patch })}
+                />
                 <Field label="Sta sotto" hint="«Nessuno» lo riporta al primo livello.">
                   {(props) => (
                     <Select
@@ -1149,8 +1242,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         >
           {removeStep.error ? <ErrorNote>{removeStep.error}</ErrorNote> : null}
           <p className="font-prose text-prose text-ink">
-            «{pendingStepDelete?.title}» sparisce insieme ai suoi substep e alle voci di work log
-            registrate su di lui.
+            «{pendingStepDelete?.title}» sparisce insieme ai suoi substep, alle voci di work log
+            registrate su di lui e alla sua storia.
           </p>
         </Dialog>
 
@@ -1221,7 +1314,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             <span data-numeric className="font-mono">
               {taskSteps.length}
             </span>{" "}
-            step e{" "}
+            step, la sua storia e{" "}
             <span data-numeric className="font-mono">
               {taskLogs.length}
             </span>{" "}

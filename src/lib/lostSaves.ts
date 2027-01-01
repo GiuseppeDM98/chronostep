@@ -34,12 +34,15 @@ export const createLostSaves = () => {
   };
 };
 
+const isConnectionCode = (code: unknown) => code === "unavailable" || code === "deadline-exceeded";
+
 /**
  * What the note says went wrong: the app's own sentence when the failure has one, otherwise the
  * fallback and why, when it is known. The database's own words are not repeated («evaluation
  * error at L150:22…», which an open dialog still shows); its code is read instead. A refusal
  * does not say why: the rules refuse a thing that is gone and a title that is too long with the
- * same code. A write does not fail for a missing connection, it waits; only a read does.
+ * same code. A write does not fail for a missing connection, it waits; only a read does, and a
+ * change to a task or a step begins with one.
  */
 export const describeLostSave = (error: unknown, fallbackMessage: string): string => {
   if (!(error instanceof Error)) return fallbackMessage;
@@ -47,8 +50,17 @@ export const describeLostSave = (error: unknown, fallbackMessage: string): strin
   const code = (error as { code?: unknown }).code;
   if (code === "permission-denied") return `${fallbackMessage} Il database ha rifiutato il salvataggio.`;
   if (code === "not-found") return `${fallbackMessage} Non c'è più: è stato eliminato.`;
-  if (code === "unavailable" || code === "deadline-exceeded") return `${fallbackMessage} La connessione non c'era.`;
+  if (isConnectionCode(code)) return `${fallbackMessage} La connessione non c'era.`;
   return fallbackMessage;
+};
+
+/**
+ * What a control still on screen says of its failure: the failure's own words, but for a missing
+ * connection, which the SDK says in English.
+ */
+export const describeFailure = (error: unknown, fallbackMessage: string): string => {
+  if (isConnectionCode((error as { code?: unknown } | null)?.code)) return describeLostSave(error, fallbackMessage);
+  return error instanceof Error && error.message ? error.message : fallbackMessage;
 };
 
 /**

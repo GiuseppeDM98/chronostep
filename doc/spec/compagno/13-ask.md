@@ -523,7 +523,14 @@ export const computeAnswer = (query: Query, data: AskData): Answer => {
       // A closed task runs from its start to its close; an open one from its start to today.
       const isDated = (task: Task) =>
         Boolean(task.startedOn) && (task.status !== "done" || Boolean(task.closedOn));
-      const undated = scope.filter((task) => task.status !== "todo" && !isDated(task)).length;
+      // A task can read «Da fare» with its steps under way since before the dates were kept: it has
+      // no start and is not «non ancora iniziato» (A211, A212).
+      const underWay = new Set(
+        steps.filter((step) => step.status !== "todo").map((step) => step.taskId),
+      );
+      const undated = scope.filter(
+        (task) => (task.status !== "todo" || underWay.has(task.id)) && !isDated(task),
+      ).length;
       const rows = scope
         .filter(isDated)
         .map((task) => ({
@@ -793,7 +800,7 @@ New suite `npm run test:ask` → `node --import ./tests/register-hooks.mjs tests
 | `waiting`: three working days from a Friday to the Wednesday after; since today → 0; no `waitingSince` → `workdays` undefined and last; the step of a done task is out | `: 0` for a missing `waitingSince` |
 | `moves`, asked about November: 20/11 → 27/11 on 10 November, then → 18/12 on 10 December → one move, `later` 5; a move marked as an error outside the period, corrected inside it, folds; +5 and −5 → `later` 5, `earlier` 5; a step's and a project's records are ignored | Filter by period before `dueMoves`; net the two sums |
 | `moves`: `historyFrom` is the first record's day when the task is older, null with no record, absent when the period starts after it | Never set it |
-| `duration`: closed Mon–Fri → 5; open since Monday, read on Wednesday → 3; `todo` → `notStarted`; under way with no start, or done with no close → `undated` | Use `createdAt`; count a missing close as today |
+| `duration`: closed Mon–Fri → 5; open since Monday, read on Wednesday → 3; `todo` with no start and no step under way → `notStarted`; under way with no start, `todo` with no start and a step under way, or done with no close → `undated` | Use `createdAt`; count a missing close as today |
 | `describeScope`: one, two, three and four tasks («…e un altro»), the tag, «tutti i task»; each default period in words; a single day; «dall'8 all'11 dicembre»; a period of another year prints it; `due` says «esclusi quelli in attesa» and `moves` «non degli step» | Never print the year; print raw dates for a default |
 | `readQuestion`: `null` and `undefined` → null; a string → `unreadable`; `unsupported` carries `unclear` (C6); a planted reply whose `unclear` says 99 gives the fixture's days, and no «99» in the outcome (C4) | `raw === null` alone; carry `unclear` in the answer |
 
