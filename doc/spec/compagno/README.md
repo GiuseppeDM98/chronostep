@@ -186,7 +186,6 @@ column says how many findings were taken and how many choices the spec gained.
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
 | 04 Parsec | — | — | in production since 2026-12-31 (merge `68167b3`); the session saw the live sign-in wall in Parsec, light and dark (`doc/guide/temi.md`, «In production») | **Still to do**, the owner's: as the public demo account (whose choice stays on the device) or his own, choose each of the four worlds once, in both modes, then Verdetto again. When he says it is done this row leaves, and the guide says what he answered |
-| 07 dated facts (`doc/guide/fatti.md`) | — | — | in production since 2027-01-01 (merge `1b2f85e`), the rules deployed by the owner before it | **Still to do**, the owner's: on the live site, move the deadline of a task of his own and read «Storia», marking it «Era un errore» if it was only a trial. That a second account is refused is held by `test:rules` and is not probed live. When done this row leaves, and «Latest» in CLAUDE.md says so |
 | [08 worked days](./08-worked-days.md) | L | Opus · medium | to do · re-read: 24 findings, 7 choices | **Before** the merge: the rules. After it: mark a task on the live site and set the length of his day |
 | [09 Cattura changes](./09-capture-changes.md) | L | Opus · high | to do · re-read: 26 findings, 8 choices | After the merge: the first real sentence on the live site |
 | [10 the box](./10-capture-box.md) | L | Opus · medium | to do · re-read: 22 findings, 9 choices | — |
@@ -283,6 +282,6 @@ site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 is i
 2026-12-31 and closes the themes; what is left of it, the owner's look behind the sign-in, is in «State» above. The specs of 02, 03 and 04
 were deleted in the commits that implemented them (`git log -- doc/spec/compagno/02-erg.md`,
 `git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`), and those of 05, in production since 2027-01-01
-(merge `f93b400`), of 06, in production since 2027-01-01 (merge `930bb86`), and of 07, in production since 2027-01-01 (merge `1b2f85e`), in their own (`git log -- doc/spec/compagno/05-timer-removal.md`,
+(merge `f93b400`), of 06, in production since 2027-01-01 (merge `930bb86`), and of 07, in production since 2027-01-01 (merge `1b2f85e`; tried by the owner on the live site the same day, «È andata bene»), in their own (`git log -- doc/spec/compagno/05-timer-removal.md`,
 `06-working-days.md`, `07-facts.md`); the next step is
 `/implementa doc/spec/compagno/08-worked-days.md`.
