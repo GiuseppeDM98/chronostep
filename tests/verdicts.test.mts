@@ -8,7 +8,9 @@
  * several others check that the engine refuses to judge when the data cannot support a judgement.
  */
 import assert from "node:assert/strict";
-import { nextDecisions, readInsights, readSettings, readSlice, readTask, readTaskList, readToday } from "../src/lib/verdicts.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { nextDecisions, readInsights, readSettings, readSlice, readTask, readTaskList, readToday, restOfTheDesk } from "../src/lib/verdicts.ts";
+import { describeDue } from "../src/lib/workdays.ts";
 import type { Step, Task, WorkLog } from "../src/lib/types.ts";
 
 const NOW = new Date(2026, 7, 27, 11, 0, 0); // giovedì 27 agosto 2026, ora locale
@@ -141,7 +143,7 @@ check("con una sola cosa scaduta la frase resta al singolare", () => {
     now: NOW,
   });
   assert.equal(reading.verdict.headline, "Sei in ritardo su una cosa.");
-  assert.match(proseOf(reading.verdict.detail), /la più vecchia da 1 giorno/);
+  assert.match(proseOf(reading.verdict.detail), /la più vecchia da 1 giorno lavorativo\./);
 });
 
 check("scadenze di oggi senza ritardi danno attenzione, non allarme", () => {
@@ -188,9 +190,9 @@ check("davanti a un solo elemento il verbo è al singolare, come nel titolo", ()
   assert.match(proseOf(stepOnly(3).verdict.detail), /Oggi scadono 3 step\./);
 
   const tomorrow = readTask({ task: task({ dueDate: "2026-08-28" }), steps: [], workLogs: [], now: NOW });
-  assert.match(proseOf(tomorrow.verdict.detail), /Manca 1 giorno alla scadenza\./);
-  const later = readTask({ task: task({ dueDate: "2026-08-30" }), steps: [], workLogs: [], now: NOW });
-  assert.match(proseOf(later.verdict.detail), /Mancano 3 giorni alla scadenza\./);
+  assert.match(proseOf(tomorrow.verdict.detail), /Manca 1 giorno lavorativo alla scadenza\./);
+  const later = readTask({ task: task({ dueDate: "2026-09-01" }), steps: [], workLogs: [], now: NOW });
+  assert.match(proseOf(later.verdict.detail), /Mancano 3 giorni lavorativi alla scadenza\./);
 
   const one = task();
   assert.match(proseOf(readTaskList([], [one], NOW).detail), /^C'è 1 task in archivio,/);
@@ -273,7 +275,7 @@ check("un mese sotto il precedente lo dice, con la percentuale e i giorni rimast
   assert.match(reading.verdict.headline, /non tiene il passo di luglio/);
   const prose = proseOf(reading.verdict.detail);
   assert.match(prose, /-40%/); // 680/1125 = -39,56% -> -40%
-  assert.match(prose, /4 giorni/); // agosto ha 31 giorni, oggi è il 27
+  assert.match(prose, /con ancora 2 giorni lavorativi davanti/); // venerdì 28 e lunedì 31
 });
 
 check("un mese sopra il precedente riceve il verdetto positivo", () => {
@@ -356,14 +358,14 @@ check("un ciclo fra parentStepId non manda in loop la ricerca del prossimo step"
   assert.equal(reading.nextStep, undefined);
 });
 
-check("un task scaduto lo dice in giorni", () => {
+check("un task scaduto lo dice in giorni lavorativi", () => {
   const reading = readTask({
     task: task({ dueDate: "2026-08-20" }),
     steps: [],
     workLogs: [],
     now: NOW,
   });
-  assert.equal(reading.verdict.headline, "In ritardo di 7 giorni.");
+  assert.equal(reading.verdict.headline, "In ritardo di 5 giorni lavorativi.");
   assert.equal(reading.verdict.sentiment, "bad");
 });
 
@@ -402,6 +404,261 @@ check("ogni titolo è una frase che finisce con un punto", () => {
     assert.ok(verdict.headline.endsWith("."), `"${verdict.headline}" non finisce con un punto`);
     assert.ok(verdict.headline.length < 70, `"${verdict.headline}" è troppo lungo per un titolo`);
   }
+});
+
+// ── Le distanze si dicono in giorni lavorativi ──────────────────────────────
+
+// Gennaio 2026: venerdì 9, sabato 10, domenica 11, lunedì 12.
+const FRIDAY = new Date(2026, 0, 9, 11, 0, 0);
+const SATURDAY = new Date(2026, 0, 10, 11, 0, 0);
+const SUNDAY = new Date(2026, 0, 11, 11, 0, 0);
+const MONDAY = new Date(2026, 0, 12, 11, 0, 0);
+
+const readDueTask = (dueDate: string, now: Date, fields: Partial<Task> = {}) =>
+  readTask({ task: task({ dueDate, ...fields }), steps: [], workLogs: [], now }).verdict;
+
+check("la frase di una riga: oggi, avanti, in ritardo, e il giorno quando i lavorativi sono zero", () => {
+  assert.equal(describeDue("2026-01-09", "2026-01-09"), "scade oggi");
+  assert.equal(describeDue("2026-01-11", "2026-01-09"), "scade domenica");
+  assert.equal(describeDue("2026-01-14", "2026-01-09"), "fra 3 giorni lavorativi");
+  assert.equal(describeDue("2026-01-12", "2026-01-09"), "fra 1 giorno lavorativo");
+  assert.equal(describeDue("2026-01-09", "2026-01-10"), "scaduto venerdì");
+  assert.equal(describeDue("2026-01-09", "2026-01-12"), "in ritardo di 1 giorno lavorativo");
+  assert.equal(describeDue("2026-01-09", "2026-01-13"), "in ritardo di 2 giorni lavorativi");
+});
+
+check("scaduto venerdì: lunedì è un giorno lavorativo di ritardo, sabato è «Scaduto venerdì.»", () => {
+  const onMonday = readDueTask("2026-01-09", MONDAY);
+  assert.equal(onMonday.headline, "In ritardo di un giorno lavorativo.");
+  assert.equal(onMonday.sentiment, "bad");
+  assert.match(proseOf(onMonday.detail), /La scadenza è passata da 1 giorno lavorativo\./);
+  const onSaturday = readDueTask("2026-01-09", SATURDAY);
+  assert.equal(onSaturday.headline, "Scaduto venerdì.");
+  assert.equal(onSaturday.sentiment, "bad");
+  assert.match(proseOf(onSaturday.detail), /La scadenza era venerdì\./);
+});
+
+check("da venerdì: domenica si nomina senza colore, lunedì è uno, martedì sono due", () => {
+  const sunday = readDueTask("2026-01-11", FRIDAY);
+  assert.match(proseOf(sunday.detail), /Scade domenica\./);
+  const judged = sunday.detail.filter(
+    (run) => "sentiment" in run && (run.sentiment === "warn" || run.sentiment === "bad"),
+  );
+  assert.deepEqual(judged, []);
+  assert.equal(sunday.sentiment, "neutral");
+  assert.match(proseOf(readDueTask("2026-01-12", FRIDAY).detail), /Manca 1 giorno lavorativo alla scadenza\./);
+  assert.match(proseOf(readDueTask("2026-01-13", FRIDAY).detail), /Mancano 2 giorni lavorativi alla scadenza\./);
+});
+
+check("che cosa è in ritardo e che cosa scade oggi lo decide il calendario", () => {
+  const late = task({ dueDate: "2026-01-10" });
+  const lateStep = step({ dueDate: "2026-01-10" });
+  const dueToday = task({ dueDate: "2026-01-11" });
+  const ahead = task({ dueDate: "2026-01-12" });
+  const reading = readToday({
+    tasks: [late, dueToday, ahead],
+    steps: [lateStep],
+    workLogs: [],
+    now: SUNDAY,
+  });
+  const ids = (items: Array<{ id: string }>) => items.map((item) => item.id);
+  assert.deepEqual(ids(reading.overdueTasks), [late.id]);
+  assert.deepEqual(ids(reading.overdueSteps), [lateStep.id]);
+  assert.deepEqual(ids(reading.dueTodayTasks), [dueToday.id]);
+  assert.deepEqual(ids(reading.dueTodaySteps), []);
+  assert.match(proseOf(reading.verdict.detail), /la più vecchia da sabato\./);
+});
+
+check("nella lista un task scaduto ieri è scaduto anche di domenica", () => {
+  const late = task({ dueDate: "2026-01-10" });
+  assert.equal(readTaskList([late], [late], SUNDAY).headline, "Uno è già scaduto.");
+});
+
+check("una data che non si legge non è né in ritardo né in arrivo", () => {
+  // Un anno di cinque cifre è un refuso che il campo data accetta: come stringa viene prima di oggi.
+  for (const dueDate of ["non una data", "20266-01-08", "20270-01-15"]) {
+    const broken = task({ dueDate });
+    const reading = readToday({ tasks: [broken], steps: [], workLogs: [], now: MONDAY });
+    assert.deepEqual([...reading.overdueTasks, ...reading.dueTodayTasks], [], dueDate);
+    assert.equal(readTaskList([broken], [broken], MONDAY).headline, "Resta una cosa aperta.");
+    const verdict = readDueTask(dueDate, MONDAY);
+    assert.equal(verdict.headline, "È una voce singola.");
+    assert.equal(proseOf(verdict.detail), "Nessuno step. ");
+  }
+});
+
+check("una decisione porta il giorno della scadenza, anche dalla forma vecchia", () => {
+  const plain = task({ title: "Nuova", dueDate: "2026-01-09" });
+  const legacy = task({ title: "Vecchia", dueDate: "2026-01-09T00:00:00.000Z" });
+  const reading = readToday({ tasks: [plain, legacy], steps: [], workLogs: [], now: MONDAY });
+  const decisions = nextDecisions(
+    reading,
+    { stepsById: new Map(), tasksById: new Map(), minutesByTask: new Map(), minutesByStep: new Map() },
+    MONDAY,
+  );
+  assert.deepEqual(decisions.map((decision) => decision.due), ["2026-01-09", "2026-01-09"]);
+});
+
+const NO_CONTEXT = { stepsById: new Map(), tasksById: new Map(), minutesByTask: new Map(), minutesByStep: new Map() };
+
+check("le decisioni vanno dalla scadenza più vecchia, e la più vecchia non resta mai fuori", () => {
+  const reading = readToday({
+    tasks: [
+      task({ title: "oggi", dueDate: "2026-01-12" }),
+      task({ title: "venerdì", dueDate: "2026-01-09" }),
+      task({ title: "giovedì", dueDate: "2026-01-08" }),
+      task({ title: "martedì", dueDate: "2026-01-06" }),
+      task({ title: "lunedì", dueDate: "2026-01-05" }),
+      // Sesto dei ritardi, e ultimo nell'archivio: un taglio fatto prima di ordinare lo perde.
+      task({ title: "la più vecchia", dueDate: "2025-12-29T00:00:00.000Z" }),
+    ],
+    steps: [
+      step({ title: "step di oggi", dueDate: "2026-01-12" }),
+      step({ title: "step di venerdì", dueDate: "2026-01-09" }),
+    ],
+    workLogs: [],
+    now: MONDAY,
+  });
+  const labels = (limit?: number) => nextDecisions(reading, NO_CONTEXT, MONDAY, limit).map((item) => item.label);
+  assert.deepEqual(labels(), ["la più vecchia", "lunedì", "martedì", "giovedì", "step di venerdì"]);
+  assert.deepEqual(labels(8).slice(5), ["venerdì", "step di oggi", "oggi"]);
+});
+
+check("il resto: prima chi scade entro cinque giorni lavorativi, poi l'ultimo toccato, mai un ritardo", () => {
+  const open = [
+    task({ title: "toccato prima", updatedAt: "2026-01-02T09:00:00.000Z" }),
+    task({ title: "lontano", dueDate: "2026-01-20", updatedAt: "2026-01-08T09:00:00.000Z" }),
+    task({ title: "toccato per ultimo", updatedAt: "2026-01-09T09:00:00.000Z" }),
+    task({ title: "fra cinque", dueDate: "2026-01-19", updatedAt: "2026-01-01T09:00:00.000Z" }),
+    task({ title: "domani", dueDate: "2026-01-13" }),
+  ];
+  const hidden = [
+    task({ title: "in ritardo", dueDate: "2026-01-09" }),
+    task({ title: "oggi", dueDate: "2026-01-12" }),
+    task({ title: "chiuso", dueDate: "2026-01-13", status: "done" }),
+  ];
+  const titles = restOfTheDesk([...hidden, ...open], [], [], MONDAY).map((item) => item.task.title);
+  assert.deepEqual(titles, ["domani", "fra cinque", "toccato per ultimo", "lontano", "toccato prima"]);
+  assert.equal(restOfTheDesk([...open, ...open], [], [], MONDAY).length, 6);
+  // Il limite taglia chi può aspettare, mai una scadenza di questa settimana.
+  const week = Array.from({ length: 8 }, () => task({ dueDate: "2026-01-14" }));
+  assert.equal(restOfTheDesk([...open, ...week], [], [], MONDAY).length, 10);
+  // Ciò che sta già fra le decisioni non si ripete, qualunque sia la sua scadenza.
+  const shown = [{ id: `task-${open[4].id}`, label: "domani", sentiment: "warn" as const, href: "" }];
+  assert.equal(restOfTheDesk(open, [], shown, MONDAY)[0].task.title, "fra cinque");
+});
+
+check("il resto: lo step che scade a giorni porta su il suo task, e la data è la sua", () => {
+  const quiet = task({ title: "senza scadenza", updatedAt: "2026-01-01T09:00:00.000Z" });
+  const far = task({ title: "lontano", dueDate: "2026-03-20", updatedAt: "2026-01-01T09:00:00.000Z" });
+  const sooner = task({ title: "prima dello step", dueDate: "2026-01-13", updatedAt: "2026-01-01T09:00:00.000Z" });
+  const recent = task({ title: "recente", updatedAt: "2026-01-11T09:00:00.000Z" });
+  const on = (owner: Task, title: string, dueDate: string, status: Step["status"] = "todo") =>
+    step({ taskId: owner.id, title, dueDate, status });
+  const rows = restOfTheDesk(
+    [recent, far, quiet, sooner],
+    [
+      on(quiet, "dopo", "2026-01-16"),
+      on(quiet, "mercoledì", "2026-01-14"),
+      on(quiet, "già fatto", "2026-01-13", "done"),
+      on(quiet, "in ritardo", "2026-01-09"),
+      on(far, "giovedì", "2026-01-15"),
+      on(sooner, "venerdì", "2026-01-16"),
+      on(recent, "fra un mese", "2026-02-12"),
+    ],
+    [],
+    MONDAY,
+  );
+  assert.deepEqual(
+    rows.map((row) => [row.task.title, row.due, row.dueStep?.title]),
+    [
+      ["prima dello step", "2026-01-13", undefined],
+      ["senza scadenza", "2026-01-14", "mercoledì"],
+      ["lontano", "2026-01-15", "giovedì"],
+      ["recente", undefined, undefined],
+    ],
+  );
+});
+
+// No suite mounts a page: what only the page does is read from its source.
+check("Oggi conta e apre ciò che non entra nelle prime righe, e Insights dice che le ore sono di sempre", () => {
+  const source = (name: string) => readFileSync(new URL(`../src/app/${name}`, import.meta.url), "utf8");
+  const today = source("page.tsx");
+  // Senza un limite esplicito la funzione taglierebbe da sé, e la pagina non avrebbe niente da contare.
+  assert.match(today, /nextDecisions\([^;]*Number\.POSITIVE_INFINITY,?\s*\)/);
+  assert.match(today, /decisions = showsAll \? allDecisions : allDecisions\.slice\(0, FIRST_DECISIONS\)/);
+  assert.match(today, /leftOut = allDecisions\.length - FIRST_DECISIONS/);
+  assert.match(today, /cose sono scadute o scadono oggi/);
+  assert.match(today, /onClick=\{\(\) => setShowsAll\(!showsAll\)\}/);
+  const insights = source("insights/page.tsx");
+  for (const words of ["ore di sempre, task aperti", "ore di sempre, per tag"]) {
+    assert.ok(insights.includes(`>${words}<`), `manca «${words}»`);
+  }
+});
+
+check("«senza fretta» non si dice se qualcosa scade entro il prossimo giorno lavorativo", () => {
+  const detail = (dueDate: string, steps: Step[] = []) =>
+    proseOf(readToday({ tasks: [task({ dueDate })], steps, workLogs: [], now: FRIDAY }).verdict.detail);
+  assert.match(detail("2026-01-11"), /^Resta 1 task aperto\. /);
+  assert.match(detail("2026-01-12"), /^Resta 1 task aperto\. /);
+  assert.match(detail("2026-01-13"), /^Resta 1 task aperto senza fretta\. /);
+  assert.match(detail("2026-01-13", [step({ dueDate: "2026-01-12" })]), /^Resta 1 task aperto\. /);
+});
+
+check("a fine mese, senza più giorni lavorativi, i giorni davanti non si dicono", () => {
+  const log = (month: number) =>
+    workLog({ timestamp: new Date(2026, month, 10, 9, 0).toISOString(), durationMinutes: 60 });
+  // Sabato 30 maggio 2026: resta solo la domenica.
+  const reading = readInsights({ workLogs: [log(3), log(4)], now: new Date(2026, 4, 30, 11, 0, 0) });
+  assert.equal(reading.workdaysLeftInMonth, 0);
+  assert.doesNotMatch(proseOf(reading.verdict.detail), /davanti/);
+});
+
+/*
+ * No sentence of a screen counts days without saying which. The forms let through are not distances
+ * in calendar days: a screen that needs another one adds it here, where it can be seen.
+ */
+const BARE_DAYS =
+  /\bgiorn[oi]\b(?!-|\s+(?:lavorativ[oi]|di\s+lavoro|di\s+calendario|della\s+scadenza|più\s+affollato|lavorato)(?![a-zà-ù]))/g;
+
+check("nessuna schermata scrive «giorni» senza dire quali", () => {
+  const allowed = [
+    "1 giorno lavorativo",
+    "3 giorni lavorativi",
+    "un giorno di lavoro",
+    "4 giorni di lavoro",
+    "21 giorni di calendario",
+    "il giorno della scadenza",
+    "il giorno più affollato",
+    "al giorno lavorato",
+    "`giorno-${group.dayKey}`",
+    "Buongiorno",
+  ];
+  for (const phrase of allowed) assert.equal(phrase.match(BARE_DAYS), null, `rifiuta «${phrase}»`);
+  assert.equal("3 giorni".match(BARE_DAYS)?.length, 1);
+
+  const root = new URL("../", import.meta.url);
+  const under = (folder: string) =>
+    (readdirSync(new URL(folder, root), { recursive: true }) as string[])
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => folder + name);
+  const files = ["src/lib/verdicts.ts", "src/lib/workdays.ts", ...under("src/app/"), ...under("src/components/")];
+  assert.ok(files.length > 20, `letti solo ${files.length} file`);
+  const found = files.flatMap((name) => {
+    const code = readFileSync(new URL(name, root), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+    return (code.match(BARE_DAYS) ?? []).map((word) => `${name}: ${word}`);
+  });
+  assert.deepEqual(found, []);
+
+  // Una schermata che conta da una scadenza salvata la prende da `dueDayOf`, mai com'è scritta.
+  const raw = files.filter((name) =>
+    /(describeDue|readDue|workdaysBetween)\(\s*(dueDateKey\(|\w+\.dueDate\b)|dueDateKey\([^)]*\)\s*[<>]/.test(
+      readFileSync(new URL(name, root), "utf8"),
+    ),
+  );
+  assert.deepEqual(raw, []);
 });
 
 // ── Impostazioni ─────────────────────────────────────────────────────────────

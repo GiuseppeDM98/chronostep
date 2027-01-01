@@ -24,8 +24,6 @@ import { ErrorNote } from "../../components/controls";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
 import {
-  daysBetweenKeys,
-  daysUntilDue,
   formatDayKey,
   formatInstantTime,
   formatMinutes,
@@ -35,6 +33,7 @@ import {
 } from "../../lib/dates";
 import { buildDailyWorkLogTotals, buildTaskActivity, buildMonthlyTrends } from "../../lib/insights";
 import { readInsights } from "../../lib/verdicts";
+import { describeDue, dueDayOf, shiftDay } from "../../lib/workdays";
 import type { Step, Task, WorkLog } from "../../lib/types";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
@@ -134,13 +133,12 @@ const InsightsPageContent = () => {
     () =>
       activeTasks
         .filter((task) => {
-          if (!task.dueDate) return false;
-          const days = daysUntilDue(task.dueDate, now);
-          return days >= 0 && days <= 21;
+          const due = dueDayOf(task.dueDate);
+          return due !== undefined && due >= today && due <= shiftDay(today, 21);
         })
         .sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string))
         .slice(0, 6),
-    [activeTasks, now],
+    [activeTasks, today],
   );
 
   const priorityLoad = useMemo(
@@ -390,15 +388,16 @@ const InsightsPageContent = () => {
                 </section>
 
                 {/* ── Ripartizioni ──────────────────────────────────── */}
+                {/* Totals over the whole archive, under the calendar of one month: each says so, or they read as the month's. */}
                 <div className="mt-12 grid gap-12 md:grid-cols-2">
                   {priorityLoad.length > 0 ? (
                     <section data-cs="section" aria-labelledby="titolo-priorita">
-                      <h2
-                        id="titolo-priorita"
-                        className="border-b border-line pb-2 cs-label text-ink-muted"
-                      >
-                        Carico per priorità
-                      </h2>
+                      <div className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2">
+                        <h2 id="titolo-priorita" className="cs-label text-ink-muted">
+                          Carico per priorità
+                        </h2>
+                        <span className="cs-control text-tiny text-ink-muted">ore di sempre, task aperti</span>
+                      </div>
                       <ul className="mt-3 flex flex-col gap-3">
                         {priorityLoad.map((row) => {
                           const active = focus?.kind === "priority" && focus.value === row.level;
@@ -441,12 +440,12 @@ const InsightsPageContent = () => {
 
                   {tagLoad.length > 0 ? (
                     <section data-cs="section" aria-labelledby="titolo-tag">
-                      <h2
-                        id="titolo-tag"
-                        className="border-b border-line pb-2 cs-label text-ink-muted"
-                      >
-                        Dove è andato il tempo
-                      </h2>
+                      <div className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2">
+                        <h2 id="titolo-tag" className="cs-label text-ink-muted">
+                          Dove è andato il tempo
+                        </h2>
+                        <span className="cs-control text-tiny text-ink-muted">ore di sempre, per tag</span>
+                      </div>
                       <ul className="mt-3 flex flex-col gap-3">
                         {tagLoad.map((row) => {
                           const active = focus?.kind === "tag" && focus.value === row.tag;
@@ -660,24 +659,22 @@ const InsightsPageContent = () => {
                       Nelle prossime tre settimane
                     </h2>
                     <ul data-cs="rows">
-                      {upcoming.map((task) => {
-                        const days = daysBetweenKeys(today, task.dueDate as string);
-                        return (
-                          <li key={task.id} className="border-b border-line">
-                            <Link
-                              href={`/tasks/${task.id}`}
-                              className="flex flex-wrap items-baseline gap-x-4 py-3 no-underline transition-colors hover:bg-sunken"
-                            >
-                              <span className="min-w-0 flex-1 font-prose text-base text-ink">
-                                {task.title}
-                              </span>
-                              <span data-numeric className="font-mono text-tiny text-ink-muted">
-                                {days === 0 ? "oggi" : `fra ${days} ${days === 1 ? "giorno" : "giorni"}`}
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
+                      {upcoming.map((task) => (
+                        <li key={task.id} className="border-b border-line">
+                          <Link
+                            href={`/tasks/${task.id}`}
+                            className="flex flex-wrap items-baseline gap-x-4 py-3 no-underline transition-colors hover:bg-sunken"
+                          >
+                            {/* A floor, so that on a narrow phone the due phrase goes to its own line instead of squeezing the title until its words break. */}
+                            <span className="min-w-[8rem] flex-1 font-prose text-base text-ink">
+                              {task.title}
+                            </span>
+                            <span data-numeric className="font-mono text-tiny text-ink-muted">
+                              {describeDue(dueDayOf(task.dueDate), today)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
                     </ul>
                   </section>
                 ) : null}

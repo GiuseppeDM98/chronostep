@@ -307,7 +307,8 @@ Under the field:
   labelled with the picture's ordinal;
 - once one is attached, `font-prose` in `ink-muted`: «Le schermate vanno ad
   Anthropic insieme alle note. ChronoStep non le conserva; Anthropic può tenerle fino a 30 giorni.
-  Se contengono parole di altri, mandale solo se puoi.»
+  Se contengono parole di altri, mandale solo se puoi.» (`test:verdicts` refuses «giorni» alone:
+  the form joins `BARE_DAYS` in the same commit);
 - `flow.imageError` in an inline line under the row, `role="status"`, without `ErrorNote`.
 
 With questions open or a request in flight the field is locked, so pictures can be neither added

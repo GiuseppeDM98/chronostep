@@ -21,16 +21,18 @@
  */
 import { planTotals, type CapturePlan, type CaptureWriteResult } from "./aiCapture";
 import {
-  daysBetweenKeys,
-  daysUntilDue,
+  dueDateKey,
+  formatDayKey,
   formatMinutes,
   instantDayKey,
   instantMonthKey,
   formatMonthKey,
   todayKey,
+  type DayKey,
 } from "./dates";
 import { buildDailyWorkLogTotals, buildTaskActivity } from "./insights";
 import type { Step, Task, WorkLog } from "./types";
+import { dueDayOf, readDue, workdaysBetween, type DueReading } from "./workdays";
 import type { WorldKept } from "./worlds";
 
 export type Sentiment = "good" | "warn" | "bad" | "neutral";
@@ -67,7 +69,8 @@ export type NextDecision = {
   tags?: string[];
   /** Minutes already spent on it, when any. */
   minutesSpent?: number;
-  dueInDays?: number;
+  /** The due day, normalised. Undefined when there is none: `describeDue` takes two real days. */
+  due?: DayKey;
   sentiment: Sentiment;
   href: string;
 };
@@ -83,6 +86,9 @@ const emphasis = (value: string, sentiment?: Sentiment): Run => ({
   text: value,
   sentiment,
 });
+
+/** «sabato»: what a sentence names when the working days to or from that day are none. */
+const weekdayOf = (day: DayKey) => formatDayKey(day, { weekday: "long" });
 
 /** Italian counts: `step` and `task` do not inflect, `giorno` and `cosa` do. */
 const count = (value: number, singular: string, plural: string) =>
@@ -155,13 +161,18 @@ export const readToday = (input: TodayInput): TodayReading => {
   const activeTasks = tasks.filter((task) => task.status !== "done");
   const activeSteps = steps.filter((step) => step.status !== "done");
 
-  const dueIn = (dueDate?: string) =>
-    dueDate ? daysUntilDue(dueDate, now) : undefined;
+  // Late and due today are facts of the calendar: something due on Saturday and read on Sunday is
+  // late, though no working day has gone by. Only the distance is said in working days.
+  const isOverdue = (item: Task | Step) => {
+    const due = dueDayOf(item.dueDate);
+    return due !== undefined && due < today;
+  };
+  const isDueToday = (item: Task | Step) => dueDayOf(item.dueDate) === today;
 
-  const overdueTasks = activeTasks.filter((task) => (dueIn(task.dueDate) ?? 1) < 0);
-  const overdueSteps = activeSteps.filter((step) => (dueIn(step.dueDate) ?? 1) < 0);
-  const dueTodayTasks = activeTasks.filter((task) => dueIn(task.dueDate) === 0);
-  const dueTodaySteps = activeSteps.filter((step) => dueIn(step.dueDate) === 0);
+  const overdueTasks = activeTasks.filter(isOverdue);
+  const overdueSteps = activeSteps.filter(isOverdue);
+  const dueTodayTasks = activeTasks.filter(isDueToday);
+  const dueTodaySteps = activeSteps.filter(isDueToday);
 
   const { logDurations } = buildTaskActivity(workLogs);
   const totalsByDay = buildDailyWorkLogTotals(workLogs, logDurations);
@@ -205,10 +216,15 @@ export const readToday = (input: TodayInput): TodayReading => {
     detail.push(text("Hai "));
     detail.push(...countRuns(overdueCount, "cosa scaduta", "cose scadute", "bad"));
     const oldest = [...overdueTasks, ...overdueSteps]
-      .map((item) => daysUntilDue(item.dueDate as string, now))
-      .sort((a, b) => a - b)[0];
+      .map((item) => dueDateKey(item.dueDate as string))
+      .sort()[0];
+    const late = workdaysBetween(oldest, today);
     detail.push(text(", la più vecchia da "));
-    detail.push(...countRuns(Math.abs(oldest), "giorno", "giorni", "bad"));
+    detail.push(
+      ...(late === 0
+        ? [emphasis(weekdayOf(oldest), "bad")]
+        : countRuns(late, "giorno lavorativo", "giorni lavorativi", "bad")),
+    );
     detail.push(text(". "));
   }
 
@@ -259,10 +275,15 @@ export const readToday = (input: TodayInput): TodayReading => {
   } else {
     headline = "Oggi non scade niente.";
     sentiment = "good";
+    // «Senza fretta» is not said of a desk where something is due by the next working day.
+    const isCalm = ![...activeTasks, ...activeSteps].some((item) => {
+      const due = dueDayOf(item.dueDate);
+      return due !== undefined && workdaysBetween(today, due) <= 1;
+    });
     detail.unshift(
       text(activeTasks.length === 1 ? "Resta " : "Restano "),
       ...countRuns(activeTasks.length, "task aperto", "task aperti"),
-      text(" senza fretta. "),
+      text(isCalm ? " senza fretta. " : ". "),
     );
   }
 
@@ -273,7 +294,9 @@ export const readToday = (input: TodayInput): TodayReading => {
  * The work the user could pick up next, in the order the screen should offer it.
  *
  * Deliberately short and deliberately not "everything": a list of every open item is the thing the
- * verdict exists to replace. Overdue first, then what is due today, and nothing after that.
+ * verdict exists to replace. Overdue first, then what is due today, and nothing after that: the
+ * oldest deadline on top, so that the thing the paragraph calls «la più vecchia» is always on the
+ * list, whatever the limit cuts. On the same day a step comes before a task.
  */
 export type DecisionContext = {
   stepsById: Map<string, Step>;
@@ -298,7 +321,7 @@ export const nextDecisions = (
       label: task.title,
       tags: task.tags?.length ? task.tags : undefined,
       minutesSpent: minutesByTask.get(task.id) ?? 0,
-      dueInDays: task.dueDate ? daysUntilDue(task.dueDate, now) : undefined,
+      due: dueDayOf(task.dueDate),
       sentiment,
       href: `/tasks/${task.id}`,
     });
@@ -314,7 +337,7 @@ export const nextDecisions = (
         .filter(Boolean)
         .join(" · "),
       minutesSpent: minutesByStep.get(step.id) ?? 0,
-      dueInDays: step.dueDate ? daysUntilDue(step.dueDate, now) : undefined,
+      due: dueDayOf(step.dueDate),
       sentiment,
       href: `/tasks/${step.taskId}`,
     });
@@ -325,7 +348,71 @@ export const nextDecisions = (
   reading.dueTodaySteps.forEach((step) => pushStep(step, "warn"));
   reading.dueTodayTasks.forEach((task) => pushTask(task, "warn"));
 
+  // The sort is stable: inside one day the order above holds.
+  decisions.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
   return decisions.slice(0, limit);
+};
+
+/** How near a deadline must be, in working days, to lift a task above the others that can wait. */
+const NEAR_WORKDAYS = 5;
+
+/** An open task that can wait, and the deadline to show beside it. */
+export type RestingTask = {
+  task: Task;
+  due?: DayKey;
+  /** The step that deadline belongs to, when it is a step's and not the task's. */
+  dueStep?: Step;
+};
+
+/**
+ * The open tasks that are neither late nor due today, for the quiet list under the decisions.
+ *
+ * What is due within a working week comes first, nearest deadline on top; the others follow, the
+ * last touched first. A step's deadline counts for its task when it is that near and comes before
+ * the task's own: nothing else on the screen would say that a step is due tomorrow. A late task
+ * that did not fit in the decisions is not here: it is not one that can wait. Nor is a task the
+ * decisions already show, even with a step due tomorrow: its own row is the one to open.
+ *
+ * `limit` cuts only what is not near: a deadline of this week is never dropped in silence.
+ */
+export const restOfTheDesk = (
+  tasks: Task[],
+  steps: Step[],
+  decisions: NextDecision[],
+  now: Date,
+  limit = 6,
+): RestingTask[] => {
+  const today = todayKey(now);
+  const isNear = (due: DayKey) => due > today && workdaysBetween(today, due) <= NEAR_WORKDAYS;
+
+  const nearStepOf = new Map<string, { step: Step; due: DayKey }>();
+  steps.forEach((step) => {
+    const due = dueDayOf(step.dueDate);
+    if (step.status === "done" || !due || !isNear(due)) return;
+    const known = nearStepOf.get(step.taskId);
+    if (!known || due < known.due) nearStepOf.set(step.taskId, { step, due });
+  });
+
+  const shown = new Set(decisions.map((decision) => decision.id));
+  const rows = tasks
+    .flatMap((task): RestingTask[] => {
+      const due = dueDayOf(task.dueDate);
+      if (task.status === "done" || shown.has(`task-${task.id}`)) return [];
+      if (due !== undefined && due <= today) return [];
+      const near = nearStepOf.get(task.id);
+      return near && (due === undefined || near.due < due)
+        ? [{ task, due: near.due, dueStep: near.step }]
+        : [{ task, due }];
+    })
+    .sort((a, b) => {
+      const nearA = a.due !== undefined && isNear(a.due);
+      const nearB = b.due !== undefined && isNear(b.due);
+      if (nearA && nearB && a.due !== b.due) return a.due.localeCompare(b.due);
+      if (nearA !== nearB) return nearA ? -1 : 1;
+      return b.task.updatedAt.localeCompare(a.task.updatedAt);
+    });
+  const nearCount = rows.filter((row) => row.due !== undefined && isNear(row.due)).length;
+  return rows.slice(0, Math.max(limit, nearCount));
 };
 
 // ─── Dettaglio task ──────────────────────────────────────────────────────────
@@ -343,7 +430,8 @@ export type TaskReading = {
   doneSteps: number;
   minutesSpent: number;
   nextStep?: Step;
-  daysUntilDue?: number;
+  /** Where the due date stands; undefined when the task has none. */
+  due?: DueReading;
 };
 
 /** Walks the step tree depth-first and returns the first step that is not done. */
@@ -384,7 +472,8 @@ export const readTask = (input: TaskInput): TaskReading => {
   const doneSteps = steps.filter((step) => step.status === "done").length;
   const { taskActivity } = buildTaskActivity(workLogs);
   const minutesSpent = taskActivity.get(task.id)?.totalMinutes ?? 0;
-  const dueInDays = task.dueDate ? daysUntilDue(task.dueDate, now) : undefined;
+  const dueDay = dueDayOf(task.dueDate);
+  const due = dueDay ? readDue(dueDay, todayKey(now)) : undefined;
 
   // The next decision, in the order the tree actually reads.
   //
@@ -394,7 +483,7 @@ export const readTask = (input: TaskInput): TaskReading => {
   // positions further down the tree as the next thing to do.
   const nextStep = firstUnfinishedInTreeOrder(steps);
 
-  const base = { totalSteps, doneSteps, minutesSpent, nextStep, daysUntilDue: dueInDays };
+  const base = { totalSteps, doneSteps, minutesSpent, nextStep, due };
 
   const detail: Run[] = [];
 
@@ -412,18 +501,27 @@ export const readTask = (input: TaskInput): TaskReading => {
   }
   detail.push(text(". "));
 
-  if (dueInDays !== undefined) {
-    if (dueInDays < 0) {
+  if (due?.kind === "late") {
+    if (due.workdays === 0) {
+      detail.push(text("La scadenza era "));
+      detail.push(emphasis(weekdayOf(dueDay), "bad"));
+    } else {
       detail.push(text("La scadenza è passata da "));
-      detail.push(...countRuns(Math.abs(dueInDays), "giorno", "giorni", "bad"));
-      detail.push(text(". "));
-    } else if (dueInDays === 0) {
+      detail.push(...countRuns(due.workdays, "giorno lavorativo", "giorni lavorativi", "bad"));
+    }
+    detail.push(text(". "));
+  } else if (due?.kind === "today") {
+    detail.push(text("Scade "));
+    detail.push(emphasis("oggi", "warn"));
+    detail.push(text(". "));
+  } else if (due?.kind === "ahead") {
+    if (due.workdays === 0) {
       detail.push(text("Scade "));
-      detail.push(emphasis("oggi", "warn"));
+      detail.push(emphasis(weekdayOf(dueDay)));
       detail.push(text(". "));
     } else {
-      detail.push(text(dueInDays === 1 ? "Manca " : "Mancano "));
-      detail.push(...countRuns(dueInDays, "giorno", "giorni"));
+      detail.push(text(due.workdays === 1 ? "Manca " : "Mancano "));
+      detail.push(...countRuns(due.workdays, "giorno lavorativo", "giorni lavorativi"));
       detail.push(text(" alla scadenza. "));
     }
   }
@@ -440,14 +538,15 @@ export const readTask = (input: TaskInput): TaskReading => {
   } else if (task.status === "blocked") {
     headline = "Bloccato.";
     sentiment = "bad";
-  } else if (dueInDays !== undefined && dueInDays < 0) {
-    headline =
-      Math.abs(dueInDays) === 1 ? "In ritardo di un giorno." : `In ritardo di ${Math.abs(dueInDays)} giorni.`;
+  } else if (due?.kind === "late") {
+    if (due.workdays === 0) headline = `Scaduto ${weekdayOf(dueDay)}.`;
+    else if (due.workdays === 1) headline = "In ritardo di un giorno lavorativo.";
+    else headline = `In ritardo di ${due.workdays} giorni lavorativi.`;
     sentiment = "bad";
-  } else if (dueInDays === 0 && (totalSteps === 0 || doneSteps / totalSteps < 0.6)) {
+  } else if (due?.kind === "today" && (totalSteps === 0 || doneSteps / totalSteps < 0.6)) {
     headline = "Arriva stretto alla scadenza.";
     sentiment = "warn";
-  } else if (dueInDays === 0) {
+  } else if (due?.kind === "today") {
     headline = "Scade oggi, ma ci sei quasi.";
     sentiment = "warn";
   } else if (totalSteps > 0 && doneSteps === totalSteps) {
@@ -480,7 +579,8 @@ export type InsightsReading = {
   currentMonthKey: string;
   currentMinutes: number;
   previousMinutes: number;
-  daysLeftInMonth: number;
+  /** Working days after today, to the end of the month. */
+  workdaysLeftInMonth: number;
   peakDayKey?: string;
   peakMinutes: number;
   topTag?: string;
@@ -494,7 +594,7 @@ export const readInsights = (input: InsightsInput): InsightsReading => {
 
   const [year, month] = currentMonthKey.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
-  const daysLeftInMonth = daysInMonth - Number(today.slice(8, 10));
+  const workdaysLeftInMonth = workdaysBetween(today, `${currentMonthKey}-${daysInMonth}`);
 
   const previousMonthDate = new Date(year, month - 2, 1);
   const previousMonthKey = `${previousMonthDate.getFullYear()}-${String(
@@ -541,7 +641,7 @@ export const readInsights = (input: InsightsInput): InsightsReading => {
     currentMonthKey,
     currentMinutes,
     previousMinutes,
-    daysLeftInMonth,
+    workdaysLeftInMonth,
     peakDayKey,
     peakMinutes,
     topTag,
@@ -578,9 +678,9 @@ export const readInsights = (input: InsightsInput): InsightsReading => {
     detail.push(text(` di ${previousLabel}, `));
     detail.push(figure(`${delta > 0 ? "+" : ""}${delta}%`, delta >= 0 ? "good" : "warn"));
     // Comparing a part-month against a whole one is only fair if you say so.
-    if (daysLeftInMonth > 0) {
+    if (workdaysLeftInMonth > 0) {
       detail.push(text(" con ancora "));
-      detail.push(...countRuns(daysLeftInMonth, "giorno", "giorni"));
+      detail.push(...countRuns(workdaysLeftInMonth, "giorno lavorativo", "giorni lavorativi"));
       detail.push(text(" davanti"));
     }
   }
@@ -656,9 +756,11 @@ export const readTaskList = (shown: Task[], all: Task[], now: Date): Verdict => 
   }
 
   const open = shown.filter((task) => task.status !== "done");
-  const overdue = open.filter(
-    (task) => task.dueDate !== undefined && daysUntilDue(task.dueDate, now) < 0,
-  );
+  const today = todayKey(now);
+  const overdue = open.filter((task) => {
+    const due = dueDayOf(task.dueDate);
+    return due !== undefined && due < today;
+  });
   const blocked = open.filter((task) => task.status === "blocked");
   const unscheduled = open.filter((task) => !task.dueDate);
 
@@ -977,6 +1079,3 @@ export const readSettings = (input: SettingsInput): Verdict => {
     isSparse: false,
   };
 };
-
-/** Days between two day keys, exported for screens that need the same arithmetic. */
-export const daysBetween = daysBetweenKeys;

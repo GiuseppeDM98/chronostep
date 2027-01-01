@@ -495,13 +495,14 @@ const readFirstThing = (
   When there is one, the detail opens with «*Ieri* avevi lasciato per prima cosa *titolo*.», or
   «*Ieri* avevi lasciato per prima cosa «*riga*».» for a line of text. It is put in front after the
   headline is chosen, so it also precedes «Restano *n* task aperti senza fretta.» («Resta 1 task aperto senza fretta.»
-  with one) The day is
+  with one; without «senza fretta» when something is due by the next working day). The day is
   «Ieri» when it was yesterday, the weekday with a capital («Venerdì») up to six days back, and
   the weekday with its date («Giovedì 8 gennaio») from seven.
   From 16:00, when there is a job worked today, `isReadOnly` is false and today is not closed
   (`lastClose.day` is not today, or its `closedAt` is absent), the detail ends with «Se vuoi,
   quando hai finito puoi chiudere la giornata.»
-- **`nextDecisions`**, before it cuts the list, puts `reading.firstThing.task` first:
+- **`nextDecisions`**, after the sort and before it cuts the list (on Oggi the page cuts, at `FIRST_DECISIONS`,
+  and counts what it leaves out: the first thing takes no place there and is not counted), puts `reading.firstThing.task` first:
 
 ```ts
   const first = reading.firstThing?.task;
@@ -556,8 +557,7 @@ const readFirstThing = (
 
 ## 6. Tests
 
-New suite `npm run test:status` → `tests/statusReport.test.mts` (with `register-hooks`, for the
-Italian dates), in `npm test` after the last suite before `test:capture`, by the order in the
+New suite `npm run test:status` → `tests/statusReport.test.mts` (with `register-hooks`, for the imports without an extension), in `npm test` after the last suite before `test:capture`, by the order in the
 index (after `test:jobs`). Its fixture is the week of § 7.
 
 | Check | Mutation |

@@ -390,9 +390,9 @@ The verdict:
   nothing above matched: «Un progetto è oltre la scadenza, in attesa.» / «*k* progetti sono oltre la
   scadenza, in attesa.», `warn`.
 
-`nextDecisions` takes the projects from the reading. `overdueProjects` come after the late tasks
-(`bad`) and `dueTodayProjects` after the tasks due today (`warn`), under the `limit` those rows
-share; `waitingProjects` after the things to chase (`warn`), under the `limit` of that second group.
+`nextDecisions` takes the projects from the reading. `overdueProjects` (`bad`) and
+`dueTodayProjects` (`warn`) are pushed after the tasks and enter the sort by deadline those rows
+share, so on the same day a project comes last, under their one `limit`; `waitingProjects` after the things to chase (`warn`), under the ceiling of that second group.
 A row carries `id: "project-<id>"`, the project's title as `label`, `context` «progetto» (for
 `waitingProjects`, «progetto · aspetti su *n* task»), `hours: course.hours`, `due: project.dueDate`,
 which the page prints through `describeDue`, and `href: "/projects/<id>"`.

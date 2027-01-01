@@ -111,9 +111,15 @@ export const daysUntilDue = (dueIso: string, now: Date = new Date()): number =>
 
 type DateStyleOptions = Intl.DateTimeFormatOptions;
 
+/**
+ * The language dates are written in: the interface's, not the browser's. Days and months stand
+ * inside Italian sentences, and a browser in another language made them «scaduto Friday».
+ */
+const LOCALE = "it-IT";
+
 /** Format a day key for display, free of timezone drift. */
 export const formatDayKey = (dayKey: DayKey, options?: DateStyleOptions): string =>
-  dayKeyToLocalDate(dayKey).toLocaleDateString(undefined, options);
+  dayKeyToLocalDate(dayKey).toLocaleDateString(LOCALE, options);
 
 /** Format a stored due date for display. Shows the day that was chosen, in every timezone. */
 export const formatDueDate = (iso?: string, options?: DateStyleOptions): string =>
@@ -121,7 +127,7 @@ export const formatDueDate = (iso?: string, options?: DateStyleOptions): string 
 
 /** Format an instant's clock time in the viewer's timezone. */
 export const formatInstantTime = (iso: string, options?: DateStyleOptions): string =>
-  new Date(iso).toLocaleTimeString(undefined, options ?? { hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString(LOCALE, options ?? { hour: "2-digit", minute: "2-digit" });
 
 /** Format a month key ("2026-08") as a month-and-year label. */
 export const formatMonthKey = (monthKey: MonthKey, options?: DateStyleOptions): string =>

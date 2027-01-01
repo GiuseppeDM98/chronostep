@@ -56,6 +56,9 @@ structured one, and the screens must not presuppose that a hierarchy exists.
 client, a job order, an invoice or a software project. Tags are the mechanism through which the user
 brings in their own vocabulary.
 
+**Distances in days are working days**, Monday to Friday, and the interface always says «lavorativi».
+The calendar decides whether something is late; holidays and leave are not known to the app.
+
 **Cattura (capture from notes).** The first draft of a task can be written by the Claude API
 from pasted notes: out come tasks with their fields filled in, nested steps, steps to attach to
 a task that already exists, and work-log entries. It is not an assistant and it is not a chat —

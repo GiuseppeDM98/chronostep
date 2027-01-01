@@ -801,9 +801,9 @@ New suite `npm run test:ask` → `node --import ./tests/register-hooks.mjs tests
 § 4.3; `due` is `bad` with a passed date, `warn` with today's, and says how many are passed; hours of
 zero leave no « su» and no «circa»; `readUnsupportedQuestion` with and without a sentence of the
 model's. Mutations: `warn` before `bad`; print «In tutto » with no hours; use the plural for one.
-The source check of spec 06 gains `src/lib/ask.ts` among the files it reads; this spec's forms
-(«giorni di lavoro», «giorni di calendario») are on its list, and a form that is not is added there
-in the same commit.
+The source check `BARE_DAYS` gains `src/lib/ask.ts` among the files it reads; of this spec's forms
+«giorni di lavoro» and «giorni di calendario» are on its list, and «di quel giorno» is not: it is
+added there in the same commit, with any other.
 
 `test:capture`:
 

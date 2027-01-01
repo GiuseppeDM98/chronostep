@@ -609,9 +609,9 @@ first and ends in `await rereadAfterWrite()`.
 - **Oggi**: when `routineFailures` is not empty, an `ErrorNote` above the verdict, after the read
   error: «Non sono riuscito a creare un task ricorrente: *titolo*.» / «Non sono riuscito a creare
   *n* task ricorrenti: *titoli*.», the titles joined by commas, with `onRetry={() => void
-  retryRoutines()}`. A job created today from a routine has no row of its own: with a deadline
-  Oggi lists it by that; without one it is in «Il resto, senza fretta», which shows the six
-  touched last, so on its first morning it is there.
+  retryRoutines()}`. A job created today from a routine has no row of its own: due
+  today or already past, it is among the decisions; otherwise it is in «Il resto», which shows six,
+  or all that is due within five working days when that is more: those first, then the last touched.
 - **Task page** of an occurrence, in the one line under the title, after the project when there is
   one: «in *progetto* · ricorrente: *describeCadence*», in `font-prose`; when the routine is no
   longer in the snapshot, «ricorrente, non più attivo» in place of the cadence.
@@ -669,7 +669,7 @@ first and ends in `await rereadAfterWrite()`.
 ## 6. Tests
 
 New suite `tests/routines.test.mts`: `"test:routines": "node tests/run-dates.mjs
-tests/routines.test.mts"`, once per zone and with the hooks that read dates in Italian; in
+tests/routines.test.mts"`, once per zone; in
 `npm test` right before `test:capture`.
 
 | Check | Mutation |

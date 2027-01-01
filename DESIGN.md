@@ -703,7 +703,8 @@ same line, is a sentence about the work and stays Literata.
 
 **The Split Quantity Rule.** A counted quantity splits: the digit is mono, the noun is prose
 ("**3** cose scadute"). `countRuns()` in `src/lib/verdicts.ts` enforces this, and every counted
-phrase goes through it.
+phrase goes through it. The due phrase of a row (`describeDue`) is a readout, set whole in mono; the
+rule holds for sentences.
 
 **The Coloured Full Stop Rule.** The verdict sentence is set in `ink` and only its final period
 takes the judgement colour. The page announces its own reading without a badge, a banner, or a
@@ -732,9 +733,10 @@ as a ruled table without a table's chrome. Row hover is a `sunken` wash across t
 
 Responsive behaviour turns on one breakpoint, 640px, and only for real reflows (three grids also go
 to columns further up: the task page's two halves at 1024px, two of Insights' at 768px and at
-1024px): the verdict steps from 2.125rem to 2.75rem on the home screen (Verdetto's sizes); a
-decision row's metadata drops beneath its title below the breakpoint, and so do the controls of a
-step row, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
+1024px; and the rows of Oggi go on one line at 1024px, their metadata beneath the title below
+that, because «in ritardo di 6 giorni lavorativi» does not shrink): the verdict steps from 2.125rem
+to 2.75rem on the home screen (Verdetto's sizes); the controls of a step row drop beneath its title
+below the breakpoint, where «Modifica» and «Elimina» lose their fixed box and are always shown, as they are on a
 work-log entry (the controls of a step row also go to a line of their own, keeping their boxes and starting at
 the row's indent, wherever they would leave its title less than 6rem: in the task page's two
 columns, for a step three levels down up to about 1060px, four up to about 1105px, five up to about

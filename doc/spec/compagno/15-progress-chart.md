@@ -608,7 +608,7 @@ where a row does not say otherwise.
 | Closed with no deadline and no baseline → an empty list; no sentence holds the duration, the moves or the days waiting | Push the duration |
 | `readProgressStart(0, "step")` and `(1, "task")` read as in 4.4 | Swap the nouns |
 
-The source check of spec 06 on «giorno» and «giorni» covers these files. «il giorno della
+The source check of `test:verdicts` (`BARE_DAYS`) on «giorno» and «giorni» covers these files. «il giorno della
 scadenza» is among its permitted forms and nothing here needs another.
 
 Browser script: C7, C8, the tables against the emulator's documents, overflow at 390 and of the

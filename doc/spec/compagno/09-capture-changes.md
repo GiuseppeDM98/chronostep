@@ -783,7 +783,7 @@ How the controls behave:
   reason: a figure typed halfway must not be rewritten.
 - A figure that is not `isWritableEstimate` shows beside its field «Un numero di ore da 0,25 a
   2000, a quarti d'ora.»; a «Quando» that is not `isWritableDay`, «Un giorno già passato, o
-  oggi.» Either holds «Scrivi in archivio», with a sentence above the buttons beside the one for
+  oggi.» (`test:verdicts` refuses «giorno» alone: the form joins `BARE_DAYS` in the same commit). Either holds «Scrivi in archivio», with a sentence above the buttons beside the one for
   blank titles: «Un campo non si può scrivere così: correggilo, oppure togli la spunta alla sua
   riga.» / «*n* campi non si possono scrivere così: correggili, oppure togli la spunta alle loro
   righe.»

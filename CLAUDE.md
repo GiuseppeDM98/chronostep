@@ -13,29 +13,25 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2027-01-01. The timer is gone: «Avvia», the bar above the pages and everything that
-existed only for them.** Verified against the emulators, light and dark: every route in Verdetto at
-1440 and 390px, four screens in the other three worlds at 1440.
+**Latest — 2027-01-01. Every distance in days is in working days, Monday to Friday**, and says so:
+«in ritardo di 1 giorno lavorativo», or the name of the day when there is none in between («scaduto
+venerdì», «scade domenica»). Verified against the emulators with the clock on a Friday, a Saturday
+and a Monday, in the four worlds, light and dark.
 
-- **What was recorded with it still counts.** `start` and `stop` stay valid types for reading and
-  `buildTaskActivity` still pairs them; nothing writes them any more, and an edit never sends the
-  type, nor the step of an entry that counts only in its pair (AGENTS.md, «Data model»). The manual entry is always a note, stamped now.
-- **Until `doc/spec/compagno/08-worked-days.md` no manual control records minutes**: only Cattura
-  writes a duration. Insights can therefore say that a month does not keep pace with the one before
-  for this reason alone.
-- **A session left in a browser by the old build is lost** at the first load of the new one, which
-  removes its key (`src/app/providers.tsx`).
-- **In production since 2027-01-01** (merge `f93b400`; no rules to deploy), on the owner's «Ok,
-  unisci». On the live site the session saw, without signing in, that the served script no longer
-  carries «Ferma e registra», that it carries the new sentences, and that the old key planted in an
-  empty browser is gone once the page has mounted. The pages behind the sign-in are the owner's to
-  look at.
-- **Before this**: the four themes and the form dialogs, in production since 2026-12-31 and
-  2026-12-30 (`doc/guide/temi.md`, «In production»; AGENTS.md, «Tooling traps», for the dialogs).
-  Behind the sign-in the owner still has Parsec, the long words and the dialogs to look at, and his
-  first use of Cattura in production is still to be heard of.
-- **Next**: the series `doc/spec/compagno/` — fourteen specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/06-working-days.md`.
+- **What is late and what is due today did not change**: the calendar decides it. The contract, the
+  two phrases and the traps: [doc/guide/giorni.md](./doc/guide/giorni.md).
+- **Oggi** lists from the oldest deadline, counts and offers the late or due things that do not fit in five rows, and «Il resto» never
+  holds one; its rows stack up to 1023px, the phrase being longer. In **Insights** the two breakdowns that
+  look at the whole history say so beside their heading.
+- **Production**: the merge into `main` publishes it; nothing else to deploy.
+- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). What was
+  recorded with it still counts (AGENTS.md, «Data model»). Until
+  `doc/spec/compagno/08-worked-days.md` no manual control records minutes, only Cattura does, so
+  Insights can say that a month does not keep pace for this reason alone.
+- **The owner's, behind the sign-in on the live site**: the pages without the timer, Parsec, the long
+  words, the form dialogs, and his first use of Cattura in production.
+- **Next**: the series `doc/spec/compagno/` — thirteen specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/07-facts.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -77,9 +73,10 @@ cleared control as `{ dueDate: undefined }` — a key that is present but empty 
 value-presence guard silently discarded every "empty this field" edit, including the one that moves
 a substep back to the top level. See `UpdatePayload` in `src/lib/types.ts`.
 
-**Two kinds of date, handled differently** (`src/lib/dates.ts`). A due date is a calendar day and is
+**Two kinds of date, handled differently** (`src/lib/dates.ts`), and a distance between two days. A due date is a calendar day and is
 stored as `"2026-08-27"`. A work-log timestamp is an instant, and the day it is filed under is the
 viewer's **local** day. `normalizeDayKey` still reads the old UTC-midnight shape.
+A distance a person reads is in working days (`src/lib/workdays.ts`).
 
 **Sessions are paired over the complete log history, then filtered** (`src/lib/insights.ts`).
 Pairing a filtered slice makes a session that straddles the filter worth zero minutes everywhere.
@@ -143,8 +140,9 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 ## Main modules
 | Path | Responsibility |
 |---|---|
-| `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions` |
+| `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions`, `restOfTheDesk` |
 | `src/lib/dates.ts` | Day keys, due dates, instants, formatting, `formatMinutes` |
+| `src/lib/workdays.ts` | Working-day arithmetic, `dueDayOf` for a stored due date, `readDue`, and `describeDue`, the phrase a row carries beside a due date |
 | `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
 | `src/lib/aiPrompt.ts` | The JSON schema, the system prompt (one per round), the archive the model is shown |
@@ -182,9 +180,9 @@ covers, to prove it is not vacuous.
 | Command | What it covers |
 |---|---|
 | `npm run test:rules` | 57 checks in the Firestore emulator: cross-account attacks, every real app flow, field validation, the demo account's read-only pairs, and an account's settings |
-| `npm run test:dates` | 14 checks × 4 timezones (a date bug is invisible from Greenwich) |
+| `npm run test:dates` | Two files, dates (15 checks) and working days (13), each × 4 timezones (a date bug is invisible from Greenwich) |
 | `npm run test:insights` | Session pairing, which entries must keep their step, bucket agreement, tag de-duplication |
-| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session |
+| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session; that the calendar decides what is late and working days only how far; and, read from the source of the verdicts, the pages and the components, that no screen writes «giorni» without saying which |
 | `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict; in Parsec nothing that glows or moves, the section number on `h2` alone and unread where the engine allows, `compact` read by that theme alone, a section headed by a date (a day of Timeline, the month of Insights) not numbered, the stars only in the margins beside the column and the class that breaks a work-log message in the five places that show one today, and for every other word with no space the rule on `body` with the app's own words taken out of it, the class where a button or a label holds the person's words, and no costume undoing it, the orbits only in their two places, the root clipping sideways only from the width at which an ornament leaves the window), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that an entry written by hand is a note and an edit never sends its type, nor the step of one that counts only in its pair, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`) |
 
@@ -208,6 +206,7 @@ uid, its shape checked on update too, never deleted. `npm run test:rules` proves
 ## Known risks and gaps
 - `useTaskStore` reads every document for the user on each refresh. Paginate before the data grows.
 - No realtime listeners: read on demand, re-read after every write.
+- A holiday counts as a working day: in its week a distance reads one too high (`doc/guide/giorni.md`).
 - Cascade deletes are chunked at 400 operations but are not transactional; a failure midway leaves a
   partial state.
 - `NEXT_PUBLIC_DISABLE_SIGNUPS` is a UI filter, not a control. Closing registrations for real is a
