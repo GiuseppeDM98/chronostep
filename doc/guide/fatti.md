@@ -26,8 +26,8 @@ will ever give it one.
 
 - **A start is stamped by a move out of «Da fare»**, when there is none. Not by any other move: work
   under way before the history began has no start, and closing it must not say that it took a day.
-  Not for something written down already «Fatto», nor for what its last step closes while it still
-  reads «Da fare»: nobody knows when those began.
+  Not for something written down already «Fatto»: nobody knows when it began. What its last step closes
+  while it still reads «Da fare» has one only if the steps under it say when they began.
 - **Back to «Da fare» on the day it started, the start goes**: it was a misclick. On another day it stays.
 - **A step past «Da fare» gives its task a start**, at any change of its status, when the task is still «Da fare» and has
   none. The task's status does not move and no record is left.
@@ -39,7 +39,8 @@ will ever give it one.
 - **The cascade** closes a parent step, and the task, when the last open piece under them is set to
   «Fatto» — and only then: retitling or moving a step closes nothing. It never closes what is «In
   attesa». The day is the day of that step, or a later one if another piece closed later: a task
-  does not end before its own steps.
+  does not end before its own steps. What was still «Da fare» with no start takes the start of the first of them, at any
+  level under it, or none when one has no date.
 - **The day given beside a status** is the day of that record alone: «Chiuso il» with «Fatto»; «Iniziato
   il» with a move from «Da fare» to «In corso», when there was no start yet. A
   deadline moved in the same save was moved on the day of the save. `context.day`, which the dialogs never
@@ -120,9 +121,17 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
   already «Fatto», gets no start by itself: its duration waits for «Iniziato il». A start typed later on
   that step reaches the task at the next change of status of the task or of one of its steps, but one back to «Da fare».
 - A task written down already «In corso» starts that day, also when a step is written with it as «Fatto».
-- A start already given does not move back when a later step states an earlier day, nor does it go when
+- A task «In attesa» since before the history, with no deadline and no «Risentire il», is never to be
+  chased: nobody knows since when it waits. Give it a «Risentire il», or take it to «In corso» and back (through «Da fare» it
+  would start today).
+- With no connection a change to a task or a step fails with a sentence, since it reads before it writes
+  (only the renumbering of the siblings, sent after a step is saved, waits);
+  a new task, step or log entry waits in memory. The steps Cattura adds to a task that exists fail too.
+- A start already given does not move back when a later step states an earlier day, unless the steps close
+  the task, or a parent step, on a day before that start: it then takes the earliest start of theirs, or
+  none when one of theirs is not known. Nor does it go when
   the step that gave it is put back to «Da fare»: after a misclick it is emptied by hand.
-- A parent step closed by its children while «Da fare» has no start, and counts as one of unknown start:
+- A parent step closed by children of unknown start while «Da fare» has none either, and counts as one of unknown start:
   a task that had none by then gets none, until the parent too is given a day by hand.
 - A start emptied by hand on a task «Da fare» comes back at the next change of status of a dated step.
 - A parent step moved out of «Da fare» by hand starts that day, whatever its children say.

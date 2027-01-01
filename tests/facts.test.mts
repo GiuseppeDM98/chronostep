@@ -12,6 +12,7 @@ import { beforeDay, parseHours, withArticle } from "../src/lib/dates.ts";
 import {
   creationRecords,
   beginningOf,
+  beginningUnder,
   deriveFacts,
   dueMoves,
   isDueToChase,
@@ -126,6 +127,28 @@ check("chiuso prima dell'inizio segnato dall'app: l'inizio prende il giorno dell
   const { data } = deriveFacts({ status: "in_progress", startedOn: on(12) }, { status: "done" }, byHand({ day: on(9) }));
   assert.equal(data.closedOn, on(9));
   assert.equal(data.startedOn, on(9));
+});
+
+check("chiuso dai suoi step prima del proprio inizio: comincia con loro, non il giorno in cui finiscono", () => {
+  const close = (begun?: string | null) =>
+    deriveFacts({ status: "in_progress", startedOn: on(12) }, { status: "done" }, byHand({ day: on(9), begun, cause: "cascade" })).data;
+  assert.equal(close(on(5)).startedOn, on(5));
+  assert.equal(close(on(5)).closedOn, on(9));
+  assert.equal(close(null).startedOn, null, "l'inizio degli step non si sa: non si inventa");
+  assert.equal(close(on(10)).startedOn, on(9), "mai dopo la chiusura");
+  // A start that holds with the close is left alone, whatever the steps say.
+  const held = deriveFacts({ status: "in_progress", startedOn: on(7) }, { status: "done" }, byHand({ day: on(9), begun: on(5), cause: "cascade" }));
+  assert.ok(!("startedOn" in held.data));
+});
+
+check("uno step padre comincia con il primo di tutti quelli che ha sotto, a ogni livello", () => {
+  const step = (id: string, parentStepId: string | null, startedOn?: string) => ({ id, parentStepId, status: "done" as const, startedOn });
+  const tree = [step("nipote", "figlio", on(5)), step("figlio", "padre", on(10)), step("padre", null, on(2)), step("altro", null, on(1))];
+  assert.equal(beginningUnder("padre", tree), on(5));
+  assert.equal(beginningUnder("padre", [step("nipote", "figlio"), ...tree.slice(1)]), null);
+  assert.equal(beginningUnder("altro", tree), undefined);
+  // Two steps that name each other as parent: it ends.
+  assert.equal(beginningUnder("a", [step("a", "b", on(3)), step("b", "a", on(4))]), on(4));
 });
 
 check("riaprire toglie la chiusura e lascia l'inizio", () => {
@@ -264,6 +287,11 @@ check("chiuso dai suoi step mentre era ancora «Da fare»: la chiusura sì, un i
   const { data } = deriveFacts({ status: "todo" }, { status: "done" }, byHand({ cause: "cascade" }));
   assert.equal(data.closedOn, TODAY);
   assert.ok(!("startedOn" in data));
+  // A parent step nobody had moved: it began with the first of its own, when that day is known.
+  const parent = (begun: string | null) =>
+    deriveFacts({ status: "todo" }, { status: "done" }, byHand({ day: on(9), begun, cause: "cascade" })).data;
+  assert.equal(parent(on(7)).startedOn, on(7));
+  assert.ok(!("startedOn" in parent(null)));
 });
 
 check("il giorno detto accanto allo stato è di quel fatto, non della scadenza spostata insieme", () => {

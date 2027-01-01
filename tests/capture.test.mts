@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { emptyLedger, settleRead } from "../src/lib/readLedger.ts";
 import { sameFields } from "../src/lib/formState.ts";
-import { createLostSaves, describeLostSave, lostSaveLabel, lostSavesOf } from "../src/lib/lostSaves.ts";
+import { createLostSaves, describeFailure, describeLostSave, lostSaveLabel, lostSavesOf } from "../src/lib/lostSaves.ts";
 import {
   blankTitleCount,
   buildCaptureContext,
@@ -1333,15 +1333,35 @@ check("la cascata non chiude chi aspetta, e parte solo da uno step appena fatto"
   // A title retouched on a step that is done is not a step just done.
   assert.ok(before(settle, "if (moved.from === moved.to) return;", "await "));
   // What closes above a step does not close before another of its pieces did.
-  for (const body of [ancestors, task]) assert.match(body, /day: lastClosing\(context\.day, \w+Snapshot\.docs\)/);
+  for (const body of [ancestors, task]) assert.match(body, /day: lastClosing\(context\.day, \w+Snapshot\.docs\),/);
+  // It begins with all that is under it: for a parent step at every level, not its children alone.
+  assert.ok(task.includes("begun: beginningOfDocs(stepsSnapshot.docs),"));
+  assert.ok(ancestors.includes("begun: await readBeginning(db, stepData.taskId as string, currentStepId),"));
+  assert.ok(bodyOf("readBeginning").includes("return beginningOfDocs(snapshot.docs, parentStepId);"));
+  // A step written down already under way gives its task a start, by hand and from Cattura.
+  assert.match(store, /if \(isUnderWay\(input\.status\)\) \{[^}]*await startTaskFromStep\(db, uid, input\.taskId, "hand"\)/);
+  const outline = bodyOf("writeOutline");
+  assert.ok(outline.includes("if (isUnderWay(draft.status)) hasStarted = true;"));
+  assert.match(outline, /if \(hasStarted\) \{[^}]*await startTaskFromStep\(db, userId, taskId, "capture"\)/);
+  // The records and the log entries of what is deleted go with it, before it does.
+  const removal = bodyOf("deleteStepWithChildren");
+  const removeTask = store.slice(store.indexOf("  const deleteTask = useCallback"), store.indexOf("  const createStep = useCallback"));
+  for (const [body, field, last] of [[removal, '"stepId", stepId', 'deleteDoc(doc(db, "steps", stepId))'], [removeTask, '"taskId", id', 'deleteDoc(doc(db, "tasks", id))']]) {
+    assert.match(body, new RegExp(`await deleteChangesWhere\\(db, \\w+, ${field}\\);`));
+    assert.ok(before(body, "await deleteChangesWhere(", last));
+    assert.ok(before(body, `await deleteWorkLogsWhere(db, ${field});`, last));
+  }
   // «Chiuso il» of a step is the day what stands above it closes; an unreadable deadline is none.
   assert.ok(store.includes('{ via: "hand", day: input.day ?? input.closedOn ?? undefined }'));
   assert.ok(store.includes('data.field === "dueDate" ? dueDayOf(value as string) ?? null : value ?? null;'));
   // The status and the deadline go out only through the reading of the form, which asks what was touched.
   const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
   for (const call of ["updateTask(task.id, {", "updateStep(editingId, {"]) {
-    const sent = page.slice(page.indexOf(call), page.indexOf("...course.input,", page.indexOf(call)));
-    assert.ok(sent.length > call.length && !/^\s*(status|dueDate):/m.test(sent), call);
+    // To the call's own end, so that a key after the spread, which would win over it, is seen too.
+    const from = page.indexOf(call);
+    const sent = from < 0 ? "" : page.slice(from, page.indexOf("\n        })", from));
+    assert.ok(sent.includes("...course.input,"), call);
+    assert.ok(!/^\s*(status|dueDate|startedOn|closedOn|waitingFor|remindOn|estimateMinutes)\b/m.test(sent), call);
   }
   // A task takes its start from the steps as they are stored, never from the day of the change; and
   // it asks them too when it is the task that is moved, before deciding what the move means.
@@ -1351,7 +1371,7 @@ check("la cascata non chiude chi aspetta, e parte solo da uno step appena fatto"
   assert.ok(before(start, "if (!startedOn) return;", "await writeWithFacts("));
   assert.ok(!start.includes("todayKey("));
   const writer = bodyOf("writeWithFacts");
-  assert.ok(before(writer, "const begun = mayStart ? await readBeginning(db, target.id) : undefined;", "deriveFacts(before, patch, { ...context, begun,"));
+  assert.ok(before(writer, "const begun = mayStart ? await readBeginning(db, target.id) : context.begun;", "deriveFacts(before, patch, { ...context, begun,"));
   assert.match(writer, /const mayStart =\n    target\.kind === "task" &&\n    before\.status === "todo" &&\n    !before\.startedOn &&/);
   // A task or a step is never written without its records.
   assert.doesNotMatch(store, /addDoc\((?:tasks|steps)Collection/);
@@ -1739,6 +1759,12 @@ check("la nota di un salvataggio perso dice che cosa e perché, senza le parole 
   assert.equal(describeLostSave(firebase("internal"), fallback), fallback, "le parole del database finiscono nella nota");
   assert.equal(describeLostSave(new Error("Questo account è in sola lettura."), fallback), "Questo account è in sola lettura.");
   assert.equal(describeLostSave("boh", fallback), fallback);
+  // In a dialog still open too, a missing connection is not said in the SDK's English.
+  assert.equal(describeFailure(firebase("unavailable"), fallback), `${fallback} La connessione non c'era.`);
+  assert.equal(describeFailure(firebase("deadline-exceeded"), fallback), `${fallback} La connessione non c'era.`);
+  assert.equal(describeFailure(new Error("La chiusura viene prima dell'inizio."), fallback), "La chiusura viene prima dell'inizio.");
+  assert.equal(describeFailure("boh", fallback), fallback);
+  assert.ok(readFileSync(new URL("../src/hooks/useAsyncAction.ts", import.meta.url), "utf8").includes("error: describeFailure(error, fallbackMessage)"));
   assert.equal(lostSaveLabel("Step", "  Aprire la\ncommessa ", "Preventivo"), "Step «Aprire la commessa» di «Preventivo»");
   assert.equal(lostSaveLabel("Voce del registro", "", "Preventivo"), "Voce del registro di «Preventivo»");
   assert.equal(lostSaveLabel("Nuovo task", "   "), "Nuovo task");

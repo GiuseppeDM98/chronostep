@@ -144,7 +144,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions`, `restOfTheDesk` |
 | `src/lib/dates.ts` | Day keys, due dates, instants, formatting, `formatMinutes` |
 | `src/lib/workdays.ts` | Working-day arithmetic, `dueDayOf` for a stored due date, `readDue`, and `describeDue`, the phrase a row carries beside a due date |
-| `src/lib/facts.ts` | What a change means for the course of a task or a step, the record it leaves, and what a history adds up to: `deriveFacts`, `beginningOf`, `creationRecords`, `dueMoves`, `waitingStretches`, `readHistory`, `isDueToChase`, `ofWhom`, `parseEstimate` |
+| `src/lib/facts.ts` | What a change means for the course of a task or a step, the record it leaves, and what a history adds up to: `deriveFacts`, `beginningOf`, `beginningUnder`, `creationRecords`, `dueMoves`, `waitingStretches`, `readHistory`, `isDueToChase`, `ofWhom`, `parseEstimate` |
 | `src/lib/courseForm.ts` | The course fields of the three dialogs: which are on screen, what is refused, and only what was touched is sent |
 | `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
@@ -237,7 +237,8 @@ uid, its shape checked on update too, never deleted. `changes` is another: only 
   and tags, and a step's parent and position (status, dates and estimate go only when touched).
   While one form's save is on its way, the next dialog of that form has «Salva» and «Annulla»
   disabled until it lands. A dialog dismissed during «Salvo…» closes without a word, with no
-  connection too: the write waits in memory and a reload loses it. A save that fails after its
+  connection too: something new, or a change to a log entry, waits in memory and a reload loses it; a
+  change to a task or a step fails, because it reads first. A save that fails after its
   dialog was dismissed is said above every page (`lostSaves`), in that tab and in memory only:
   a reload, before it fails or before the note is read, and nothing says it; nor does anything
   when the dialog was still open and its task's page turned to «Questo task non c'è più». The

@@ -51,6 +51,7 @@ import {
 import { belongsTo } from "../lib/aiAccess";
 import {
   beginningOf,
+  beginningUnder,
   creationRecords,
   deriveFacts,
   toChangeRecord,
@@ -322,15 +323,18 @@ const factPatchOf = (input: Partial<Record<(typeof FACT_KEYS)[number], unknown>>
     FACT_KEYS.filter((key) => key in input).map((key) => [key, input[key] ?? null]),
   ) as FactPatch;
 
-/** What `beginningOf` says of a task's steps as they are stored now. */
-const readBeginning = async (db: Firestore, taskId: string) => {
+const beginningOfDocs = (steps: Array<QueryDocumentSnapshot<DocumentData>>, parentStepId?: string) => {
+  const read = steps.map((step) => {
+    const { status, startedOn, parentStepId: parent } = step.data();
+    return { id: step.id, parentStepId: parent, status, startedOn };
+  });
+  return parentStepId === undefined ? beginningOf(read) : beginningUnder(parentStepId, read);
+};
+
+/** When a task began, or one of its parent steps, as the steps under it are stored now. */
+const readBeginning = async (db: Firestore, taskId: string, parentStepId?: string) => {
   const snapshot = await getDocsFromServer(query(stepsCollection(db), where("taskId", "==", taskId)));
-  return beginningOf(
-    snapshot.docs.map((step) => {
-      const { status, startedOn } = step.data();
-      return { status, startedOn };
-    }),
-  );
+  return beginningOfDocs(snapshot.docs, parentStepId);
 };
 
 /**
@@ -370,7 +374,7 @@ const writeWithFacts = async (
     patch.status !== undefined &&
     patch.status !== "todo" &&
     context.cause === undefined;
-  const begun = mayStart ? await readBeginning(db, target.id) : undefined;
+  const begun = mayStart ? await readBeginning(db, target.id) : context.begun;
   const now = new Date();
   const effects = deriveFacts(before, patch, { ...context, begun, today: todayKey(now) });
   const taskId = target.kind === "task" ? target.id : (stored.taskId as string);
@@ -487,7 +491,12 @@ const completeAncestorSteps = async (
         { kind: "step", id: currentStepId },
         { status: "done" },
         {},
-        { ...context, day: lastClosing(context.day, childrenSnapshot.docs), cause: "cascade" },
+        {
+          ...context,
+          day: lastClosing(context.day, childrenSnapshot.docs),
+          begun: await readBeginning(db, stepData.taskId as string, currentStepId),
+          cause: "cascade",
+        },
       );
     }
 
@@ -522,7 +531,12 @@ const completeTask = async (
     { kind: "task", id: taskId },
     { status: "done" },
     {},
-    { ...context, day: lastClosing(context.day, stepsSnapshot.docs), cause: "cascade" },
+    {
+      ...context,
+      day: lastClosing(context.day, stepsSnapshot.docs),
+      begun: beginningOfDocs(stepsSnapshot.docs),
+      cause: "cascade",
+    },
   );
 };
 

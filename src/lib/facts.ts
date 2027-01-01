@@ -33,15 +33,16 @@ export type FactContext = {
   reason?: string;
   via: Change["via"];
   cause?: Change["cause"];
-  /** For a task that leaves «Da fare»: what `beginningOf` its steps says. */
+  /** What `beginningOf` says of the steps under it: for a task that leaves «Da fare», and for
+   *  whatever closes because they all have. */
   begun?: DayKey | null;
 };
 
 /**
- * The day work on a task began, as its steps tell it: the earliest start among those that have left
+ * The day work on a task, or on a parent step, began, as the steps under it tell it: the earliest start among those that have left
  * «Da fare».
  *
- * @returns undefined when none has left it; null when one has and nobody knows since when. The task
+ * @returns undefined when none has left it; null when one has and nobody knows since when. The work
  *   began no later than that one, on a day that is not known: the earliest of the others would be
  *   too recent, and a duration counted from it too short.
  */
@@ -54,6 +55,21 @@ export const beginningOf = (
   if (starts.length === 0) return undefined;
   const known = starts.filter((day): day is DayKey => day !== undefined);
   return known.length < starts.length ? null : known.sort()[0];
+};
+
+/** `beginningOf` the steps under a parent step, at every level: a child's own start can be later than its children's. */
+export const beginningUnder = (
+  parentId: string,
+  steps: Array<{ id: string; parentStepId?: string | null; status: TaskStatus; startedOn?: string | null }>,
+): DayKey | null | undefined => {
+  // A set, so that a `parentStepId` cycle ends. It grows while it is walked, and the walk sees it.
+  const under = new Set([parentId]);
+  for (const id of under) {
+    steps.forEach((step) => {
+      if (step.parentStepId === id) under.add(step.id);
+    });
+  }
+  return beginningOf(steps.filter((step) => step.id !== parentId && under.has(step.id)));
 };
 
 export type ChangeDraft = Pick<Change, "field" | "from" | "to" | "day" | "reason" | "via" | "cause">;
@@ -108,8 +124,9 @@ export const deriveFacts = (
     // Only a move out of «Da fare» is a start. Work already under way when the app began to keep
     // dates has none, and closing it must not say that it took a day. Nor does something begin on
     // the day it is found finished: written down already done, or closed by its last step while it
-    // still read «Da fare». Nor does a task whose steps were under way before it was moved.
-    const isFoundDone = context.cause !== undefined && status === "done";
+    // still read «Da fare», unless the steps under it say when they began. Nor does a task whose
+    // steps were under way before it was moved.
+    const isFoundDone = context.cause !== undefined && status === "done" && !context.begun;
     if (
       before.status === "todo" &&
       STARTS_WORK.includes(status) &&
@@ -152,9 +169,14 @@ export const deriveFacts = (
   if (differs("startedOn")) data.startedOn = patch.startedOn ?? null;
   if (differs("closedOn") && status === "done") data.closedOn = patch.closedOn ?? null;
 
-  // «Finito venerdì» about work stamped as started on Monday: it had started by Friday.
+  // «Finito venerdì» about work stamped as started on Monday: it had started by Friday. What closes
+  // with its steps began when they did: on the day of the close only when they say nothing earlier,
+  // and on no day when theirs is not known.
   const startedOn = "startedOn" in data ? data.startedOn : before.startedOn;
-  if (data.closedOn && startedOn && data.closedOn < startedOn) data.startedOn = data.closedOn;
+  if (data.closedOn && startedOn && data.closedOn < startedOn) {
+    const { begun } = context;
+    data.startedOn = begun === null ? null : begun && begun < data.closedOn ? begun : data.closedOn;
+  }
 
   // The reason explains the move when there is one, otherwise the change of status.
   const reason = context.reason?.trim();
