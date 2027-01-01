@@ -20,12 +20,11 @@ Verified against the emulators, in the four worlds, light and dark.
 - «Fermo» is «In attesa», on steps too: not lateness, but something to chase, in amber. The task page
   has «Storia», where a record can be marked «Era un errore»; the settings, «Sollecita dopo». How it
   all works, its traps and limits: [doc/guide/fatti.md](./doc/guide/fatti.md).
-- **Not in production yet. The owner's, and in this order**: `firebase deploy --only
-  firestore:rules` **before** the merge (with the old rules the new code loads no page); «ok,
-  unisci»; then move a deadline on the live site, read «Storia», and mark it if it was a trial.
-- **Also the owner's, behind the sign-in on the live site**: Oggi and Insights with the working
-  days, the pages without the timer, Parsec, the long words, the form dialogs, and his first use of
-  Cattura in production.
+- **In production since 2027-01-01** (merge `1b2f85e`, the rules deployed by the owner before it). The
+  session saw, without signing in, that the scripts served carry the new words and no longer «Fermo».
+- **The owner's, behind the sign-in on the live site**: move a deadline, read «Storia», and mark it if
+  it was a trial; Oggi and Insights with the working days, the pages without the timer, Parsec, the
+  long words, the form dialogs, and his first use of Cattura in production.
 - **Next**: the series `doc/spec/compagno/` — twelve specs left, one session each, in the order
   of its index. The next step is `/implementa doc/spec/compagno/08-worked-days.md`. Until it no manual
   control records minutes, only Cattura does.
