@@ -340,7 +340,7 @@ link". It can open every screen and read everything, and it cannot create, edit 
 
 In `firestore.rules`, and nowhere else. `isDemoAccount()` matches the demo address against the
 token's email claim, and `mayWrite()` gates every `create`, `update` and `delete` on every
-collection. `npm run test:rules` proves it in pairs: each check is the same write, refused for the
+collection, the history of changes included. `npm run test:rules` proves it in pairs: each check is the same write, refused for the
 demo account and accepted for a normal one.
 
 The interface also stops offering write controls to that account and explains why in a band across
@@ -384,7 +384,8 @@ node scripts/seed-demo.mjs --yes --replace
 It signs in with the demo credentials and writes a full diary: all four task statuses, all three
 priorities and none, one task overdue and one due today, a task with no steps beside one nested
 three levels deep, steps with their own due dates, start/stop sessions and hand-written notes, notes
-carrying a duration, time attached to specific steps, and six months of history so the trend chart
+carrying a duration, time attached to specific steps, a task that waits for somebody, a deadline that
+moved twice, a closed task with its dates and one without, and six months of history so the trend chart
 and the month-over-month comparison have something to compare. Everything is generated relative to
 today, from a fixed seed, so two runs produce the same demo — and so it ages: re-run it when the
 demo starts looking like a museum.
@@ -400,7 +401,7 @@ afterwards, consecutive requests can be evaluated against different rulesets. So
 proves nothing, and **a deny rule must never be verified with a destructive operation** — a
 `delete` that lands on the old ruleset really deletes.
 
-Probe with an `update` that touches only `updatedAt`, and repeat until the answer is stable. A
+Probe with an `update` that touches only `updatedAt` (on `changes`, only `correction`), and repeat until the answer is stable. A
 refused update leaves the document exactly as it was.
 
 ---

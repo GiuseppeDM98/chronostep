@@ -10,6 +10,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import {
+  CourseStatusFields,
+  EstimateField,
+  FormRefusal,
+  type Refusal,
+} from "../../components/CourseFields";
 import Dialog from "../../components/Dialog";
 import Verdict from "../../components/Verdict";
 import {
@@ -27,7 +33,8 @@ import {
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
-import { formatDueDate, formatMinutes } from "../../lib/dates";
+import { emptyCourseForm, readCourseForm } from "../../lib/courseForm";
+import { formatDueDate, formatMinutes, todayKey } from "../../lib/dates";
 import { buildStepsByTask, buildTaskActivity, getTaskStepSummary } from "../../lib/insights";
 import { sameFields } from "../../lib/formState";
 import { lostSaveLabel } from "../../lib/lostSaves";
@@ -42,7 +49,7 @@ const STATUS_FILTERS: Array<{ label: string; value: StatusFilter }> = [
   { label: "Tutti", value: "tutti" },
   { label: "Da fare", value: "todo" },
   { label: "In corso", value: "in_progress" },
-  { label: "Fermi", value: "blocked" },
+  { label: "In attesa", value: "blocked" },
   { label: "Fatti", value: "done" },
 ];
 
@@ -66,6 +73,7 @@ const emptyForm = {
   priority: "" as "" | NonNullable<Task["priority"]>,
   tags: "",
   dueDate: "",
+  ...emptyCourseForm,
 };
 
 const TasksPage = () => {
@@ -77,6 +85,7 @@ const TasksPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
 
   const create = useAsyncAction();
@@ -122,6 +131,7 @@ const TasksPage = () => {
 
   const openCreate = () => {
     create.clearError();
+    setRefusal(null);
     createSave.turned();
     setIsCreateOpen(true);
   };
@@ -136,6 +146,13 @@ const TasksPage = () => {
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!form.title.trim()) return;
+    const course = readCourseForm(form, null, todayKey(now));
+    if (course.ok === false) {
+      create.clearError();
+      setRefusal({ message: course.error });
+      return;
+    }
+    setRefusal(null);
     const tags = form.tags
       .split(",")
       .map((tag) => tag.trim())
@@ -151,6 +168,7 @@ const TasksPage = () => {
           tags: tags.length > 0 ? tags : undefined,
           // Already a YYYY-MM-DD day key: no conversion, so nothing to get wrong.
           dueDate: form.dueDate || undefined,
+          ...course.input,
         }),
       "Non sono riuscito a creare il task.",
       lostSaveLabel("Nuovo task", form.title),
@@ -327,6 +345,7 @@ const TasksPage = () => {
           )}
         >
           <form id="form-nuovo-task" onSubmit={handleCreate} className="flex flex-col gap-5">
+            <FormRefusal refusal={refusal} />
             {create.error ? <ErrorNote>{create.error}</ErrorNote> : null}
             <fieldset disabled={createSave.savingHere} className="contents [&:disabled_input]:opacity-60 [&:disabled_select]:opacity-60 [&:disabled_textarea]:opacity-60">
 
@@ -390,6 +409,12 @@ const TasksPage = () => {
                   )}
                 </Field>
 
+                <CourseStatusFields
+                  form={form}
+                  opened={null}
+                  onChange={(patch) => setForm({ ...form, ...patch })}
+                />
+
                 <Field label="Scadenza">
                   {(props) => (
                     <DateInput
@@ -399,6 +424,8 @@ const TasksPage = () => {
                     />
                   )}
                 </Field>
+
+                <EstimateField form={form} onChange={(patch) => setForm({ ...form, ...patch })} />
 
                 <Field label="Tag" hint="Separati da virgola.">
                   {(props) => (
@@ -439,7 +466,7 @@ const TasksPage = () => {
             <span data-numeric className="font-mono">
               {stepsUnder}
             </span>{" "}
-            {stepsUnder === 1 ? "step" : "step"} e{" "}
+            step, la sua storia e{" "}
             <span data-numeric className="font-mono">
               {logsUnder}
             </span>{" "}

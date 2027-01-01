@@ -11,15 +11,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../components/AppShell";
-import Verdict from "../components/Verdict";
+import Verdict, { Runs } from "../components/Verdict";
 import { Button, StatusChip, TagList } from "../components/controls";
 import { useAiAccess } from "../hooks/useAiAccess";
 import { useAuth } from "../hooks/useAuth";
 import { useNow } from "../hooks/useNow";
+import { useSettings } from "../hooks/useSettings";
 import { useTaskStore } from "../hooks/useTaskStore";
 import { formatDayKey, formatMinutes, todayKey } from "../lib/dates";
 import { buildTaskActivity } from "../lib/insights";
-import { nextDecisions, readToday, restOfTheDesk } from "../lib/verdicts";
+import { nextDecisions, readToday, restOfTheDesk, waitingRuns } from "../lib/verdicts";
 import { describeDue } from "../lib/workdays";
 import type { WorkLog } from "../lib/types";
 
@@ -36,12 +37,13 @@ const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
   const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
+  const { settings } = useSettings();
   const now = useNow();
   const today = todayKey(now);
 
   const reading = useMemo(
-    () => readToday({ tasks, steps, workLogs, now }),
-    [tasks, steps, workLogs, now],
+    () => readToday({ tasks, steps, workLogs, now, remindAfterDays: settings.remindAfterDays }),
+    [tasks, steps, workLogs, now, settings.remindAfterDays],
   );
 
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -65,6 +67,7 @@ const TodayPage = () => {
   }, [logDurations, workLogs]);
 
   // Everything late or due today, in order; the screen opens on the first few and offers the others.
+  // What is to be chased comes after them, outside that cut and that count: it is neither.
   const [showsAll, setShowsAll] = useState(false);
   const allDecisions = useMemo(
     () =>
@@ -76,12 +79,16 @@ const TodayPage = () => {
       ),
     [reading, stepsById, tasksById, minutesByTask, minutesByStep, now],
   );
-  const decisions = showsAll ? allDecisions : allDecisions.slice(0, FIRST_DECISIONS);
-  const leftOut = allDecisions.length - FIRST_DECISIONS;
+  const dated = allDecisions.filter((decision) => !decision.waiting);
+  const toChase = allDecisions.filter((decision) => decision.waiting);
+  const decisions = [...(showsAll ? dated : dated.slice(0, FIRST_DECISIONS)), ...toChase];
+  const leftOut = dated.length - FIRST_DECISIONS;
+  const chaseLeftOut = reading.toChaseTasks.length + reading.toChaseSteps.length - toChase.length;
 
   const rest = useMemo(
-    () => restOfTheDesk(tasks, steps, allDecisions, now),
-    [tasks, steps, allDecisions, now],
+    // Not among what can wait, even the ones the five rows left out.
+    () => restOfTheDesk(tasks.filter((task) => !reading.toChaseTasks.includes(task)), steps, allDecisions, now),
+    [tasks, steps, allDecisions, now, reading],
   );
 
   const displayName = user?.displayName?.split(" ")[0] ?? "";
@@ -210,18 +217,25 @@ const TodayPage = () => {
                               </>
                             )}
                           </span>
-                          <span
-                            data-numeric
-                            className={`shrink-0 font-mono text-tiny ${
-                              decision.sentiment === "bad"
-                                ? "text-bad"
-                                : decision.sentiment === "warn"
-                                ? "text-warn"
-                                : "text-ink-muted"
-                            }`}
-                          >
-                            {decision.due ? describeDue(decision.due, today) : null}
-                          </span>
+                          {decision.waiting ? (
+                            // A name the person typed is in here, so it may wrap; the title keeps its floor.
+                            <span className="min-w-0 font-prose text-tiny text-warn lg:max-w-[24rem]">
+                              <Runs runs={waitingRuns(decision.waiting, "warn")} />
+                            </span>
+                          ) : (
+                            <span
+                              data-numeric
+                              className={`shrink-0 font-mono text-tiny ${
+                                decision.sentiment === "bad"
+                                  ? "text-bad"
+                                  : decision.sentiment === "warn"
+                                  ? "text-warn"
+                                  : "text-ink-muted"
+                              }`}
+                            >
+                              {decision.due ? describeDue(decision.due, today) : null}
+                            </span>
+                          )}
                         </span>
                       </Link>
                     </li>
@@ -248,6 +262,25 @@ const TodayPage = () => {
                     >
                       {showsAll ? "Mostra solo le prime" : leftOut === 1 ? "Mostrala" : "Mostrale"}
                     </button>
+                  </p>
+                ) : null}
+                {/* The paragraph counts them all: a list that stops short of it has to say so. */}
+                {chaseLeftOut > 0 ? (
+                  <p className="mt-3 font-prose text-base text-ink-muted">
+                    {chaseLeftOut === 1 ? (
+                      "Un'altra cosa è da sollecitare. "
+                    ) : (
+                      <>
+                        Altre{" "}
+                        <span data-numeric className="font-mono text-ink">
+                          {chaseLeftOut}
+                        </span>{" "}
+                        cose sono da sollecitare.{" "}
+                      </>
+                    )}
+                    <Link href="/tasks" className="cs-control text-tiny text-ink underline underline-offset-4">
+                      Vai ai task
+                    </Link>
                   </p>
                 ) : null}
               </section>

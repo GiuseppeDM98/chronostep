@@ -109,14 +109,18 @@ service cloud.firestore {
         data.status in ['todo', 'in_progress', 'done', 'blocked'] &&
         (data.get('priority', null) == null || data.priority in ['low', 'medium', 'high']) &&
         isText(data.get('description', null), 20000) &&
+        isText(data.get('waitingFor', null), 200) &&
+        (data.get('estimateMinutes', null) == null || data.estimateMinutes is number) &&
         validTags(data.get('tags', null));
     }
 
     function validNewStep(data) {
       return data.title is string && data.title.size() > 0 && data.title.size() <= 500 &&
-        data.status in ['todo', 'in_progress', 'done'] &&
+        data.status in ['todo', 'in_progress', 'done', 'blocked'] &&
         data.order is number &&
         data.taskId is string &&
+        isText(data.get('waitingFor', null), 200) &&
+        (data.get('estimateMinutes', null) == null || data.estimateMinutes is number) &&
         isText(data.get('description', null), 20000);
     }
 
@@ -129,9 +133,35 @@ service cloud.firestore {
         (data.get('durationMinutes', null) == null || data.durationMinutes is number);
     }
 
+    // A task and its first record are written in one batch, so ownership of the task is read from
+    // the state AFTER the write.
+    function taskOwnedAfter(taskId) {
+      return taskId is string &&
+        existsAfter(/databases/$(database)/documents/tasks/$(taskId)) &&
+        getAfter(/databases/$(database)/documents/tasks/$(taskId)).data.userId == request.auth.uid;
+    }
+
+    // One end of a change: a status, a day, a number of minutes, or nothing.
+    function validChangeEnd(value) {
+      return value is number || isText(value, 40);
+    }
+
+    function validNewChange(data) {
+      return data.field in ['status', 'dueDate', 'estimateMinutes'] &&
+        validChangeEnd(data.get('from', null)) && validChangeEnd(data.get('to', null)) &&
+        data.at is string && data.day is string && data.day.size() == 10 &&
+        data.via in ['hand', 'capture', 'routine'] &&
+        data.get('cause', null) in [null, 'created', 'cascade'] &&
+        data.correction == false &&
+        isText(data.get('reason', null), 500) &&
+        (data.get('stepId', null) == null || data.stepId is string);
+    }
+
     function validSettings(data) {
       return data.userId == request.auth.uid &&
-        (data.get('world', null) == null || (data.world is string && data.world.size() <= 40));
+        (data.get('world', null) == null || (data.world is string && data.world.size() <= 40)) &&
+        (data.get('remindAfterDays', null) == null ||
+          (data.remindAfterDays is int && data.remindAfterDays >= 1 && data.remindAfterDays <= 30));
     }
 
     match /tasks/{taskId} {
@@ -174,6 +204,20 @@ service cloud.firestore {
                        ownsResource(request.resource.data) &&
                        keepsOwner() &&
                        request.resource.data.taskId == resource.data.taskId;
+    }
+
+    match /changes/{changeId} {
+      allow read: if ownsResource(resource.data);
+      allow delete: if mayWrite() && ownsResource(resource.data);
+      allow create: if mayWrite() &&
+                       ownsResource(request.resource.data) &&
+                       taskOwnedAfter(request.resource.data.taskId) &&
+                       validNewChange(request.resource.data);
+      // History is a record: the one thing that may change is whether it was a mistake.
+      allow update: if mayWrite() &&
+                       ownsResource(resource.data) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correction']) &&
+                       request.resource.data.correction is bool;
     }
 
     // One document per account, named by the uid. The id is the ownership: nobody else's uid can

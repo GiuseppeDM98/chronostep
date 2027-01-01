@@ -54,6 +54,15 @@ const RunSpan = ({ run }: { run: Run }) => {
   );
 };
 
+/** A list of runs outside a verdict: a row to chase, a line of a task's history. */
+export const Runs = ({ runs }: { runs: Run[] }) => (
+  <>
+    {runs.map((run, index) => (
+      <RunSpan key={index} run={run} />
+    ))}
+  </>
+);
+
 type VerdictProps = {
   verdict: VerdictModel;
   /** The line above the sentence: a greeting, a period, a filter. Content, not a label. */
@@ -101,9 +110,7 @@ const Verdict = ({
 
       {verdict.detail.length > 0 ? (
         <p className="mt-4 max-w-measure font-prose text-prose text-ink-muted">
-          {verdict.detail.map((run, index) => (
-            <RunSpan key={index} run={run} />
-          ))}
+          <Runs runs={verdict.detail} />
         </p>
       ) : null}
 

@@ -1,6 +1,6 @@
 /**
  * Installs the TypeScript resolution hook for the suites started with it (dates, insights, verdicts,
- * themes, capture).
+ * themes, facts, capture).
  * Passed to node via `--import` so it runs before any test module is resolved.
  */
 import { register } from "node:module";

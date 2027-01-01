@@ -38,7 +38,7 @@ hand. The AI also proposes an estimate of its own, marked as its own (D13).
 | C2 | A change whose `taskId` or `stepId` is not the caller's, whose step does not belong to that task, or which changes nothing, is dropped before it is shown | `test:capture` on `normalizeCapturePlan` |
 | C3 | The «before» of every row comes from the caller's own snapshot, never from the model | `test:capture`: a reply claiming a wrong current status still shows the true one |
 | C4 | A job set to «Fatto» with open steps lists them under it, ticked; so does a step with open steps below it. Unticking one leaves it open, and with it the listed steps above it, never the row's own subject; unticking the row dims and locks them; a status moved away from «Fatto» takes them away, and one moved to «Fatto» brings them | `test:capture` on `closingSteps` and `selectedPlan`; browser |
-| C5 | Confirming writes each change, and each change of status, deadline or estimate with its record (`via: "capture"`), on the day the notes gave or today; what stands above a closed step closes by the usual cascade, once, after everything else is written, on that same day | Browser against the emulators with a planted plan (no model call): documents and `changes` read back |
+| C5 | Confirming writes each change, and each change of status, deadline or estimate with its record (`via: "capture"`), on the day the notes gave or today; what stands above a closed step closes by the usual cascade, once, after everything else is written, on that same day, or on the last day another of its pieces closed | Browser against the emulators with a planted plan (no model call): documents and `changes` read back |
 | C6 | An estimate the notes state is stored `estimateBy: "me"`; one the model judged is shown as «stima dell'AI», editable, stored `ai`; editing the figure in the review turns it into `me` | `test:capture`; browser read-back |
 | C7 | The model is shown what it needs: priority, estimate and who is waited for on tasks, deadlines of steps, and up to thirty closed jobs with their worked days and hours; and the sentence under the notes field names all of it | `test:capture` on `serializeCaptureContext`, on `buildCapturePayload` and on the page's source |
 | C8 | A reply made only of changes is a proposal, not «Da queste note non esce niente» | `test:capture` on `readCaptureOutcome`; `test:verdicts` on `readCapture` |
@@ -821,18 +821,20 @@ the single re-read.
 2. **Its `alsoClose` steps**, only after the change itself was written: each through
    `writeWithFacts` with `{ status: "done" }`, `{}` and `{ via: "capture", day }`. Each is read
    first, like the change: one already «Fatto» on the server is left alone and counts as written.
-   When an existing step written here or in point 1 left «Da fare», `startTaskFromStep(db, uid, taskId,
-   { via: "capture", day })` follows, once per change, in a `try` whose failure is not listed: a
-   task still «Da fare» with no start takes that day (spec 07, D46).
+   When the status of an existing step written here or in point 1 changed to anything but «Da fare», `startTaskFromStep(db, uid, taskId,
+   "capture")` follows, once per change, in a `try` whose failure is not listed: a task still «Da
+   fare» with no start takes the day of the first of its steps, read from the steps as they are
+   stored (spec 07, D46), so it must come after they are written.
 3. **New tasks and steps** through `createWithFacts(db, userId, kind, data, patch, context):
    Promise<string>` of spec 07 in place of `addDoc`, whose returned id takes the place of `ref.id`:
    `patch` holds the draft's defined fields among status, due date, estimate with `estimateBy`,
    `waitingFor` and `remindOn`; `context` is `{ via: "capture", day }`. A task proposed «In corso»
    or «In attesa» so gets its start and its first record; one proposed «Fatto» gets `closedOn` and
    its record, and no `startedOn`: nobody said when it began. `writeOutline` takes the task's `day`
-   as a last parameter, undefined for additions, and passes it to `createWithFacts` and to the
+   as a last parameter, undefined for additions, and passes it to `createWithFacts`. The
    `startTaskFromStep` that spec 07 put after its loop, called once when it wrote a step «In corso»
-   or «In attesa»: a step created already «Fatto» has no start either and gives none to its task.
+   or «In attesa», needs no day: it reads the steps'. A step created already «Fatto» has no start,
+   and a task still «Da fare» with one gets none (A211).
 4. **The completion cascade**, once per step whose own change set it to «Fatto» and was written, in
    a job whose own status this plan does not change: `completeAncestorSteps(db, uid, parentStepId,
    context)`, then `completeTask(db, uid, taskId, context)`, with `{ via: "capture", day }` of that
@@ -1002,7 +1004,7 @@ asking again after a rule is reworded.
 |---|---|
 | A | C10: an adding proposal written as before; one round of questions as before |
 | B | No object |
-| C | C1, C4, C5, C6, C12, C14 with planted plans in the browser, read back from the emulator; among them: «Fatto» with a day of last week; a last step closed beside an addition of two steps to the same job, which stays open; a last step of a job «In attesa», which stays so; a step closed with a sub-step unticked; the first existing step of a task «Da fare» closed, which gives the task its start on the day the notes gave and leaves its status; a step added already «Fatto» to a task «Da fare», which has `closedOn` and gives the task no start, and one added «In corso», which gives it; a new task «Fatto» with a day of last week, which has `closedOn` and no `startedOn`; the real calls read from the DOM |
+| C | C1, C4, C5, C6, C12, C14 with planted plans in the browser, read back from the emulator; among them: «Fatto» with a day of last week; a last step closed beside an addition of two steps to the same job, which stays open; a last step of a job «In attesa», which stays so; a step closed with a sub-step unticked; the first existing step of a task «Da fare» closed, which gives the task its start on the day the notes gave and leaves its status; the only step of a task «Da fare», «In corso» with «Iniziato il» typed by hand, closed: the task closes with that start; a step added already «Fatto» to a task «Da fare», which has `closedOn` and gives the task no start, and one added «In corso» to another task, which gives it; a new task «Fatto» with a day of last week, which has `closedOn` and no `startedOn`; the real calls read from the DOM |
 | D | The route called directly, on the server with the fake key and `AI_ALLOWED_EMAILS` set to another address for the refusal: 401 without a token, 403 outside the allow list, 400 on unreadable notes — unchanged; a `context.closed` that is not an array is read as empty. These requests count towards the thirty an hour of the route, which a restart empties |
 | E | The demo account: the screen offers nothing (unchanged); `test:rules` |
 | F | Look: the pairs, the review's first viewport in every world, light and dark. Use: every new control edited — a status moved away from «Fatto» takes the steps away and moved back brings them, an estimate typed with a comma is kept, one of 0,1 and a «Quando» of tomorrow typed at the keyboard hold the button and say why, a reason and an estimate emptied and typed again stay in their row, a date cleared and restored; «Scrivi in archivio» disabled while reading. Read: each change row's «before» checked against the emulator; an agent that has not read this spec is shown the review and asked what will happen on confirm |

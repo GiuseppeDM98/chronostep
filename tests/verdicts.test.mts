@@ -9,9 +9,22 @@
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { nextDecisions, readInsights, readSettings, readSlice, readTask, readTaskList, readToday, restOfTheDesk } from "../src/lib/verdicts.ts";
+import {
+  nextDecisions,
+  readChange,
+  readInsights,
+  readSettings,
+  readSlice,
+  readTask,
+  readTaskList,
+  readToday,
+  restOfTheDesk,
+  waitingRuns,
+  type Run,
+  type Waiting,
+} from "../src/lib/verdicts.ts";
 import { describeDue } from "../src/lib/workdays.ts";
-import type { Step, Task, WorkLog } from "../src/lib/types.ts";
+import type { Change, Step, Task, WorkLog } from "../src/lib/types.ts";
 
 const NOW = new Date(2026, 7, 27, 11, 0, 0); // giovedì 27 agosto 2026, ora locale
 
@@ -109,7 +122,7 @@ check("il dettaglio di un task non parla di una sessione aperta: vale la regola 
   const expected: Array<[Array<Step["status"]>, string]> = [
     [["done", "done"], "Tutti gli step sono chiusi."],
     [[], "È una voce singola."],
-    [["todo", "todo"], "Non è ancora partito."],
+    [["todo", "todo"], "In corso."],
     [["done", "todo"], "In corso."],
   ];
   for (const [statuses, headline] of expected) {
@@ -380,15 +393,270 @@ check("un task chiuso non viene commentato oltre", () => {
   assert.equal(reading.verdict.sentiment, "good");
 });
 
-check("un task bloccato è cattiva notizia, non neutra", () => {
-  const reading = readTask({
-    task: task({ status: "blocked" }),
-    steps: [],
-    workLogs: [],
-    now: NOW,
-  });
-  assert.equal(reading.verdict.headline, "Bloccato.");
-  assert.equal(reading.verdict.sentiment, "bad");
+check("di un task chiuso non si dice dove sta la scadenza oggi", () => {
+  // Past, today and ahead: each had a sentence of its own.
+  for (const dueDate of ["2026-08-20", "2026-08-27", "2026-08-30", "2026-09-03"]) {
+    const reading = readTask({
+      task: task({ status: "done", dueDate, startedOn: "2026-08-17", closedOn: "2026-08-19" }),
+      steps: [],
+      workLogs: [],
+      now: NOW,
+    });
+    assert.equal(reading.due, undefined);
+    assert.equal(proseOf(reading.verdict.detail), "Nessuno step. Iniziato il 17 agosto, chiuso il 19 agosto: 3 giorni lavorativi. ");
+    assert.ok(!reading.verdict.detail.some((run) => "sentiment" in run && (run.sentiment === "bad" || run.sentiment === "warn")));
+  }
+  // Nor do the pages say that it «scade»: beside what is closed the date has no verb.
+  const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  assert.equal(page.match(/\bscade\b/g)?.length, 2);
+  for (const what of ["task", "step"]) assert.ok(page.includes(`{${what}.status === "done" ? "scadenza" : "scade"}{" "}`), what);
+  // The day picked in Insights lists closed tasks too.
+  const insights = readFileSync(new URL("../src/app/insights/page.tsx", import.meta.url), "utf8");
+  assert.ok(insights.includes(". È la scadenza di ${") && !/\bscad(?:e|ono)\b/.test(insights));
+});
+
+// ── Ciò che aspetta qualcuno ─────────────────────────────────────────────────
+
+// Mercoledì 14 gennaio 2026. Giovedì 8 è quattro giorni lavorativi prima.
+const WEDNESDAY = new Date(2026, 0, 14, 11, 0, 0);
+const judgedRuns = (runs: Run[], sentiments: string[]) =>
+  runs.filter((run) => "sentiment" in run && sentiments.includes(run.sentiment ?? ""));
+const readWaiting = (fields: Partial<Task>, extra: Partial<Parameters<typeof readTask>[0]> = {}) =>
+  readTask({ task: task({ status: "blocked", ...fields }), steps: [], workLogs: [], now: WEDNESDAY, ...extra }).verdict;
+
+check("un task in attesa non è un ritardo: dice chi si aspetta, e quando sollecitare", () => {
+  assert.deepEqual([readWaiting({}).headline, readWaiting({}).sentiment], ["In attesa.", "neutral"]);
+  assert.equal(readWaiting({ waitingFor: "Rossi" }).headline, "In attesa di Rossi.");
+
+  const toChase = readWaiting({ waitingFor: "Rossi", waitingSince: "2026-01-08" });
+  assert.deepEqual([toChase.headline, toChase.sentiment], ["Da sollecitare: aspetti da 4 giorni lavorativi.", "warn"]);
+  assert.match(proseOf(toChase.detail), /In attesa di Rossi\./);
+  // A name that ends with a full stop brings the sentence's own.
+  assert.equal(readWaiting({ waitingFor: "Rossi S.r.l." }).headline, "In attesa di Rossi S.r.l.");
+  // The setting decides after how many.
+  assert.equal(readWaiting({ waitingSince: "2026-01-08" }, { remindAfterDays: 5 }).headline, "In attesa.");
+  assert.equal(
+    readWaiting({ waitingSince: "2026-01-13", remindOn: "2026-01-14" }).headline,
+    "Da sollecitare: aspetti da 1 giorno lavorativo.",
+  );
+
+  // Since when is not known: no count is made up.
+  const unknown = readWaiting({ remindOn: "2026-01-14", createdAt: "2026-01-05T09:00:00.000Z" });
+  assert.equal(unknown.headline, "Da sollecitare.");
+  assert.doesNotMatch(proseOf(unknown.detail), /giorn/);
+
+  const putOff = readWaiting({ dueDate: "2026-01-07", remindOn: "2026-01-20" });
+  assert.deepEqual([putOff.headline, putOff.sentiment], ["In attesa.", "neutral"]);
+  assert.match(proseOf(putOff.detail), /La scadenza è passata da 5 giorni lavorativi\./);
+  assert.deepEqual(judgedRuns(putOff.detail, ["bad", "warn"]), []);
+  assert.deepEqual(judgedRuns(readWaiting({ dueDate: "2026-01-07" }).detail, ["bad"]), []);
+  assert.deepEqual(judgedRuns(readWaiting({ dueDate: "2026-01-14", remindOn: "2026-01-20" }).detail, ["bad", "warn"]), []);
+});
+
+check("Oggi: chi aspetta non è fra le cose scadute, e torna il giorno di sollecitare", () => {
+  const late = task({ status: "blocked", dueDate: "2026-01-07", waitingSince: "2026-01-05" });
+  const putOff = task({ status: "blocked", dueDate: "2026-01-14", remindOn: "2026-01-15" });
+  const waited = step({ status: "blocked", waitingSince: "2026-01-09" });
+  const closed = task({ status: "done" });
+  const orphan = step({ status: "blocked", taskId: closed.id, dueDate: "2026-01-07" });
+  const ids = (items: Array<{ id: string }>) => items.map((item) => item.id);
+  const read = (now: Date, remindAfterDays?: number) =>
+    readToday({ tasks: [late, putOff, closed], steps: [waited, orphan], workLogs: [], now, remindAfterDays });
+  const reading = read(WEDNESDAY);
+  for (const list of [reading.overdueTasks, reading.overdueSteps, reading.dueTodayTasks, reading.dueTodaySteps]) {
+    assert.deepEqual(ids(list), []);
+  }
+  assert.deepEqual(ids(reading.toChaseTasks), [late.id]);
+  assert.deepEqual(ids(reading.toChaseSteps), [waited.id]);
+  assert.match(proseOf(reading.verdict.detail), /Aspetti una risposta su 2 cose da sollecitare\./);
+  assert.equal(reading.verdict.headline, "Ci sono 2 risposte da sollecitare.");
+  assert.deepEqual(ids(read(new Date(2026, 0, 15, 11)).toChaseTasks), [late.id, putOff.id]);
+  assert.deepEqual(ids(read(WEDNESDAY, 4).toChaseSteps), []);
+});
+
+check("Oggi: prima i ritardi, poi ciò che scade, poi chi sollecitare", () => {
+  const waiting = task({ status: "blocked", dueDate: "2026-01-14" });
+  const headline = (...more: Task[]) =>
+    readToday({ tasks: [waiting, ...more], steps: [], workLogs: [], now: WEDNESDAY }).verdict;
+  const late = task({ dueDate: "2026-01-07" });
+  const dueToday = task({ dueDate: "2026-01-14" });
+  assert.equal(headline(late, dueToday).headline, "Sei in ritardo su una cosa.");
+  assert.equal(headline(dueToday).headline, "Oggi scade una cosa.");
+  assert.deepEqual([headline().headline, headline().sentiment], ["C'è una risposta da sollecitare.", "warn"]);
+  assert.match(proseOf(headline().detail), /^Aspetti una risposta su 1 cosa da sollecitare\./);
+});
+
+check("Oggi: una scadenza arrivata mentre si aspetta fino a un giorno è detta, non elencata", () => {
+  const putOff = task({ status: "blocked", dueDate: "2026-01-14", remindOn: "2026-01-20" });
+  const later = step({ status: "blocked", dueDate: "2026-01-07", remindOn: "2026-02-08" });
+  const read = (tasks: Task[], steps: Step[], now = WEDNESDAY) => readToday({ tasks, steps, workLogs: [], now });
+  const one = read([putOff], []);
+  assert.equal(one.verdict.headline, "Oggi non scade niente.");
+  assert.deepEqual([one.toChaseTasks, one.dueTodayTasks], [[], []]);
+  assert.match(
+    proseOf(one.verdict.detail),
+    /1 cosa in attesa ha la scadenza arrivata o passata: la risenti il 20 gennaio\./,
+  );
+  assert.deepEqual(judgedRuns(one.verdict.detail, ["warn", "bad"]), []);
+  assert.match(
+    proseOf(read([putOff], [later]).verdict.detail),
+    /2 cose in attesa hanno la scadenza arrivata o passata: la prima la risenti il 20 gennaio\./,
+  );
+  assert.match(proseOf(read([task()], [later]).verdict.detail), /: la risenti l'8 febbraio\./);
+  const onTheDay = read([putOff], [later], new Date(2026, 0, 20, 11));
+  assert.deepEqual(onTheDay.toChaseTasks.map((item) => item.id), [putOff.id]);
+  assert.match(proseOf(onTheDay.verdict.detail), /1 cosa in attesa ha .*: la risenti l'8 febbraio\./);
+});
+
+check("chi sollecitare ha le sue cinque righe, dopo quelle che scadono", () => {
+  const lates = Array.from({ length: 6 }, (_, index) => task({ id: `tardi-${index}`, dueDate: `2026-01-0${index + 1}` }));
+  const chased = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      task({ id: `attesa-${index}`, status: "blocked", waitingFor: "Rossi", waitingSince: "2026-01-08", dueDate: "2025-12-01" }),
+    );
+  const decide = (waiting: Task[], limit?: number) => {
+    const tasks = [...lates, ...waiting];
+    return nextDecisions(
+      readToday({ tasks, steps: [], workLogs: [], now: WEDNESDAY }),
+      {
+        stepsById: new Map(),
+        tasksById: new Map(tasks.map((item) => [item.id, item])),
+        minutesByTask: new Map(),
+        minutesByStep: new Map(),
+      },
+      WEDNESDAY,
+      limit,
+    );
+  };
+  const cut = decide(chased(1));
+  assert.deepEqual(cut.map((row) => row.id), [0, 1, 2, 3, 4].map((index) => `task-tardi-${index}`).concat("task-attesa-0"));
+  assert.deepEqual(cut[5].waiting, { for: "Rossi", workdays: 4 });
+  assert.equal(cut[5].sentiment, "warn");
+  assert.ok(cut.slice(0, 5).every((row) => row.waiting === undefined));
+  // A step to chase comes before a task.
+  const waitingStep = step({ id: "passo", taskId: "tardi-0", status: "blocked", remindOn: "2026-01-14" });
+  const withStep = nextDecisions(
+    readToday({ tasks: [...lates, ...chased(1)], steps: [waitingStep], workLogs: [], now: WEDNESDAY }),
+    { stepsById: new Map(), tasksById: new Map(), minutesByTask: new Map(), minutesByStep: new Map() },
+    WEDNESDAY,
+  );
+  assert.deepEqual(withStep.slice(5).map((row) => row.id), ["step-passo", "task-attesa-0"]);
+  const all = decide(chased(6), Number.POSITIVE_INFINITY);
+  assert.deepEqual([all.length, all.filter((row) => row.waiting).length], [11, 5]);
+});
+
+check("le righe da sollecitare dicono chi e da quanto, senza uno zero", () => {
+  const said = (waiting: Waiting) => proseOf(waitingRuns(waiting, "warn"));
+  assert.equal(said({ for: "Rossi", workdays: 4 }), "in attesa di Rossi da 4 giorni lavorativi");
+  assert.equal(said({ for: "il fornitore", workdays: 1 }), "in attesa del fornitore da 1 giorno lavorativo");
+  assert.equal(said({ workdays: 0 }), "in attesa");
+  assert.equal(said({}), "in attesa");
+});
+
+check("uno step in attesa non è il prossimo, e nemmeno chi ha solo quello", () => {
+  const parent = task({ id: "con-attese" });
+  const waiting = step({ taskId: parent.id, title: "Aspettare la bozza", status: "blocked", order: 1 });
+  const free = step({ taskId: parent.id, title: "Scrivere la lettera", order: 2 });
+  const read = (steps: Step[]) => readTask({ task: parent, steps, workLogs: [], now: WEDNESDAY });
+  assert.equal(read([waiting, free]).nextStep?.title, "Scrivere la lettera");
+  const container = step({ taskId: parent.id, title: "Contratto", status: "in_progress", order: 1 });
+  const alone = read([container, { ...waiting, parentStepId: container.id }]);
+  assert.equal(alone.nextStep, undefined);
+  assert.doesNotMatch(proseOf(alone.verdict.detail), /Il prossimo/);
+});
+
+// ── La storia di un task ─────────────────────────────────────────────────────
+
+check("un task con un inizio è partito, anche senza step chiusi", () => {
+  const read = (startedOn?: string) =>
+    readTask({ task: task({ status: "todo", startedOn }), steps: [step()], workLogs: [], now: WEDNESDAY }).verdict.headline;
+  assert.equal(read("2026-01-12"), "In corso.");
+  assert.equal(read(), "Non è ancora partito.");
+  // Nor is it said of what is under way with no date: the app kept none before 2027.
+  const undated = (status: Task["status"], ...steps: Step[]) =>
+    readTask({ task: task({ status }), steps: [step(), ...steps], workLogs: [], now: WEDNESDAY }).verdict.headline;
+  assert.equal(undated("in_progress"), "In corso.");
+  assert.equal(undated("todo", step({ status: "in_progress" })), "In corso.");
+  assert.equal(undated("todo", step({ status: "blocked" })), "In corso.");
+});
+
+const change = (fields: Partial<Change> & Pick<Change, "field" | "from" | "to">): Change => ({
+  id: id("change"), userId: "alice", taskId: "con-storia", at: `2026-01-0${1 + (counter % 9)}T12:00:00.000Z`,
+  day: "2026-01-05", via: "hand", ...fields,
+});
+const detailWith = (fields: Partial<Task>, changes: Change[] = []) =>
+  proseOf(
+    readTask({ task: task({ id: "con-storia", ...fields }), steps: [], workLogs: [], changes, now: WEDNESDAY }).verdict.detail,
+  );
+/** Moves of the deadline through these days, one after the other. */
+const movesThrough = (...days: string[]) =>
+  days.slice(1).map((to, index) =>
+    change({ field: "dueDate", from: days[index], to, at: `2026-01-0${index + 1}T12:00:00.000Z` }),
+  );
+
+check("quante volte e di quanto si è spostata la scadenza, riga per riga", () => {
+  const said = (...days: string[]) => detailWith({ dueDate: days.at(-1) }, movesThrough(...days));
+  assert.match(said("2026-01-15", "2026-01-20"), /La scadenza si è spostata 1 volta, di 3 giorni lavorativi\. /);
+  assert.match(said("2026-01-15", "2026-01-16"), /1 volta, di 1 giorno lavorativo\. /);
+  assert.match(said("2026-01-15", "2026-01-20", "2026-01-22"), /2 volte, di 5 giorni lavorativi in tutto\. /);
+  assert.match(said("2026-01-20", "2026-01-15"), /1 volta, anticipata di 3 giorni lavorativi\. /);
+  assert.match(said("2026-01-22", "2026-01-20", "2026-01-15"), /2 volte, anticipata di 5 giorni lavorativi in tutto\. /);
+  assert.match(said("2026-01-15", "2026-01-20", "2026-01-15"), /2 volte ed è tornata dov'era\. /);
+  assert.match(said("2026-01-16", "2026-01-18"), /La scadenza si è spostata 1 volta\. /);
+  assert.match(said("2026-01-16", "2026-01-18", "2026-01-17"), /La scadenza si è spostata 2 volte\. /);
+  assert.doesNotMatch(detailWith({ dueDate: "2026-01-20" }), /spostata/);
+  // A step's moves are the step's.
+  const ofStep = movesThrough("2026-01-15", "2026-01-20").map((entry) => ({ ...entry, stepId: "s1" }));
+  assert.doesNotMatch(detailWith({ dueDate: "2026-01-20" }, ofStep), /spostata/);
+});
+
+check("quanto è durato: con l'articolo giusto, e niente quando non si sa", () => {
+  const closed = (startedOn?: string, closedOn?: string) => detailWith({ status: "done", startedOn, closedOn });
+  assert.match(closed("2026-01-08", "2026-01-09"), /Iniziato l'8 gennaio, chiuso il 9 gennaio: 2 giorni lavorativi\. /);
+  assert.match(closed("2026-01-09", "2026-01-09"), /: 1 giorno lavorativo\. /);
+  assert.match(closed("2025-12-30", "2026-01-02"), /Iniziato il 30 dicembre 2025, chiuso il 2 gennaio 2026: 4 giorni/);
+  assert.match(closed(undefined, "2026-01-09"), /Chiuso il 9 gennaio\. /);
+  // Closed before the history began: nothing is made up.
+  const old = readTask({ task: task({ status: "done" }), steps: [], workLogs: [], now: WEDNESDAY }).verdict;
+  assert.equal(old.headline, "Chiuso.");
+  assert.equal(proseOf(old.detail), "Nessuno step. ");
+  assert.doesNotMatch(closed("2026-01-08"), /Iniziato|Chiuso|lavorativ/);
+});
+
+check("i giorni in attesa si dicono, ma non due volte", () => {
+  const waited = [change({ field: "status", from: "in_progress", to: "blocked", day: "2026-01-08" })];
+  const toChase = detailWith({ status: "blocked", waitingSince: "2026-01-08" }, waited);
+  assert.doesNotMatch(toChase, /in attesa/);
+  const putOff = detailWith({ status: "blocked", waitingSince: "2026-01-08", remindOn: "2026-01-20" }, waited);
+  assert.match(putOff, /4 giorni lavorativi in attesa\. /);
+  const over = [...waited, change({ field: "status", from: "blocked", to: "in_progress", day: "2026-01-09", at: "2026-01-13T12:00:00.000Z" })];
+  assert.match(detailWith({ status: "in_progress" }, over), /1 giorno lavorativo in attesa\. /);
+});
+
+check("una voce della storia è una frase", () => {
+  const labels = { todo: "Da fare", in_progress: "In corso", done: "Fatto", blocked: "In attesa" };
+  const said = (field: Change["field"], from: Change["from"], to: Change["to"], cause?: Change["cause"]) =>
+    proseOf(readChange(change({ field, from, to, cause }), "2026-01-14", labels));
+  assert.equal(said("dueDate", "2026-01-15", "2026-01-20"), "scadenza dal 15 al 20 gennaio");
+  assert.equal(said("dueDate", "2026-01-11", "2026-02-08"), "scadenza dall'11 gennaio all'8 febbraio");
+  assert.equal(said("dueDate", "2025-12-28", "2026-01-07"), "scadenza dal 28 dicembre 2025 al 7 gennaio 2026");
+  assert.equal(said("dueDate", null, "2026-01-08"), "scadenza fissata all'8 gennaio");
+  assert.equal(said("dueDate", "2026-01-08", null), "scadenza tolta");
+  assert.equal(said("status", "in_progress", "blocked"), "da «In corso» a «In attesa»");
+  assert.equal(said("status", "todo", "in_progress", "created"), "creato «In corso»");
+  assert.equal(said("estimateMinutes", 480, 720), "stima da 8h a 12h");
+  assert.equal(said("estimateMinutes", null, 480), "stima fissata a 8h");
+  assert.equal(said("estimateMinutes", 480, null), "stima tolta");
+});
+
+check("nella lista chi aspetta non è scaduto, e non è in rosso", () => {
+  const waiting = task({ status: "blocked", dueDate: "2026-01-07" });
+  const one = readTaskList([waiting], [waiting], WEDNESDAY);
+  assert.equal(one.headline, "Resta una cosa aperta.");
+  assert.match(proseOf(one.detail), /1 è in attesa\./);
+  assert.deepEqual(judgedRuns(one.detail, ["bad"]), []);
+  const two = readTaskList([waiting, waiting], [waiting], WEDNESDAY);
+  assert.match(proseOf(two.detail), /2 sono in attesa\./);
 });
 
 // ── Ogni verdetto è una frase ───────────────────────────────────────────────
@@ -586,8 +854,15 @@ check("Oggi conta e apre ciò che non entra nelle prime righe, e Insights dice c
   const today = source("page.tsx");
   // Senza un limite esplicito la funzione taglierebbe da sé, e la pagina non avrebbe niente da contare.
   assert.match(today, /nextDecisions\([^;]*Number\.POSITIVE_INFINITY,?\s*\)/);
-  assert.match(today, /decisions = showsAll \? allDecisions : allDecisions\.slice\(0, FIRST_DECISIONS\)/);
-  assert.match(today, /leftOut = allDecisions\.length - FIRST_DECISIONS/);
+  assert.match(today, /showsAll \? dated : dated\.slice\(0, FIRST_DECISIONS\)/);
+  assert.match(today, /leftOut = dated\.length - FIRST_DECISIONS/);
+  // What is to be chased is neither late nor due: always shown, and out of that count.
+  assert.match(today, /dated = allDecisions\.filter\(\(decision\) => !decision\.waiting\)/);
+  assert.match(today, /\.\.\.toChase\]/);
+  // Five rows at most: what they leave out is counted under them.
+  assert.match(today, /chaseLeftOut = reading\.toChaseTasks\.length \+ reading\.toChaseSteps\.length - toChase\.length/);
+  assert.match(today, /cose sono da sollecitare/);
+  assert.match(today, /restOfTheDesk\(tasks\.filter\(\(task\) => !reading\.toChaseTasks\.includes\(task\)\)/);
   assert.match(today, /cose sono scadute o scadono oggi/);
   assert.match(today, /onClick=\{\(\) => setShowsAll\(!showsAll\)\}/);
   const insights = source("insights/page.tsx");

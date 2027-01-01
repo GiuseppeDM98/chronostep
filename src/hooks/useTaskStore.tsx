@@ -27,10 +27,13 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import type {
+  Change,
+  Course,
   CreateStepInput,
   CreateTaskInput,
   CreateWorkLogInput,
   Step,
+  StepStatus,
   Task,
   TaskStoreSnapshot,
   UpdateStepInput,
@@ -46,8 +49,18 @@ import {
   type CaptureWriteResult,
 } from "../lib/aiCapture";
 import { belongsTo } from "../lib/aiAccess";
+import {
+  beginningOf,
+  creationRecords,
+  deriveFacts,
+  toChangeRecord,
+  type CourseState,
+  type FactContext,
+  type FactPatch,
+} from "../lib/facts";
 import { emptyLedger, settleRead, type ReadLedger } from "../lib/readLedger";
-import { normalizeDayKey } from "../lib/dates";
+import { normalizeDayKey, todayKey, type DayKey } from "../lib/dates";
+import { dueDayOf } from "../lib/workdays";
 import { READ_ONLY_MESSAGE, isDemoAccount } from "../lib/demoAccount";
 import { firebaseApp } from "../lib/firebaseClient";
 import { useAuth } from "./useAuth";
@@ -58,6 +71,7 @@ const defaultState: TaskStoreState = {
   tasks: [],
   steps: [],
   workLogs: [],
+  changes: [],
 };
 
 /**
@@ -80,6 +94,17 @@ const normalizeDueDate = (value?: string | null) => {
   return normalizeDayKey(value) || undefined;
 };
 
+/** What a task and a step keep about their own course. A day that cannot be placed is no day. */
+const toCourse = (data: DocumentData): Course => ({
+  startedOn: dueDayOf(data.startedOn),
+  closedOn: dueDayOf(data.closedOn),
+  waitingFor: data.waitingFor ?? undefined,
+  waitingSince: dueDayOf(data.waitingSince),
+  remindOn: dueDayOf(data.remindOn),
+  estimateMinutes: data.estimateMinutes ?? undefined,
+  estimateBy: data.estimateBy ?? undefined,
+});
+
 // Map Firestore task documents into the canonical Task shape with safe defaults.
 const toTaskModel = (docSnap: QueryDocumentSnapshot<DocumentData>): Task => {
   const data = docSnap.data();
@@ -94,6 +119,7 @@ const toTaskModel = (docSnap: QueryDocumentSnapshot<DocumentData>): Task => {
     createdAt: data.createdAt ?? new Date().toISOString(),
     updatedAt: data.updatedAt ?? new Date().toISOString(),
     dueDate: normalizeDueDate(data.dueDate),
+    ...toCourse(data),
   };
 };
 
@@ -111,6 +137,7 @@ const toStepModel = (docSnap: QueryDocumentSnapshot<DocumentData>): Step => {
     createdAt: data.createdAt ?? new Date().toISOString(),
     updatedAt: data.updatedAt ?? new Date().toISOString(),
     dueDate: normalizeDueDate(data.dueDate),
+    ...toCourse(data),
   };
 };
 
@@ -130,9 +157,33 @@ const toWorkLogModel = (docSnap: QueryDocumentSnapshot<DocumentData>): WorkLog =
   };
 };
 
+const toChangeModel = (docSnap: QueryDocumentSnapshot<DocumentData>): Change => {
+  const data = docSnap.data();
+  // A deadline that cannot be placed (a year of five digits, a slip of the hand) has no distance on
+  // the task, and is no end to count a move from.
+  const end = (value: string | number | null | undefined) =>
+    data.field === "dueDate" ? dueDayOf(value as string) ?? null : value ?? null;
+  return {
+    id: docSnap.id,
+    userId: data.userId,
+    taskId: data.taskId,
+    stepId: data.stepId ?? undefined,
+    field: data.field,
+    from: end(data.from),
+    to: end(data.to),
+    at: data.at,
+    day: data.day,
+    reason: data.reason ?? undefined,
+    correction: data.correction ?? false,
+    via: data.via,
+    cause: data.cause ?? undefined,
+  };
+};
+
 const tasksCollection = (db: Firestore) => collection(db, "tasks");
 const stepsCollection = (db: Firestore) => collection(db, "steps");
 const workLogsCollection = (db: Firestore) => collection(db, "workLogs");
+const changesCollection = (db: Firestore) => collection(db, "changes");
 
 /**
  * Every read in this file asks the server and never the SDK's cache (`getDocsFromServer`,
@@ -146,10 +197,11 @@ const workLogsCollection = (db: Firestore) => collection(db, "workLogs");
  * left them orphaned. A read that cannot reach the server has to fail, so that it is shown.
  */
 const fetchTaskStoreSnapshot = async (db: Firestore, userId: string): Promise<TaskStoreSnapshot> => {
-  const [taskSnapshot, stepSnapshot, workLogSnapshot] = await Promise.all([
+  const [taskSnapshot, stepSnapshot, workLogSnapshot, changeSnapshot] = await Promise.all([
     getDocsFromServer(query(tasksCollection(db), where("userId", "==", userId))),
     getDocsFromServer(query(stepsCollection(db), where("userId", "==", userId))),
     getDocsFromServer(query(workLogsCollection(db), where("userId", "==", userId))),
+    getDocsFromServer(query(changesCollection(db), where("userId", "==", userId))),
   ]);
 
   return {
@@ -160,6 +212,7 @@ const fetchTaskStoreSnapshot = async (db: Firestore, userId: string): Promise<Ta
     workLogs: workLogSnapshot.docs
       .map(toWorkLogModel)
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+    changes: changeSnapshot.docs.map(toChangeModel).sort((a, b) => b.at.localeCompare(a.at)),
   };
 };
 
@@ -183,7 +236,29 @@ const deleteWorkLogsWhere = async (db: Firestore, field: "taskId" | "stepId", va
 };
 
 /**
- * Delete a step subtree depth-first, so children and their logs go before their parent.
+ * Delete the history of a task or of one step.
+ *
+ * `userId` is in the query because the rules read a record by its owner alone: without it they
+ * cannot prove the answer holds nobody else's, and refuse the whole query.
+ */
+const deleteChangesWhere = async (
+  db: Firestore,
+  userId: string,
+  field: "taskId" | "stepId",
+  value: string,
+) => {
+  const snapshot = await getDocsFromServer(
+    query(changesCollection(db), where("userId", "==", userId), where(field, "==", value)),
+  );
+  await deleteAll(
+    db,
+    snapshot.docs.map((docSnap) => ({ id: docSnap.id, path: "changes" })),
+  );
+};
+
+/**
+ * Delete a step subtree depth-first, so children, their logs and their history go before their
+ * parent.
  *
  * `visited` is not defensive decoration. `parentStepId` is a plain string field with nothing
  * enforcing acyclicity, and a cycle (A parents B, B parents A) sent the old version into unbounded
@@ -192,6 +267,7 @@ const deleteWorkLogsWhere = async (db: Firestore, field: "taskId" | "stepId", va
  */
 const deleteStepWithChildren = async (
   db: Firestore,
+  userId: string,
   stepId: string,
   visited: Set<string> = new Set(),
 ) => {
@@ -202,8 +278,9 @@ const deleteStepWithChildren = async (
     query(stepsCollection(db), where("parentStepId", "==", stepId)),
   );
   for (const child of childSnapshot.docs) {
-    await deleteStepWithChildren(db, child.id, visited);
+    await deleteStepWithChildren(db, userId, child.id, visited);
   }
+  await deleteChangesWhere(db, userId, "stepId", stepId);
   await deleteWorkLogsWhere(db, "stepId", stepId);
   await deleteDoc(doc(db, "steps", stepId));
 };
@@ -224,11 +301,261 @@ const nextRootOrder = async (db: Firestore, taskId: string): Promise<number> => 
   return rootOrders.length > 0 ? Math.max(...rootOrders) + 1 : 1;
 };
 
+/** The keys of an update that decide facts: `deriveFacts` reads them, and nothing else writes them. */
+const FACT_KEYS = [
+  "status",
+  "dueDate",
+  "estimateMinutes",
+  "estimateBy",
+  "waitingFor",
+  "remindOn",
+  "startedOn",
+  "closedOn",
+] as const;
+
+/**
+ * The facts an input sets. Presence of the key decides, as in every update payload: a key that is
+ * there with nothing in it clears, and becomes an explicit null.
+ */
+const factPatchOf = (input: Partial<Record<(typeof FACT_KEYS)[number], unknown>>): FactPatch =>
+  Object.fromEntries(
+    FACT_KEYS.filter((key) => key in input).map((key) => [key, input[key] ?? null]),
+  ) as FactPatch;
+
+/** What `beginningOf` says of a task's steps as they are stored now. */
+const readBeginning = async (db: Firestore, taskId: string) => {
+  const snapshot = await getDocsFromServer(query(stepsCollection(db), where("taskId", "==", taskId)));
+  return beginningOf(
+    snapshot.docs.map((step) => {
+      const { status, startedOn } = step.data();
+      return { status, startedOn };
+    }),
+  );
+};
+
+/**
+ * Apply a change to a task or a step together with the records it leaves, in one batch.
+ *
+ * Read from the server first: the React snapshot can be a refresh behind, and a stale «before»
+ * would record a change that did not happen or miss one that did. Another window can still write
+ * between this read and the commit; the record then carries the older «before».
+ */
+const writeWithFacts = async (
+  db: Firestore,
+  userId: string,
+  target: { kind: "task"; id: string } | { kind: "step"; id: string },
+  patch: FactPatch,
+  other: Record<string, unknown>,
+  context: Omit<FactContext, "today">,
+): Promise<void> => {
+  const ref = doc(db, target.kind === "task" ? "tasks" : "steps", target.id);
+  const snapshot = await getDocFromServer(ref);
+  if (!snapshot.exists()) throw new Error("Questo elemento non esiste più.");
+  const stored = snapshot.data();
+  const before: CourseState = {
+    status: stored.status,
+    dueDate: normalizeDueDate(stored.dueDate),
+    startedOn: stored.startedOn ?? undefined,
+    closedOn: stored.closedOn ?? undefined,
+    waitingFor: stored.waitingFor ?? undefined,
+    waitingSince: stored.waitingSince ?? undefined,
+    remindOn: stored.remindOn ?? undefined,
+    estimateMinutes: stored.estimateMinutes ?? undefined,
+    estimateBy: stored.estimateBy ?? undefined,
+  };
+  const mayStart =
+    target.kind === "task" &&
+    before.status === "todo" &&
+    !before.startedOn &&
+    patch.status !== undefined &&
+    patch.status !== "todo" &&
+    context.cause === undefined;
+  const begun = mayStart ? await readBeginning(db, target.id) : undefined;
+  const now = new Date();
+  const effects = deriveFacts(before, patch, { ...context, begun, today: todayKey(now) });
+  const taskId = target.kind === "task" ? target.id : (stored.taskId as string);
+  const stepId = target.kind === "step" ? target.id : null;
+  const batch = writeBatch(db);
+  batch.update(ref, { ...other, ...effects.data, updatedAt: now.toISOString() });
+  effects.changes.forEach((change) => {
+    batch.set(doc(changesCollection(db)), {
+      ...toChangeRecord(userId, taskId, stepId, change),
+      at: now.toISOString(),
+    });
+  });
+  await batch.commit();
+};
+
+/**
+ * Create a task or a step together with its first records, in one batch.
+ *
+ * @param data - Every field that is not a fact; a step's names its `taskId`. It may carry its own
+ *   `createdAt` and `updatedAt`: the documents of one proposal share one instant.
+ * @returns The new document's id.
+ */
+const createWithFacts = async (
+  db: Firestore,
+  userId: string,
+  kind: "task" | "step",
+  data: Record<string, unknown>,
+  patch: FactPatch,
+  context: Omit<FactContext, "today">,
+): Promise<string> => {
+  const now = new Date();
+  const at = now.toISOString();
+  const ref = doc(collection(db, kind === "task" ? "tasks" : "steps"));
+  const taskId = kind === "task" ? ref.id : (data.taskId as string);
+  const created = creationRecords(userId, taskId, kind === "step" ? ref.id : null, patch, {
+    ...context,
+    today: todayKey(now),
+  });
+  const batch = writeBatch(db);
+  batch.set(ref, { createdAt: at, updatedAt: at, ...data, ...created.data, userId });
+  created.records.forEach((record) => {
+    batch.set(doc(changesCollection(db)), { ...record, at });
+  });
+  await batch.commit();
+  return ref.id;
+};
+
+/**
+ * A task still «Da fare» has begun when the first of its steps has: it takes that day as its start,
+ * and none when that day is not known. Its status is the person's to change, and the date is not a
+ * fact, so no record is left.
+ *
+ * Call it after the step is written: the day is read from the steps.
+ */
+const startTaskFromStep = async (
+  db: Firestore,
+  userId: string,
+  taskId: string,
+  via: FactContext["via"],
+): Promise<void> => {
+  const snapshot = await getDocFromServer(doc(db, "tasks", taskId));
+  if (!snapshot.exists()) return;
+  const task = snapshot.data();
+  if (task.status !== "todo" || task.startedOn) return;
+  const startedOn = await readBeginning(db, taskId);
+  if (!startedOn) return;
+  await writeWithFacts(db, userId, { kind: "task", id: taskId }, { startedOn }, {}, { via });
+};
+
+/**
+ * The day something closes because all that is under it has: the day of the change that closed the
+ * last piece, unless another piece was closed later. A task does not end before its own steps do.
+ */
+const lastClosing = (day: DayKey | undefined, closed: Array<QueryDocumentSnapshot<DocumentData>>) =>
+  closed.reduce((last, piece) => {
+    const closedOn = dueDayOf(piece.data().closedOn);
+    return closedOn && closedOn > last ? closedOn : last;
+  }, day ?? todayKey());
+
+/**
+ * Promote parent steps to done once every substep is done. Only ever upward, never a reset, and
+ * never over a parent «In attesa»: somebody else still has the next move there.
+ *
+ * The `visited` set terminates a `parentStepId` cycle. Without it the while-loop below never
+ * exits, hanging the tab and issuing Firestore reads until something else stops it.
+ */
+const completeAncestorSteps = async (
+  db: Firestore,
+  userId: string,
+  parentStepId: string | undefined,
+  context: Omit<FactContext, "today">,
+): Promise<void> => {
+  let currentStepId = parentStepId;
+  const visited = new Set<string>();
+
+  while (currentStepId && !visited.has(currentStepId)) {
+    visited.add(currentStepId);
+
+    const stepSnapshot = await getDocFromServer(doc(db, "steps", currentStepId));
+    if (!stepSnapshot.exists()) return;
+    const stepData = stepSnapshot.data();
+    if (stepData.status === "blocked") return;
+
+    const childrenSnapshot = await getDocsFromServer(
+      query(stepsCollection(db), where("parentStepId", "==", currentStepId)),
+    );
+    if (childrenSnapshot.empty) return;
+    if (!childrenSnapshot.docs.every((child) => child.data().status === "done")) return;
+
+    if (stepData.status !== "done") {
+      await writeWithFacts(
+        db,
+        userId,
+        { kind: "step", id: currentStepId },
+        { status: "done" },
+        {},
+        { ...context, day: lastClosing(context.day, childrenSnapshot.docs), cause: "cascade" },
+      );
+    }
+
+    currentStepId = (stepData.parentStepId as string | null) ?? undefined;
+  }
+};
+
+/**
+ * Mark a task done once all of its steps are. A task with no steps is always closed by hand, and
+ * so is one «In attesa».
+ */
+const completeTask = async (
+  db: Firestore,
+  userId: string,
+  taskId: string,
+  context: Omit<FactContext, "today">,
+): Promise<void> => {
+  const stepsSnapshot = await getDocsFromServer(
+    query(stepsCollection(db), where("taskId", "==", taskId)),
+  );
+  if (stepsSnapshot.empty) return;
+  if (!stepsSnapshot.docs.every((step) => step.data().status === "done")) return;
+
+  const taskSnapshot = await getDocFromServer(doc(db, "tasks", taskId));
+  if (!taskSnapshot.exists()) return;
+  const { status } = taskSnapshot.data();
+  if (status === "done" || status === "blocked") return;
+
+  await writeWithFacts(
+    db,
+    userId,
+    { kind: "task", id: taskId },
+    { status: "done" },
+    {},
+    { ...context, day: lastClosing(context.day, stepsSnapshot.docs), cause: "cascade" },
+  );
+};
+
+/** A step created in one of these has left «Da fare». One created «Fatto» has too, but nobody knows when. */
+const isUnderWay = (status: StepStatus) => status === "in_progress" || status === "blocked";
+
+/**
+ * What a step's change of status does to what stands above it, on the day and by the hand of that
+ * change. The start comes first: the last step closed in one move both starts its task and
+ * completes it. It is asked at every change but one back to «Da fare», not only at a step's own
+ * start: a step under way since before the dates were kept may have been given its day by hand.
+ */
+const settleAboveStep = async (
+  db: Firestore,
+  userId: string,
+  step: { taskId: string; parentStepId?: string },
+  moved: { from: StepStatus; to: StepStatus },
+  context: Omit<FactContext, "today">,
+): Promise<void> => {
+  if (moved.from === moved.to) return;
+  const above = { via: context.via, day: context.day };
+  if (moved.to !== "todo") await startTaskFromStep(db, userId, step.taskId, context.via);
+  if (moved.to !== "done") return;
+  await completeAncestorSteps(db, userId, step.parentStepId, above);
+  await completeTask(db, userId, step.taskId, above);
+};
+
 /**
  * Write one proposed outline under a task, parents before children.
  *
  * @param rootStartOrder - Where the first top-level step lands. 1 for a task being created now,
  *   `nextRootOrder(...)` for a task that already has steps.
+ * @param writtenAt - The instant every document of the proposal shares as its creation.
  * @param failures - Appended to, one sentence per step that did not land.
  * @returns How many steps were written.
  *
@@ -242,12 +569,13 @@ const writeOutline = async (
   taskId: string,
   drafts: CaptureStepDraft[],
   rootStartOrder: number,
+  writtenAt: string,
   failures: string[],
 ): Promise<number> => {
   const resolved = resolveOutline(drafts, rootStartOrder);
   const idByIndex = new Map<number, string>();
-  const now = new Date().toISOString();
   let created = 0;
+  let hasStarted = false;
 
   for (let index = 0; index < resolved.length; index += 1) {
     const { draft, parentIndex, order } = resolved[index];
@@ -260,25 +588,35 @@ const writeOutline = async (
     }
 
     try {
-      const ref = await addDoc(stepsCollection(db), {
+      const stepId = await createWithFacts(
+        db,
         userId,
-        taskId,
-        parentStepId,
-        title: draft.title,
-        description: draft.description ?? null,
-        status: draft.status,
-        order,
-        dueDate: draft.dueDate ?? null,
-        createdAt: now,
-        updatedAt: now,
-      });
-      idByIndex.set(index, ref.id);
+        "step",
+        {
+          taskId,
+          parentStepId,
+          title: draft.title,
+          description: draft.description ?? null,
+          order,
+          createdAt: writtenAt,
+          updatedAt: writtenAt,
+        },
+        { status: draft.status, dueDate: draft.dueDate ?? null },
+        { via: "capture" },
+      );
+      idByIndex.set(index, stepId);
       created += 1;
+      if (isUnderWay(draft.status)) hasStarted = true;
     } catch {
       failures.push(`Non sono riuscito a creare lo step «${draft.title}».`);
     }
   }
 
+  if (hasStarted) {
+    // The steps are all there. A start the task did not get is not one of the things that were not
+    // written, and can be given by hand.
+    await startTaskFromStep(db, userId, taskId, "capture").catch(() => undefined);
+  }
   return created;
 };
 
@@ -304,6 +642,8 @@ export type TaskStore = TaskStoreState & {
   createWorkLog: (input: CreateWorkLogInput) => Promise<void>;
   updateWorkLog: (id: string, input: UpdateWorkLogInput) => Promise<void>;
   deleteWorkLog: (id: string) => Promise<void>;
+  /** Mark a record of the history as a mistake, or take the mark back. It touches nothing else. */
+  flagChange: (id: string, correction: boolean) => Promise<void>;
   /** Write a whole reviewed capture plan. Once writing has begun it reports what landed and what did not, rather than rejecting. */
   applyCapturePlan: (plan: CapturePlan) => Promise<CaptureWriteResult>;
   refresh: () => Promise<void>;
@@ -313,7 +653,7 @@ export type TaskStore = TaskStoreState & {
  * The store implementation. Not exported: every consumer goes through the context below.
  *
  * Calling this hook directly from each page — which is what the app used to do — gives every route
- * its own copy of the data and its own three Firestore queries, so navigating re-reads everything
+ * its own copy of the data and its own Firestore queries, so navigating re-reads everything
  * and two mounted consumers can hold different snapshots of the same account. One provider at the
  * root fixes both, and it is what lets the app chrome, which is outside any page, ask whether the
  * account is read-only.
@@ -491,20 +831,21 @@ const useTaskStoreState = (): TaskStore => {
   const createTask = useCallback(
     async (input: CreateTaskInput) => {
       const uid = ensureCanWrite();
-      const now = new Date().toISOString();
-      await addDoc(tasksCollection(db), {
-        userId: uid,
-        title: input.title,
-        // undefined is omitted by Firestore; null is stored. Optional fields are written explicitly
-        // so "cleared" and "never set" look the same on read.
-        description: input.description ?? null,
-        status: input.status,
-        priority: input.priority ?? null,
-        tags: input.tags ?? [],
-        dueDate: input.dueDate ?? null,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await createWithFacts(
+        db,
+        uid,
+        "task",
+        {
+          title: input.title,
+          // undefined is omitted by Firestore; null is stored. Optional fields are written explicitly
+          // so "cleared" and "never set" look the same on read.
+          description: input.description ?? null,
+          priority: input.priority ?? null,
+          tags: input.tags ?? [],
+        },
+        factPatchOf(input),
+        { via: "hand" },
+      );
       await rereadAfterWrite();
     },
     [db, ensureCanWrite, rereadAfterWrite],
@@ -512,21 +853,23 @@ const useTaskStoreState = (): TaskStore => {
 
   const updateTask = useCallback(
     async (id: string, input: UpdateTaskInput) => {
-      ensureCanWrite();
+      const uid = ensureCanWrite();
       // Presence of the KEY decides whether a field is written; its value decides what to write.
       // Testing `!== undefined` instead made every "svuota il campo" edit a silent no-op: callers
       // express a cleared control as `{ dueDate: undefined }` — a key that is present but carries no
       // value — and that was indistinguishable from never mentioning the field at all. The modal
       // reported a successful save and the old value was still there afterwards.
       // See UpdatePayload in src/lib/types.ts.
-      const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
-      if ("title" in input) data.title = input.title;
-      if ("description" in input) data.description = input.description ?? null;
-      if ("status" in input) data.status = input.status;
-      if ("priority" in input) data.priority = input.priority ?? null;
-      if ("tags" in input) data.tags = input.tags ?? [];
-      if ("dueDate" in input) data.dueDate = input.dueDate ?? null;
-      await updateDoc(doc(db, "tasks", id), data);
+      const other: Record<string, unknown> = {};
+      if ("title" in input) other.title = input.title;
+      if ("description" in input) other.description = input.description ?? null;
+      if ("priority" in input) other.priority = input.priority ?? null;
+      if ("tags" in input) other.tags = input.tags ?? [];
+      await writeWithFacts(db, uid, { kind: "task", id }, factPatchOf(input), other, {
+        via: "hand",
+        reason: input.reason,
+        day: input.day,
+      });
       await rereadAfterWrite();
     },
     [db, ensureCanWrite, rereadAfterWrite],
@@ -534,15 +877,16 @@ const useTaskStoreState = (): TaskStore => {
 
   const deleteTask = useCallback(
     async (id: string) => {
-      ensureCanWrite();
+      const uid = ensureCanWrite();
       // Children first, root last. Any order can fail halfway without transactions; this one at
-      // least never leaves steps and logs stranded under a task that no longer exists, because the
-      // task document is the last thing to go.
+      // least never leaves steps, logs and history stranded under a task that no longer exists,
+      // because the task document is the last thing to go.
+      await deleteChangesWhere(db, uid, "taskId", id);
       await deleteWorkLogsWhere(db, "taskId", id);
       const stepSnapshot = await getDocsFromServer(query(stepsCollection(db), where("taskId", "==", id)));
       const visited = new Set<string>();
       for (const step of stepSnapshot.docs) {
-        await deleteStepWithChildren(db, step.id, visited);
+        await deleteStepWithChildren(db, uid, step.id, visited);
       }
       await deleteDoc(doc(db, "tasks", id));
       await rereadAfterWrite();
@@ -553,19 +897,24 @@ const useTaskStoreState = (): TaskStore => {
   const createStep = useCallback(
     async (input: CreateStepInput) => {
       const uid = ensureCanWrite();
-      const now = new Date().toISOString();
-      await addDoc(stepsCollection(db), {
-        userId: uid,
-        taskId: input.taskId,
-        parentStepId: input.parentStepId ?? null,
-        title: input.title,
-        description: input.description ?? null,
-        status: input.status,
-        order: input.order,
-        dueDate: input.dueDate ?? null,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await createWithFacts(
+        db,
+        uid,
+        "step",
+        {
+          taskId: input.taskId,
+          parentStepId: input.parentStepId ?? null,
+          title: input.title,
+          description: input.description ?? null,
+          order: input.order,
+        },
+        factPatchOf(input),
+        { via: "hand" },
+      );
+      if (isUnderWay(input.status)) {
+        // The step is saved: a start its task did not get must not be reported as the save failing.
+        await startTaskFromStep(db, uid, input.taskId, "hand").catch(() => undefined);
+      }
       await rereadAfterWrite();
     },
     [db, ensureCanWrite, rereadAfterWrite],
@@ -585,119 +934,52 @@ const useTaskStoreState = (): TaskStore => {
     [db],
   );
 
-  /**
-   * Promote parent steps to done once every substep is done. Only ever upward, never a reset.
-   *
-   * The `visited` set terminates a `parentStepId` cycle. Without it the while-loop below never
-   * exits, hanging the tab and issuing Firestore reads until something else stops it.
-   */
-  const completeAncestorStepsIfReady = useCallback(
-    async (startingStepId?: string) => {
-      let currentStepId = startingStepId;
-      const visited = new Set<string>();
-
-      while (currentStepId && !visited.has(currentStepId)) {
-        visited.add(currentStepId);
-
-        const stepSnapshot = await getDocFromServer(doc(db, "steps", currentStepId));
-        if (!stepSnapshot.exists()) return;
-        const stepData = stepSnapshot.data();
-
-        const childrenSnapshot = await getDocsFromServer(
-          query(stepsCollection(db), where("parentStepId", "==", currentStepId)),
-        );
-        if (childrenSnapshot.empty) return;
-
-        const allChildrenDone = childrenSnapshot.docs.every(
-          (child) => child.data().status === "done",
-        );
-        if (!allChildrenDone) return;
-
-        if (stepData.status !== "done") {
-          await updateDoc(doc(db, "steps", currentStepId), {
-            status: "done",
-            updatedAt: new Date().toISOString(),
-          });
-        }
-
-        currentStepId = (stepData.parentStepId as string | null) ?? undefined;
-      }
-    },
-    [db],
-  );
-
-  /** Mark a task done once all of its steps are. Tasks with no steps are always closed by hand. */
-  const completeTaskIfReady = useCallback(
-    async (taskId: string) => {
-      const stepsSnapshot = await getDocsFromServer(
-        query(stepsCollection(db), where("taskId", "==", taskId)),
-      );
-      if (stepsSnapshot.empty) return;
-
-      const allStepsDone = stepsSnapshot.docs.every((step) => step.data().status === "done");
-      if (!allStepsDone) return;
-
-      const taskSnapshot = await getDocFromServer(doc(db, "tasks", taskId));
-      if (!taskSnapshot.exists()) return;
-      if (taskSnapshot.data().status === "done") return;
-
-      await updateDoc(doc(db, "tasks", taskId), {
-        status: "done",
-        updatedAt: new Date().toISOString(),
-      });
-    },
-    [db],
-  );
-
   const updateStep = useCallback(
     async (id: string, input: UpdateStepInput) => {
-      ensureCanWrite();
-      // Read the previous parent from Firestore rather than from the React snapshot: the snapshot
-      // can be a refresh behind, and a stale parent id sends the completion cascade up the wrong
-      // branch.
+      const uid = ensureCanWrite();
+      // Read from Firestore rather than from the React snapshot: the snapshot can be a refresh
+      // behind, and a stale parent id sends the completion cascade up the wrong branch.
       const previousStep = await readStepMetadata(id);
-      const previousParentId = previousStep?.parentStepId;
 
       // Key-presence semantics, as in updateTask. This is also what lets a substep be promoted back
       // to top level: the edit form sends `{ parentStepId: undefined }` for "Step principale", which
       // the old guard skipped, so the step stayed nested however the user set the control.
-      const data: Record<string, unknown> = { updatedAt: new Date().toISOString() };
-      if ("title" in input) data.title = input.title;
-      if ("description" in input) data.description = input.description ?? null;
-      if ("status" in input) data.status = input.status;
-      if ("order" in input) data.order = input.order;
-      if ("parentStepId" in input) data.parentStepId = input.parentStepId ?? null;
-      if ("dueDate" in input) data.dueDate = input.dueDate ?? null;
-      await updateDoc(doc(db, "steps", id), data);
+      const other: Record<string, unknown> = {};
+      if ("title" in input) other.title = input.title;
+      if ("description" in input) other.description = input.description ?? null;
+      if ("order" in input) other.order = input.order;
+      if ("parentStepId" in input) other.parentStepId = input.parentStepId ?? null;
+      await writeWithFacts(db, uid, { kind: "step", id }, factPatchOf(input), other, {
+        via: "hand",
+        reason: input.reason,
+        day: input.day,
+      });
 
-      // The step is saved. What follows completes what stands above it, and a failure here must
-      // not be reported as the save having failed — the control would go back to the old value
-      // over a step that has the new one. A parent left open this way is on screen after the
+      // The step is saved. What follows starts and completes what stands above it, and a failure
+      // here must not be reported as the save having failed — the control would go back to the old
+      // value over a step that has the new one. A parent left open this way is on screen after the
       // re-read, and can be closed by hand.
       try {
-        const currentStep = await readStepMetadata(id);
-        if (currentStep) {
-          await completeAncestorStepsIfReady(currentStep.parentStepId);
-          // A move touches two hierarchies: the new parent may now be completable, and the old
-          // one may not be any more.
-          if (previousParentId && previousParentId !== currentStep.parentStepId) {
-            await completeAncestorStepsIfReady(previousParentId);
-          }
-          await completeTaskIfReady(currentStep.taskId);
+        if (previousStep) {
+          await settleAboveStep(
+            db,
+            uid,
+            {
+              taskId: previousStep.taskId,
+              parentStepId:
+                "parentStepId" in input ? input.parentStepId ?? undefined : previousStep.parentStepId,
+            },
+            { from: previousStep.status, to: input.status ?? previousStep.status },
+            // «Chiuso il» is the day of the closing, for what closes above it too.
+            { via: "hand", day: input.day ?? input.closedOn ?? undefined },
+          );
         }
       } catch {
         // Left to the re-read below, and to `loadError` if that fails too.
       }
       await rereadAfterWrite();
     },
-    [
-      db,
-      ensureCanWrite,
-      rereadAfterWrite,
-      readStepMetadata,
-      completeAncestorStepsIfReady,
-      completeTaskIfReady,
-    ],
+    [db, ensureCanWrite, rereadAfterWrite, readStepMetadata],
   );
 
   const updateStepOrders = useCallback(
@@ -720,8 +1002,8 @@ const useTaskStoreState = (): TaskStore => {
 
   const deleteStep = useCallback(
     async (id: string) => {
-      ensureCanWrite();
-      await deleteStepWithChildren(db, id);
+      const uid = ensureCanWrite();
+      await deleteStepWithChildren(db, uid, id);
       await rereadAfterWrite();
     },
     [db, ensureCanWrite, rereadAfterWrite],
@@ -775,6 +1057,16 @@ const useTaskStoreState = (): TaskStore => {
     [db, ensureCanWrite, rereadAfterWrite],
   );
 
+  const flagChange = useCallback(
+    async (id: string, correction: boolean) => {
+      ensureCanWrite();
+      // The one field the rules let anybody touch: the rest of a record is what happened.
+      await updateDoc(doc(db, "changes", id), { correction });
+      await rereadAfterWrite();
+    },
+    [db, ensureCanWrite, rereadAfterWrite],
+  );
+
   /**
    * Write a reviewed capture plan: new tasks with their outlines, outlines appended to tasks that
    * already exist, and notes for the work log.
@@ -803,19 +1095,22 @@ const useTaskStoreState = (): TaskStore => {
       for (const draft of plan.tasks) {
         let taskId: string | undefined;
         try {
-          const ref = await addDoc(tasksCollection(db), {
-            userId: uid,
-            title: draft.title,
-            description: draft.description ?? null,
-            status: draft.status,
-            priority: draft.priority ?? null,
-            tags: draft.tags,
-            dueDate: draft.dueDate ?? null,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          });
-          taskId = ref.id;
-          idByRef.set(draft.ref, ref.id);
+          taskId = await createWithFacts(
+            db,
+            uid,
+            "task",
+            {
+              title: draft.title,
+              description: draft.description ?? null,
+              priority: draft.priority ?? null,
+              tags: draft.tags,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
+            { status: draft.status, dueDate: draft.dueDate ?? null },
+            { via: "capture" },
+          );
+          idByRef.set(draft.ref, taskId);
           createdTasks += 1;
         } catch {
           // The steps have to be named here. Writing the outline inside this try meant a failed
@@ -828,7 +1123,7 @@ const useTaskStoreState = (): TaskStore => {
           );
         }
         if (taskId) {
-          createdSteps += await writeOutline(db, uid, taskId, draft.steps, 1, failures);
+          createdSteps += await writeOutline(db, uid, taskId, draft.steps, 1, nowIso, failures);
         }
       }
 
@@ -842,6 +1137,7 @@ const useTaskStoreState = (): TaskStore => {
             addition.taskId,
             addition.steps,
             startOrder,
+            nowIso,
             failures,
           );
         } catch {
@@ -913,6 +1209,7 @@ const useTaskStoreState = (): TaskStore => {
     createWorkLog,
     updateWorkLog,
     deleteWorkLog,
+    flagChange,
     applyCapturePlan,
     refresh,
   };

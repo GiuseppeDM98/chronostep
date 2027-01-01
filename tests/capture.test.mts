@@ -1284,11 +1284,20 @@ check("fra più letture dell'archivio, la più nuova decide l'errore e nessuna p
 check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettura chiede al server", () => {
   const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
   const writes = store.slice(store.indexOf("  const createTask = useCallback"), store.indexOf("  const applyCapturePlan = useCallback"));
-  // Every one of them waits for it, or the screen it closes onto shows the data from before.
-  assert.equal(writes.match(/await rereadAfterWrite\(\);/g)?.length, 10);
+  // Every callback that writes asks whether it may, and waits for the re-read, or the screen it
+  // closes onto shows the data from before. Found by what it calls, so that a new one is held too.
+  const WRITES = /\b(addDoc|updateDoc|deleteDoc|writeBatch|deleteAll|deleteStepWithChildren|writeWithFacts|createWithFacts)\(/;
+  const writers = [...store.matchAll(/^  const (\w+) = useCallback\(([\s\S]*?)^  (?:\}, \[.*\])?\);$/gm)].filter(([, , body]) => WRITES.test(body));
+  assert.ok(writers.some(([, name]) => name === "flagChange"), "flagChange non è fra le scritture trovate");
+  for (const [, name, body] of writers) {
+    assert.ok(body.includes("ensureCanWrite()"), `${name} non chiede se può scrivere`);
+    assert.ok(body.includes("await rereadAfterWrite()"), `${name} non rilegge`);
+  }
   // What follows a saved step cannot fail the save.
-  const step = writes.slice(writes.indexOf('await updateDoc(doc(db, "steps", id), data);'));
-  assert.ok(before(step, "try {\n        const currentStep = await readStepMetadata(id);", "} catch {"));
+  const updateStep = writes.slice(writes.indexOf("  const updateStep = useCallback"), writes.indexOf("  const updateStepOrders = useCallback"));
+  const step = updateStep.slice(updateStep.indexOf("await writeWithFacts("));
+  assert.match(step, /try \{(?:(?!\} catch \{)[\s\S])*settleAboveStep\((?:(?!\} catch \{)[\s\S])*\} catch \{/);
+  assert.ok(before(step, "try {", "settleAboveStep("));
   assert.ok(before(step, "} catch {", "await rereadAfterWrite();"));
   assert.ok(!writes.includes("refreshState"));
   const reread = store.slice(store.indexOf("const rereadAfterWrite"), store.indexOf("}, [refreshState]);", store.indexOf("const rereadAfterWrite")));
@@ -1305,8 +1314,48 @@ check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettu
   // The cache answers with nothing for what it has never read: never asked.
   assert.ok(!store.includes("getDocs(") && !store.includes("  getDocs,\n"));
   assert.ok(!store.includes("getDoc(") && !store.includes("  getDoc,\n"));
-  assert.equal(store.match(/getDocFromServer\(/g)?.length, 3);
-  assert.equal(store.match(/getDocsFromServer\(/g)?.length, 9);
+});
+
+check("la cascata non chiude chi aspetta, e parte solo da uno step appena fatto", () => {
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  const bodyOf = (name: string) => {
+    const from = store.indexOf(`const ${name} = async (`);
+    assert.ok(from >= 0, name);
+    return store.slice(from, store.indexOf("\n};", from));
+  };
+  const ancestors = bodyOf("completeAncestorSteps");
+  assert.ok(before(ancestors, 'if (stepData.status === "blocked") return;', "await writeWithFacts("));
+  const task = bodyOf("completeTask");
+  assert.ok(before(task, 'if (status === "done" || status === "blocked") return;', "await writeWithFacts("));
+  const settle = bodyOf("settleAboveStep");
+  assert.ok(before(settle, 'if (moved.to !== "done") return;', "await completeAncestorSteps("));
+  assert.ok(before(settle, 'if (moved.to !== "done") return;', "await completeTask("));
+  // A title retouched on a step that is done is not a step just done.
+  assert.ok(before(settle, "if (moved.from === moved.to) return;", "await "));
+  // What closes above a step does not close before another of its pieces did.
+  for (const body of [ancestors, task]) assert.match(body, /day: lastClosing\(context\.day, \w+Snapshot\.docs\)/);
+  // «Chiuso il» of a step is the day what stands above it closes; an unreadable deadline is none.
+  assert.ok(store.includes('{ via: "hand", day: input.day ?? input.closedOn ?? undefined }'));
+  assert.ok(store.includes('data.field === "dueDate" ? dueDayOf(value as string) ?? null : value ?? null;'));
+  // The status and the deadline go out only through the reading of the form, which asks what was touched.
+  const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  for (const call of ["updateTask(task.id, {", "updateStep(editingId, {"]) {
+    const sent = page.slice(page.indexOf(call), page.indexOf("...course.input,", page.indexOf(call)));
+    assert.ok(sent.length > call.length && !/^\s*(status|dueDate):/m.test(sent), call);
+  }
+  // A task takes its start from the steps as they are stored, never from the day of the change; and
+  // it asks them too when it is the task that is moved, before deciding what the move means.
+  assert.ok(before(settle, 'if (moved.to !== "todo") await startTaskFromStep(', 'if (moved.to !== "done") return;'));
+  const start = bodyOf("startTaskFromStep");
+  assert.ok(before(start, "const startedOn = await readBeginning(db, taskId);", "if (!startedOn) return;"));
+  assert.ok(before(start, "if (!startedOn) return;", "await writeWithFacts("));
+  assert.ok(!start.includes("todayKey("));
+  const writer = bodyOf("writeWithFacts");
+  assert.ok(before(writer, "const begun = mayStart ? await readBeginning(db, target.id) : undefined;", "deriveFacts(before, patch, { ...context, begun,"));
+  assert.match(writer, /const mayStart =\n    target\.kind === "task" &&\n    before\.status === "todo" &&\n    !before\.startedOn &&/);
+  // A task or a step is never written without its records.
+  assert.doesNotMatch(store, /addDoc\((?:tasks|steps)Collection/);
+  assert.doesNotMatch(store, /updateDoc\(doc\(db, "(?:tasks|steps)"/);
 });
 
 check("una voce scritta a mano nasce nota, e correggerne una vecchia non tocca il suo tipo", () => {

@@ -501,26 +501,34 @@ const readFirstThing = (
   From 16:00, when there is a job worked today, `isReadOnly` is false and today is not closed
   (`lastClose.day` is not today, or its `closedAt` is absent), the detail ends with «Se vuoi,
   quando hai finito puoi chiudere la giornata.»
-- **`nextDecisions`**, after the sort and before it cuts the list (on Oggi the page cuts, at `FIRST_DECISIONS`,
+- **`nextDecisions`** (two groups since 07: `dated`, sorted and cut at `limit`, then `toChase`, which the page
+  recognises by `waiting` and puts after the others), after the sort and before it cuts the list (on Oggi the page cuts, at `FIRST_DECISIONS`,
   and counts what it leaves out: the first thing takes no place there and is not counted), puts `reading.firstThing.task` first:
 
 ```ts
   const first = reading.firstThing?.task;
   let room = limit;
   if (first) {
-    const at = decisions.findIndex((decision) => decision.id === `task-${first.id}`);
+    const at = dated.findIndex((decision) => decision.id === `task-${first.id}`);
     if (at >= 0) {
-      // Already there because it is late, due or to chase: it moves up and keeps its colour.
-      decisions.unshift(...decisions.splice(at, 1));
+      // Already there because it is late or due: it moves up and keeps its colour.
+      dated.unshift(...dated.splice(at, 1));
+    } else if (reading.toChaseTasks.some((task) => task.id === first.id)) {
+      // To be chased: first of its group, so that the ceiling never cuts it.
+      toChase.sort((a, b) => Number(b.id === `task-${first.id}`) - Number(a.id === `task-${first.id}`));
     } else {
-      pushTask(first, "neutral");
-      decisions.unshift(...decisions.splice(-1, 1));
+      // One put off to a later «Risentire il» says whom it waits for, never that it is late.
+      const waiting = first.status === "blocked" ? waitingOf(first, today) : undefined;
+      dated.unshift({ ...taskRow(first, "neutral"), waiting });
       // One row more, so that the added one never pushes out something late.
       room += 1;
     }
   }
-  return decisions.slice(0, room);
+  return [...dated.slice(0, room), ...toChase.slice(0, CHASE_ROWS)];
 ```
+
+  The page draws the row `task-<reading.firstThing.task.id>` before every other, whichever group it is in, and
+  leaves it out of the cut and of both counts (`leftOut`, `chaseLeftOut`).
 
   The sentence and the row come from the same `firstThing`, so they appear and go together; a line
   of text has the sentence only.

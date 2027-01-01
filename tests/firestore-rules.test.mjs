@@ -412,6 +412,158 @@ await check(SETTINGS, "il demo legge le proprie impostazioni ma NON le scrive", 
 await check(SETTINGS, "controllo positivo — dana scrive le proprie", () =>
   assertSucceeds(setDoc(doc(dana, "userSettings", "dana"), settings("dana"), { merge: true })));
 
+// ── La storia ─────────────────────────────────────────────────────────────────
+//
+// Ogni rifiuto sta accanto alla stessa scrittura accettata: da solo passerebbe anche con regole che
+// vietano tutto.
+const HISTORY = "STORIA — una voce si scrive con il suo cambiamento, e poi si può solo segnare";
+
+const change = (userId, taskId, overrides = {}) => ({
+  userId,
+  taskId,
+  stepId: null,
+  field: "dueDate",
+  from: "2026-08-20",
+  to: "2026-08-27",
+  at: NOW,
+  day: "2026-08-27",
+  reason: null,
+  cause: null,
+  correction: false,
+  via: "hand",
+  ...overrides,
+});
+
+const seedHistory = async () => {
+  await seed();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "changes", "changeA"), change("alice", "taskA"));
+    await setDoc(doc(db, "changes", "changeA-step"), change("alice", "taskA", { stepId: "stepA" }));
+    await setDoc(doc(db, "tasks", "taskDemo"), task("demoUser"));
+    await setDoc(doc(db, "changes", "changeDemo"), change("demoUser", "taskDemo"));
+  });
+};
+await seedHistory();
+
+await check(HISTORY, "alice crea un task e la sua prima voce in una scrittura sola", () => {
+  const batch = writeBatch(alice);
+  batch.set(doc(alice, "tasks", "taskNew"), task("alice"));
+  batch.set(doc(alice, "changes", "changeNew"), change("alice", "taskNew", { cause: "created" }));
+  return assertSucceeds(batch.commit());
+});
+
+await check(HISTORY, "alice crea uno step e la sua voce in una scrittura sola", () => {
+  const batch = writeBatch(alice);
+  batch.set(doc(alice, "steps", "stepNew"), step("alice", "taskA", { order: 2 }));
+  batch.set(doc(alice, "changes", "changeStepNew"), change("alice", "taskA", { stepId: "stepNew", cause: "created" }));
+  return assertSucceeds(batch.commit());
+});
+
+await check(HISTORY, "una voce sola per un task che non esiste NON passa, per uno che c'è sì", async () => {
+  await assertFails(addDoc(collection(alice, "changes"), change("alice", "taskMai")));
+  await assertSucceeds(addDoc(collection(alice, "changes"), change("alice", "taskA")));
+});
+
+await check(HISTORY, "bob NON legge, NON segna e NON elimina le voci di alice", async () => {
+  await assertFails(getDoc(doc(bob, "changes", "changeA")));
+  await assertFails(updateDoc(doc(bob, "changes", "changeA"), { correction: true }));
+  await assertFails(deleteDoc(doc(bob, "changes", "changeA")));
+  await assertSucceeds(getDoc(doc(alice, "changes", "changeA")));
+});
+
+await check(HISTORY, "bob NON scrive una voce sul task di alice, sul suo sì", async () => {
+  await assertFails(addDoc(collection(bob, "changes"), change("bob", "taskA")));
+  await assertFails(addDoc(collection(bob, "changes"), change("alice", "taskA")));
+  await assertSucceeds(addDoc(collection(bob, "changes"), change("bob", "taskB")));
+});
+
+await check(HISTORY, "alice segna la propria voce come errore, e torna indietro", async () => {
+  await assertSucceeds(updateDoc(doc(alice, "changes", "changeA"), { correction: true }));
+  await assertSucceeds(updateDoc(doc(alice, "changes", "changeA"), { correction: false }));
+  await assertFails(updateDoc(doc(alice, "changes", "changeA"), { correction: "sì" }));
+});
+
+await check(HISTORY, "alice NON riscrive che cosa è successo, né quando, né perché", async () => {
+  await assertFails(updateDoc(doc(alice, "changes", "changeA"), { to: "2026-09-01" }));
+  await assertFails(updateDoc(doc(alice, "changes", "changeA"), { day: "2026-08-01" }));
+  await assertFails(updateDoc(doc(alice, "changes", "changeA"), { reason: "altro" }));
+  await assertFails(updateDoc(doc(alice, "changes", "changeA"), { correction: true, userId: "bob" }));
+});
+
+const accepts = (overrides) => assertSucceeds(addDoc(collection(alice, "changes"), change("alice", "taskA", overrides)));
+const refuses = (overrides) => assertFails(addDoc(collection(alice, "changes"), change("alice", "taskA", overrides)));
+
+await check(HISTORY, "di chi è la mano: a mano, Cattura, ricorrenza, e nient'altro", async () => {
+  for (const via of ["hand", "capture", "routine"]) await accepts({ via });
+  await refuses({ via: "robot" });
+});
+
+await check(HISTORY, "la causa: nessuna, la nascita, la cascata, e nient'altro", async () => {
+  for (const cause of [null, "created", "cascade"]) await accepts({ cause });
+  await refuses({ cause: "robot" });
+});
+
+await check(HISTORY, "un motivo di 501 caratteri NON passa, di 500 sì", async () => {
+  await refuses({ reason: "x".repeat(501) });
+  await accepts({ reason: "x".repeat(500) });
+});
+
+await check(HISTORY, "un estremo di 41 caratteri NON passa; 40, un numero o niente sì", async () => {
+  await refuses({ to: "x".repeat(41) });
+  await refuses({ from: "x".repeat(41) });
+  await accepts({ to: "x".repeat(40) });
+  await accepts({ field: "estimateMinutes", from: null, to: 480 });
+});
+
+await check(HISTORY, "una voce NON nasce già segnata, né su un altro campo, né con un giorno malformato", async () => {
+  await refuses({ correction: true });
+  await refuses({ field: "title" });
+  await refuses({ day: "ieri" });
+});
+
+await check(HISTORY, "le letture dell'app: per account, per task, per step, e l'eliminazione di ciò che trovano", async () => {
+  await seedHistory();
+  const mine = where("userId", "==", "alice");
+  await assertSucceeds(getDocs(query(collection(alice, "changes"), mine)));
+  const ofStep = await assertSucceeds(getDocs(query(collection(alice, "changes"), mine, where("stepId", "==", "stepA"))));
+  const ofTask = await assertSucceeds(getDocs(query(collection(alice, "changes"), mine, where("taskId", "==", "taskA"))));
+  if (ofStep.size !== 1 || ofTask.size !== 2) throw new Error(`trovate ${ofStep.size} e ${ofTask.size}`);
+  const batch = writeBatch(alice);
+  ofTask.docs.forEach((found) => batch.delete(found.ref));
+  await assertSucceeds(batch.commit());
+});
+
+await check(HISTORY, "il demo legge la propria storia ma NON la scrive e NON la segna", async () => {
+  await assertSucceeds(getDoc(doc(demo, "changes", "changeDemo")));
+  await assertFails(addDoc(collection(demo, "changes"), change("demoUser", "taskDemo")));
+  await assertFails(updateDoc(doc(demo, "changes", "changeDemo"), { correction: true }));
+  await assertFails(deleteDoc(doc(demo, "changes", "changeDemo")));
+});
+
+await check(HISTORY, "uno step nasce «In attesa»; un «chi» di 201 caratteri NON passa, di 200 sì", async () => {
+  await seedHistory();
+  const who = (length) => ({ status: "blocked", waitingFor: "x".repeat(length) });
+  await assertSucceeds(addDoc(collection(alice, "steps"), step("alice", "taskA", who(200))));
+  await assertFails(addDoc(collection(alice, "steps"), step("alice", "taskA", who(201))));
+  await assertSucceeds(addDoc(collection(alice, "tasks"), task("alice", who(200))));
+  await assertFails(addDoc(collection(alice, "tasks"), task("alice", who(201))));
+});
+
+await check(HISTORY, "una stima è un numero, su un task e su uno step", async () => {
+  await assertSucceeds(addDoc(collection(alice, "tasks"), task("alice", { estimateMinutes: 75 })));
+  await assertFails(addDoc(collection(alice, "tasks"), task("alice", { estimateMinutes: "75" })));
+  await assertSucceeds(addDoc(collection(alice, "steps"), step("alice", "taskA", { estimateMinutes: 75 })));
+  await assertFails(addDoc(collection(alice, "steps"), step("alice", "taskA", { estimateMinutes: "75" })));
+});
+
+await check(SETTINGS, "dopo quanti giorni sollecitare: 3 sì; 0, 31 e 2,5 NO", async () => {
+  const save = (remindAfterDays) =>
+    setDoc(doc(alice, "userSettings", "alice"), settings("alice", { remindAfterDays }), { merge: true });
+  await assertSucceeds(save(3));
+  for (const days of [0, 31, 2.5]) await assertFails(save(days));
+});
+
 // ── Report ─────────────────────────────────────────────────────────────────────
 await testEnv.cleanup();
 

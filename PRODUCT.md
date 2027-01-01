@@ -40,11 +40,18 @@ they went into, with the note of why right beside it.
 - Short visits repeated across the day, not one long sitting.
 - Intense stretches alternate with dead weeks: the interface meets thin data regularly.
 
+**Waiting.** «Ready» and «finished» are two moments: when his part is done and somebody else has the
+next move, a job is «In attesa», with whom and since when. It is not his lateness, whatever its
+deadline says: it comes back as something to chase, on the day he gave or after the working days he set.
+
 ## Capabilities and Constraints
 
 **Domain model.** Task → nested Steps (ordering, reparenting, auto-completion upwards) → Work log
 (notes, and the
 sessions of the old timer, with tags and duration). Every document carries a `userId`.
+Tasks and steps know when they were started and closed, whom they wait for and what they were
+estimated at; every change of status, deadline or estimate leaves a dated record, which can be
+marked as a mistake and never rewritten.
 
 **The spread of granularity is the central design constraint.** A task ranges from «ricordarmi
 di mandare quella mail» ("remind me to send that email") — no steps, no logs, a ten-minute
@@ -57,7 +64,7 @@ client, a job order, an invoice or a software project. Tags are the mechanism th
 brings in their own vocabulary.
 
 **Distances in days are working days**, Monday to Friday, and the interface always says «lavorativi».
-The calendar decides whether something is late; holidays and leave are not known to the app.
+The calendar decides whether something is late, but for what is waiting for somebody; holidays and leave are not known to the app.
 
 **Cattura (capture from notes).** The first draft of a task can be written by the Claude API
 from pasted notes: out come tasks with their fields filled in, nested steps, steps to attach to

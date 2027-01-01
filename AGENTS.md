@@ -28,19 +28,20 @@ verification every change goes through.
   refusal from a check that failed; pure, so `test:capture` drives them
 - `src/app/timeline|report|insights/page.tsx` — Insights carries the priority/tag drilldown, driven
   by `?tag=` / `?priorita=` so a filtered view can be linked to
-- `src/app/settings/page.tsx` — Impostazioni: light or dark on this device, the theme on the account
+- `src/app/settings/page.tsx` — Impostazioni: light or dark on this device; on the account the theme, and after how many working days of waiting to chase
 - `src/app/layout.tsx` — fonts, the pre-paint script of `worlds.ts`, the direction contract
 - `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, the
   costume of a theme that changes more than colour, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, lost saves), `Verdict`,
-  `Dialog`, `controls`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
+  `Dialog`, `controls`, `CourseFields` (the waiting, estimate and date fields of three dialogs),
+  `ChangeHistory` («Storia»), `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
-- `src/lib/` — `verdicts`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
+- `src/lib/` — `verdicts`, `facts`, `courseForm`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
   `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
-- `tests/` — rules, dates, workdays, insights, verdicts, themes, capture · `scripts/` — emulator seed, screenshots
+- `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
@@ -59,6 +60,14 @@ silently discard every "clear this field" edit. See `UpdatePayload` in `src/lib/
 `workdaysBetween` (`src/lib/workdays.ts`): what a person reads is in working days, and says
 «lavorativi». The calendar functions are for placing a day on an axis, never for a sentence. What is
 late and what is due today stay facts of the calendar: [doc/guide/giorni.md](./doc/guide/giorni.md).
+
+**Never write a status, a due date or an estimate with a bare `updateDoc` or `addDoc`.** Use
+`writeWithFacts` or `createWithFacts` (`useTaskStore.tsx`): they stamp the dates and leave the record
+in the same batch (`test:capture`). What a change means is decided in `src/lib/facts.ts` alone:
+[doc/guide/fatti.md](./doc/guide/fatti.md).
+
+**Never count a deadline's moves from the raw records.** `dueMoves` on all the records of the task,
+then filter by period: a mistake is folded into the record after it, and one left out breaks the chain.
 
 **Never import `@anthropic-ai/sdk` outside `src/app/api/`.** A client component that imports it
 bundles it, and takes `ANTHROPIC_API_KEY` along if it ever reads one. The route is the only place
@@ -138,6 +147,7 @@ for the hooks, «Parsec» for the marker, «Traps of an ornament that leaves its
 **Every async action gets `useAsyncAction`.** It disables the control while in flight and renders
 the failure. There is no server to notice a swallowed write. The one control that stays enabled is the
 radio of a theme: choosing twice is a change of mind, and disabling it would drop the keyboard focus.
+«Era un errore» takes `aria-disabled` instead, for the same focus: a second press does nothing.
 
 **`useSearchParams` needs a Suspense boundary.** It opts the route into client rendering; without
 the boundary the build fails on the statically rendered page. Insights wraps its content for exactly
@@ -149,9 +159,13 @@ union — TypeScript still rejects `result.error`. Write `if (result.ok === fals
 if `strict` is ever turned on.
 
 ## Data model
-Collections: `tasks`, `steps`, `workLogs`, `userSettings`. Every document carries `userId`.
+Collections: `tasks`, `steps`, `workLogs`, `changes`, `userSettings`. Every document carries `userId`.
 - `Task`: status, priority, tags, `dueDate` (`YYYY-MM-DD`), timestamps
 - `Step`: `order` (sibling-scoped), optional `parentStepId`, status, `dueDate`
+- Both, from `Course`: `startedOn`, `closedOn`, `waitingFor`, `waitingSince`, `remindOn`,
+  `estimateMinutes`, `estimateBy`; the dates are day keys
+- `Change`: one dated fact about a task or a step (`stepId`): its status, deadline or estimate changed. Only
+  `correction` is ever updated
 - `WorkLog`: `type`, `timestamp` (ISO instant), tags, `durationMinutes`. Everything the app
   writes now is a `note`. A `stop` with a duration is a session of the timer removed on 2027-01-01; a
   `start`, and a `stop` without one, were entered by hand («Inizio», «Fine»), or by the demo
@@ -160,10 +174,10 @@ Collections: `tasks`, `steps`, `workLogs`, `userSettings`. Every document carrie
   the same task and step, and a `stop` with no duration saved again as a `note` takes the minutes of
   its pair out of every total (`test:capture`). For the same reason a `start` or a `stop`
   with no duration keeps its step: the dialog asks `isBoundToItsStep` (`test:insights`)
-- `UserSettings`: one per account, its id is the uid; `world` (the theme), `updatedAt`
+- `UserSettings`: one per account, its id is the uid; `world` (the theme), `remindAfterDays`, `updatedAt`
 
-Statuses: `TaskStatus` = todo | in_progress | done | blocked. `StepStatus` drops `blocked` — a step
-is meant to be immediately actionable, and blockage is a task-level fact.
+Statuses, of tasks and steps alike: todo | in_progress | done | blocked. `blocked` reads «In attesa»:
+somebody else has the next move. It is not lateness, and no screen shows it in red.
 
 ## State and data access
 - One `TaskStoreProvider` at the root; pages consume `useTaskStore()`. Do not call the store
@@ -172,7 +186,9 @@ is meant to be immediately actionable, and blockage is a task-level fact.
   cannot revert the screen.
 - `loadError` is part of the store's contract: a screen that ignores it renders an empty account as
   if it were true.
-- Completing all substeps completes the parent, and all steps completes the task. Never auto-reset.
+- The archive is four collections read in one `Promise.all`: one refused read fails them all.
+- Setting a step to «Fatto» completes its parent and its task when nothing else under them is open,
+  unless they are «In attesa»; no other edit does. Never auto-reset.
 - `applyCapturePlan` writes a whole reviewed proposal and refreshes **once**. Do not build a bulk
   write out of repeated `createTask` / `createStep` calls: each one re-reads the entire account, so
   a plan of three tasks and twelve steps would cost fifteen full snapshots. Once writing has begun
@@ -186,7 +202,8 @@ Every write verb also passes `mayWrite()`, which refuses the public demo account
 read-only is real, and the only place it can be. Reads deliberately skip it.
 
 Any new collection follows the same shape, except one document per account named by its uid
-(`userSettings`), whose ownership is the path; and any rules change runs `npm run test:rules`. Deploying
+(`userSettings`), whose ownership is the path, and `changes`, where an update may touch `correction` alone and
+the task is read after the batch (`taskOwnedAfter`); and any rules change runs `npm run test:rules`. Deploying
 one is `firebase deploy --only firestore:rules`; read the propagation trap below before you verify
 what you deployed.
 
@@ -205,7 +222,7 @@ npm run emulators                                  # Auth + Firestore
 npm run seed                                       # account + fixtures relative to today
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 node scripts/screenshots.mjs                       # every route × light/dark × width
-npm test                                           # dates, insights, verdicts, themes, capture, rules
+npm test                                           # dates, insights, verdicts, themes, facts, capture, rules
 ```
 Cattura works against the emulators as long as `ANTHROPIC_API_KEY` is in `.env`: the route verifies
 the ID token against the Auth emulator when `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`, and the call
@@ -213,7 +230,7 @@ to Anthropic is real either way.
 
 ## Commands
 `npm run dev` · `build` · `start` · `test` · `test:rules` · `test:dates` · `test:insights` ·
-`test:verdicts` · `test:themes` · `test:capture` · `emulators` · `seed`
+`test:verdicts` · `test:themes` · `test:facts` · `test:capture` · `emulators` · `seed`
 
 `scripts/seed-demo.mjs` fills the **public demo account of a real project** and is deliberately not
 an npm script: it requires `--yes`, and typing its whole path is friction in proportion to what it
@@ -253,7 +270,7 @@ Each of these cost an hour to diagnose and gives no useful error.
   and the eighth succeed — and that eighth one deleted a real document from the public demo account
   while reporting that the rules did not hold. **Never conclude anything from a single pass, and
   never verify a deny rule with a destructive operation.** Retry until the answer repeats, and probe
-  with an `update` that changes only `updatedAt`: a refused update leaves the document exactly as it
+  with an `update` that changes only `updatedAt` (only `correction` on `changes`): a refused update leaves the document exactly as it
   was, a "successful" delete does not.
 
 - **Point the browser at `localhost`, never `127.0.0.1`.** Next refuses to serve dev chunks

@@ -28,7 +28,8 @@
  * different product: all four task statuses, all three priorities and none, a task that is overdue
  * and one that is due today, a task with no steps at all next to one nested three levels deep,
  * steps carrying their own due dates, start/stop sessions and hand-written notes, notes carrying a
- * duration, time attached to a specific step, and six months of history so the trend chart and the
+ * duration, time attached to a specific step, a task that waits for somebody, one whose deadline moved twice, a
+ * closed one with its dates and one without, and six months of history so the trend chart and the
  * month-over-month comparison have something to compare.
  *
  * Everything is generated RELATIVE TO TODAY, so the fixture does not go stale — but it does age:
@@ -46,6 +47,7 @@ import {
   getDocs,
   getFirestore,
   query,
+  setDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
@@ -135,6 +137,13 @@ const day = (daysFromToday) => dayKey(addDays(new Date(), daysFromToday));
 
 const now = new Date();
 const today = dayKey(now);
+/** The last working day on or before N days ago: nothing in this diary was decided on a Sunday. */
+const workday = (daysAgo) => {
+  let date = addDays(new Date(), -daysAgo);
+  while (date.getDay() === 0 || date.getDay() === 6) date = addDays(date, -1);
+  return dayKey(date);
+};
+
 const endOfMonth = dayKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
 /**
@@ -181,8 +190,10 @@ const TASKS = [
   {
     id: "contratto-fornitore-cartiera",
     title: "Revisione contratto cartiera",
-    description: "Fermo in attesa della bozza rivista dal legale: senza quella non si firma.",
+    description: "Senza la bozza rivista dal legale non si firma.",
     status: "blocked",
+    waitingFor: "l'ufficio legale",
+    waitingSince: workday(5),
     priority: "high",
     tags: ["fornitori", "legale"],
     dueDate: day(2),
@@ -206,6 +217,7 @@ const TASKS = [
     priority: "medium",
     tags: ["qualità", "certificazioni"],
     dueDate: day(11),
+    startedOn: workday(38),
     createdAt: created(40),
   },
   {
@@ -216,6 +228,8 @@ const TASKS = [
     priority: "medium",
     tags: ["cliente", "campionatura"],
     dueDate: day(-8),
+    startedOn: workday(45),
+    closedOn: workday(9),
     createdAt: created(46),
   },
   {
@@ -373,6 +387,36 @@ const stepsByTask = new Map();
 for (const step of stepDocuments) {
   stepsByTask.set(step.taskId, [...(stepsByTask.get(step.taskId) ?? []), step]);
 }
+
+// ── La storia ────────────────────────────────────────────────────────────────
+//
+// Nella forma che le regole accettano (`validNewChange`). L'inventario chiuso non ha né date né
+// voci: è un task finito prima che la storia cominciasse, e lo schermo deve reggerlo.
+
+const changes = [];
+const change = (taskId, field, from, to, dayOfChange, reason = null) => {
+  const [year, month, date] = dayOfChange.split("-").map(Number);
+  changes.push({
+    id: `change-${String(changes.length + 1).padStart(3, "0")}`,
+    taskId,
+    stepId: null,
+    field,
+    from,
+    to,
+    at: new Date(year, month - 1, date, 12, changes.length).toISOString(),
+    day: dayOfChange,
+    reason,
+    cause: null,
+    correction: false,
+    via: "hand",
+  });
+};
+change("contratto-fornitore-cartiera", "status", "in_progress", "blocked", workday(5));
+change("campionatura-verdi", "status", "todo", "in_progress", workday(45));
+change("campionatura-verdi", "status", "in_progress", "done", workday(9));
+change("certificazione-fsc", "status", "todo", "in_progress", workday(38));
+change("certificazione-fsc", "dueDate", day(3), day(7), workday(20), "l'ente ha spostato l'audit");
+change("certificazione-fsc", "dueDate", day(7), day(11), workday(6));
 
 // ── Il work log ──────────────────────────────────────────────────────────────
 //
@@ -551,8 +595,8 @@ const readAll = async (name) => {
 
 if (REPLACE) {
   console.log("\n  Cancello quello che c'è adesso:");
-  // Logs and steps before tasks: nothing is ever left hanging off a task that no longer exists.
-  for (const name of ["workLogs", "steps", "tasks"]) {
+  // Everything else before the tasks: nothing is ever left hanging off a task that no longer exists.
+  for (const name of ["changes", "workLogs", "steps", "tasks"]) {
     const existing = await readAll(name);
     if (name === "tasks") {
       for (const entry of existing) console.log(`    · ${entry.data().title}`);
@@ -585,15 +629,18 @@ const writeAll = async (name, records) => {
 };
 
 await writeAll("tasks", TASKS);
+// After the tasks: the rules look for the task a record is about.
+for (const { id, ...record } of changes) await setDoc(doc(db, "changes", id), { ...record, userId });
 await writeAll("steps", stepDocuments);
 await writeAll("workLogs", logs);
 
 // ── Verifica, rileggendo ─────────────────────────────────────────────────────
 
-const [tasksBack, stepsBack, logsBack] = await Promise.all([
+const [tasksBack, stepsBack, logsBack, changesBack] = await Promise.all([
   readAll("tasks"),
   readAll("steps"),
   readAll("workLogs"),
+  readAll("changes"),
 ]);
 
 const minutes = logsBack
@@ -609,6 +656,7 @@ console.log("\n  Scritto e riletto:");
 console.log(`    task      ${tasksBack.length}`);
 console.log(`    step      ${stepsBack.length}`);
 console.log(`    work log  ${logsBack.length}  su ${days} giornate`);
+console.log(`    storia    ${changesBack.length}`);
 console.log(`    ore       ${Math.round(minutes / 60)}h circa\n`);
 
 process.exit(0);

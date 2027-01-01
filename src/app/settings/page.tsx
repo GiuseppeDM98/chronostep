@@ -1,23 +1,91 @@
 /**
- * Impostazioni — how the app looks, and where each choice is kept.
+ * Impostazioni — how the app looks, how it counts the work, and where each choice is kept.
  *
- * The two choices are kept in different places and the page says which: light or dark belongs to
+ * How the app looks is kept in two places and the page says which: light or dark belongs to
  * the device, because it follows the light of the room; the theme belongs to the account, because
- * it is a taste. Nothing about the account is said before the account has answered.
+ * it is a taste. After how long to chase somebody is the account's too. Nothing about the account is said before the account has answered.
  */
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppShell from "../../components/AppShell";
 import ThemeToggle from "../../components/ThemeToggle";
 import Verdict from "../../components/Verdict";
 import WorldPicker, { useWorldChoice } from "../../components/WorldPicker";
-import { ErrorNote } from "../../components/controls";
+import { Button, ErrorNote, Field, TextInput } from "../../components/controls";
+import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { useAuth } from "../../hooks/useAuth";
 import { useSettings } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { DEFAULT_REMIND_AFTER_DAYS } from "../../lib/facts";
 import { readSettings } from "../../lib/verdicts";
 import { WORLD_META, whereWorldIsKept, type WorldKept } from "../../lib/worlds";
+
+/** «Lavoro»: after how many working days of waiting Oggi says to chase. */
+const WorkSettings = () => {
+  const { settings, isLoaded, loadError, save } = useSettings();
+  const saving = useAsyncAction();
+  const current = settings.remindAfterDays ?? DEFAULT_REMIND_AFTER_DAYS;
+  // Null until something is typed: what is shown then is what the account holds.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed ?? String(current);
+  const days = /^\d+$/.test(shown) ? Number(shown) : 0;
+  const canSaveDays = days >= 1 && days <= 30 && days !== current;
+  // While the account's own figure is not known, a figure saved here would be written over it unseen.
+  const isUnknown = !isLoaded || loadError !== null;
+
+  return (
+    <section data-cs="section" className="mt-10" aria-labelledby="lavoro">
+      <div className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2">
+        <h2 id="lavoro" className="cs-label text-ink-muted">
+          Lavoro
+        </h2>
+        <span className="cs-control text-tiny text-ink-muted">il tuo account</span>
+      </div>
+      <form
+        className="mt-4 flex flex-col gap-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!canSaveDays || isUnknown || saving.pending) return;
+          const saved = await saving.run(
+            () => save({ remindAfterDays: days }),
+            "Non sono riuscito a salvare.",
+          );
+          if (saved) setTyped(null);
+        }}
+      >
+        {saving.error ? <ErrorNote>{saving.error}</ErrorNote> : null}
+        <Field label="Sollecita dopo" hint="Da 1 a 30. Se la scadenza arriva prima, si sollecita da allora. Se hai scritto «Risentire il», solo da quella data.">
+          {(props) => (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="w-20">
+                <TextInput
+                  {...props}
+                  type="number"
+                  min={1}
+                  max={30}
+                  step={1}
+                  value={shown}
+                  disabled={isUnknown || saving.pending}
+                  onChange={(event) => setTyped(event.target.value)}
+                />
+              </div>
+              <span className="font-prose text-base text-ink">giorni lavorativi di attesa</span>
+              <Button
+                type="submit"
+                disabled={!canSaveDays || isUnknown}
+                pending={saving.pending}
+                pendingLabel="Salvo…"
+              >
+                Salva
+              </Button>
+            </div>
+          )}
+        </Field>
+      </form>
+    </section>
+  );
+};
 
 const SettingsPage = () => {
   const { user } = useAuth();
@@ -88,6 +156,8 @@ const SettingsPage = () => {
                 <WorldPicker choice={choice} labelledBy="tema" />
               </div>
             </section>
+
+            {canSave ? <WorkSettings /> : null}
           </>
         )}
       </main>

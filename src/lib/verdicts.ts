@@ -21,6 +21,7 @@
  */
 import { planTotals, type CapturePlan, type CaptureWriteResult } from "./aiCapture";
 import {
+  beforeDay,
   dueDateKey,
   formatDayKey,
   formatMinutes,
@@ -29,9 +30,11 @@ import {
   formatMonthKey,
   todayKey,
   type DayKey,
+  type DayPreposition,
 } from "./dates";
+import { DEFAULT_REMIND_AFTER_DAYS, isDueToChase, ofWhom, readHistory } from "./facts";
 import { buildDailyWorkLogTotals, buildTaskActivity } from "./insights";
-import type { Step, Task, WorkLog } from "./types";
+import type { Change, Step, Task, TaskStatus, WorkLog } from "./types";
 import { dueDayOf, readDue, workdaysBetween, type DueReading } from "./workdays";
 import type { WorldKept } from "./worlds";
 
@@ -71,6 +74,8 @@ export type NextDecision = {
   minutesSpent?: number;
   /** The due day, normalised. Undefined when there is none: `describeDue` takes two real days. */
   due?: DayKey;
+  /** Set on a row to chase, and drawn in the place of its due phrase: whom it waits for, how long. */
+  waiting?: Waiting;
   sentiment: Sentiment;
   href: string;
 };
@@ -108,6 +113,75 @@ const countRuns = (
   sentiment?: Sentiment,
 ): Run[] => [figure(String(value), sentiment), text(` ${value === 1 ? singular : plural}`)];
 
+// ─── Words shared by the screens ─────────────────────────────────────────────
+
+/** «dal 15», «all'8 gennaio», «il 3 febbraio 2027»: the numbers in the mono face, the rest prose. */
+const dayRuns = (
+  preposition: DayPreposition,
+  day: DayKey,
+  upTo: "day" | "month" | "year",
+): Run[] => {
+  const runs = [text(beforeDay(preposition, day)), figure(String(Number(day.slice(8, 10))))];
+  if (upTo !== "day") runs.push(text(` ${formatDayKey(day, { month: "long" })}`));
+  if (upTo === "year") runs.push(text(" "), figure(day.slice(0, 4)));
+  return runs;
+};
+
+/** The year is said only when it is not this one, or when two days are in different years. */
+const yearOrMonth = (days: DayKey[], today: DayKey): "month" | "year" =>
+  days.every((day) => day.slice(0, 4) === today.slice(0, 4)) ? "month" : "year";
+
+/** One record of the history, as a sentence. `labels` are the words of the status chips. */
+export const readChange = (
+  change: Change,
+  today: DayKey,
+  labels: Record<TaskStatus, string>,
+): Run[] => {
+  if (change.field === "status") {
+    const after = `«${labels[change.to as TaskStatus]}»`;
+    return change.cause === "created"
+      ? [text(`creato ${after}`)]
+      : [text(`da «${labels[change.from as TaskStatus]}» a ${after}`)];
+  }
+  if (change.field === "estimateMinutes") {
+    if (change.to === null) return [text("stima tolta")];
+    const after = figure(formatMinutes(Number(change.to)));
+    return change.from === null
+      ? [text("stima fissata a "), after]
+      : [text("stima da "), figure(formatMinutes(Number(change.from))), text(" a "), after];
+  }
+  if (change.to === null) return [text("scadenza tolta")];
+  const to = change.to as DayKey;
+  if (change.from === null) {
+    return [text("scadenza fissata "), ...dayRuns("al", to, yearOrMonth([to], today))];
+  }
+  const from = change.from as DayKey;
+  const upTo = yearOrMonth([from, to], today);
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return [
+    text("scadenza "),
+    ...dayRuns("dal", from, sameMonth ? "day" : upTo),
+    text(" "),
+    ...dayRuns("al", to, upTo),
+  ];
+};
+
+/** Whom something «In attesa» waits for, and for how long. Either half can be unknown. */
+export type Waiting = { for?: string; workdays?: number };
+
+export const waitingOf = (item: Task | Step, today: DayKey): Waiting => ({
+  for: item.waitingFor,
+  workdays: item.waitingSince ? workdaysBetween(item.waitingSince, today) : undefined,
+});
+
+/** «in attesa di Rossi da 4 giorni lavorativi». Not a word about the days on the day it began. */
+export const waitingRuns = (waiting: Waiting, sentiment?: Sentiment): Run[] => [
+  text(waiting.for ? `in attesa ${ofWhom(waiting.for)}` : "in attesa"),
+  ...(waiting.workdays
+    ? [text(" da "), ...countRuns(waiting.workdays, "giorno lavorativo", "giorni lavorativi", sentiment)]
+    : []),
+];
+
 const dayBefore = (dayKey: string) => {
   const [year, month, day] = dayKey.split("-").map(Number);
   const previous = new Date(Date.UTC(year, month - 1, day - 1));
@@ -141,6 +215,8 @@ export type TodayInput = {
   steps: Step[];
   workLogs: WorkLog[];
   now: Date;
+  /** Working days of waiting before something «In attesa» is to be chased. */
+  remindAfterDays?: number;
 };
 
 export type TodayReading = {
@@ -149,13 +225,16 @@ export type TodayReading = {
   overdueSteps: Step[];
   dueTodayTasks: Task[];
   dueTodaySteps: Step[];
+  /** What waits for somebody and is to be chased today. In none of the four lists above. */
+  toChaseTasks: Task[];
+  toChaseSteps: Step[];
   todayMinutes: number;
   yesterdayMinutes: number;
   averageMinutes: number;
 };
 
 export const readToday = (input: TodayInput): TodayReading => {
-  const { tasks, steps, workLogs, now } = input;
+  const { tasks, steps, workLogs, now, remindAfterDays = DEFAULT_REMIND_AFTER_DAYS } = input;
   const today = todayKey(now);
 
   const activeTasks = tasks.filter((task) => task.status !== "done");
@@ -169,10 +248,30 @@ export const readToday = (input: TodayInput): TodayReading => {
   };
   const isDueToday = (item: Task | Step) => dueDayOf(item.dueDate) === today;
 
-  const overdueTasks = activeTasks.filter(isOverdue);
-  const overdueSteps = activeSteps.filter(isOverdue);
-  const dueTodayTasks = activeTasks.filter(isDueToday);
-  const dueTodaySteps = activeSteps.filter(isDueToday);
+  // What waits for somebody else is not this person's lateness, whatever its date says: it comes
+  // back as a thing to chase, on the day that is for.
+  const isMine = (item: Task | Step) => item.status !== "blocked";
+  const overdueTasks = activeTasks.filter((task) => isMine(task) && isOverdue(task));
+  const overdueSteps = activeSteps.filter((step) => isMine(step) && isOverdue(step));
+  const dueTodayTasks = activeTasks.filter((task) => isMine(task) && isDueToday(task));
+  const dueTodaySteps = activeSteps.filter((step) => isMine(step) && isDueToday(step));
+
+  // Nobody is chased for a step of a task that is closed.
+  const closedTaskIds = new Set(tasks.filter((task) => task.status === "done").map((task) => task.id));
+  const waitingTasks = activeTasks.filter((task) => !isMine(task));
+  const waitingSteps = activeSteps.filter((step) => !isMine(step) && !closedTaskIds.has(step.taskId));
+  const isToChase = (item: Task | Step) => isDueToChase(item, today, remindAfterDays);
+  const toChaseTasks = waitingTasks.filter(isToChase);
+  const toChaseSteps = waitingSteps.filter(isToChase);
+  // Due or past due, but the person has said when to hear of it again. Not listed; said, so that
+  // «Oggi non scade niente.» never hides it.
+  const putOffUntil = [...waitingTasks, ...waitingSteps]
+    .filter((item) => {
+      const due = dueDayOf(item.dueDate);
+      return due !== undefined && due <= today && item.remindOn !== undefined && item.remindOn > today;
+    })
+    .map((item) => item.remindOn as DayKey)
+    .sort();
 
   const { logDurations } = buildTaskActivity(workLogs);
   const totalsByDay = buildDailyWorkLogTotals(workLogs, logDurations);
@@ -182,12 +281,15 @@ export const readToday = (input: TodayInput): TodayReading => {
 
   const overdueCount = overdueTasks.length + overdueSteps.length;
   const dueCount = dueTodayTasks.length + dueTodaySteps.length;
+  const chaseCount = toChaseTasks.length + toChaseSteps.length;
 
   const reading = {
     overdueTasks,
     overdueSteps,
     dueTodayTasks,
     dueTodaySteps,
+    toChaseTasks,
+    toChaseSteps,
     todayMinutes,
     yesterdayMinutes,
     averageMinutes,
@@ -242,6 +344,26 @@ export const readToday = (input: TodayInput): TodayReading => {
     detail.push(text(". "));
   }
 
+  if (chaseCount > 0) {
+    detail.push(text("Aspetti una risposta su "));
+    detail.push(...countRuns(chaseCount, "cosa da sollecitare", "cose da sollecitare", "warn"));
+    detail.push(text(". "));
+  }
+
+  if (putOffUntil.length > 0) {
+    const first = putOffUntil[0];
+    detail.push(...countRuns(putOffUntil.length, "cosa in attesa ha", "cose in attesa hanno"));
+    detail.push(
+      text(
+        putOffUntil.length === 1
+          ? " la scadenza arrivata o passata: la risenti "
+          : " la scadenza arrivata o passata: la prima la risenti ",
+      ),
+    );
+    detail.push(...dayRuns("il", first, yearOrMonth([first], today)));
+    detail.push(text(". "));
+  }
+
   // The day's own numbers, and whether today is normal for this person.
   if (todayMinutes > 0) {
     detail.push(text("Oggi hai registrato "));
@@ -269,6 +391,12 @@ export const readToday = (input: TodayInput): TodayReading => {
     headline =
       dueCount === 1 ? "Oggi scade una cosa." : `Oggi scadono ${dueCount} cose.`;
     sentiment = "warn";
+  } else if (chaseCount > 0) {
+    headline =
+      chaseCount === 1
+        ? "C'è una risposta da sollecitare."
+        : `Ci sono ${chaseCount} risposte da sollecitare.`;
+    sentiment = "warn";
   } else if (activeTasks.length === 0) {
     headline = "Non hai niente di aperto.";
     sentiment = "good";
@@ -294,9 +422,10 @@ export const readToday = (input: TodayInput): TodayReading => {
  * The work the user could pick up next, in the order the screen should offer it.
  *
  * Deliberately short and deliberately not "everything": a list of every open item is the thing the
- * verdict exists to replace. Overdue first, then what is due today, and nothing after that: the
- * oldest deadline on top, so that the thing the paragraph calls «la più vecchia» is always on the
- * list, whatever the limit cuts. On the same day a step comes before a task.
+ * verdict exists to replace. First what is late or due today, the oldest deadline on top, so that
+ * the thing the paragraph calls «la più vecchia» is always on the list, whatever the limit cuts; on
+ * the same day a step comes before a task. Then what is to be chased, steps first, with a ceiling
+ * of its own that `limit` does not touch: five late things must not hide the answer one waits for.
  */
 export type DecisionContext = {
   stepsById: Map<string, Step>;
@@ -306,6 +435,9 @@ export type DecisionContext = {
   minutesByStep: Map<string, number>;
 };
 
+/** How many rows to chase the list holds at most. */
+const CHASE_ROWS = 5;
+
 export const nextDecisions = (
   reading: TodayReading,
   context: DecisionContext,
@@ -313,24 +445,21 @@ export const nextDecisions = (
   limit = 5,
 ): NextDecision[] => {
   const { stepsById, tasksById, minutesByTask, minutesByStep } = context;
-  const decisions: NextDecision[] = [];
+  const today = todayKey(now);
+  const taskRow = (task: Task, sentiment: Sentiment): NextDecision => ({
+    id: `task-${task.id}`,
+    label: task.title,
+    tags: task.tags?.length ? task.tags : undefined,
+    minutesSpent: minutesByTask.get(task.id) ?? 0,
+    due: dueDayOf(task.dueDate),
+    sentiment,
+    href: `/tasks/${task.id}`,
+  });
 
-  const pushTask = (task: Task, sentiment: Sentiment) => {
-    decisions.push({
-      id: `task-${task.id}`,
-      label: task.title,
-      tags: task.tags?.length ? task.tags : undefined,
-      minutesSpent: minutesByTask.get(task.id) ?? 0,
-      due: dueDayOf(task.dueDate),
-      sentiment,
-      href: `/tasks/${task.id}`,
-    });
-  };
-
-  const pushStep = (step: Step, sentiment: Sentiment) => {
+  const stepRow = (step: Step, sentiment: Sentiment): NextDecision => {
     const parent = step.parentStepId ? stepsById.get(step.parentStepId) : undefined;
     const task = tasksById.get(step.taskId);
-    decisions.push({
+    return {
       id: `step-${step.id}`,
       label: step.title,
       context: [parent ? `sotto ${parent.title}` : undefined, task ? task.title : undefined]
@@ -340,17 +469,24 @@ export const nextDecisions = (
       due: dueDayOf(step.dueDate),
       sentiment,
       href: `/tasks/${step.taskId}`,
-    });
+    };
   };
 
-  reading.overdueSteps.forEach((step) => pushStep(step, "bad"));
-  reading.overdueTasks.forEach((task) => pushTask(task, "bad"));
-  reading.dueTodaySteps.forEach((step) => pushStep(step, "warn"));
-  reading.dueTodayTasks.forEach((task) => pushTask(task, "warn"));
+  const dated = [
+    ...reading.overdueSteps.map((step) => stepRow(step, "bad")),
+    ...reading.overdueTasks.map((task) => taskRow(task, "bad")),
+    ...reading.dueTodaySteps.map((step) => stepRow(step, "warn")),
+    ...reading.dueTodayTasks.map((task) => taskRow(task, "warn")),
+  ];
 
   // The sort is stable: inside one day the order above holds.
-  decisions.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
-  return decisions.slice(0, limit);
+  dated.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+
+  const toChase = [
+    ...reading.toChaseSteps.map((step) => ({ ...stepRow(step, "warn"), waiting: waitingOf(step, today) })),
+    ...reading.toChaseTasks.map((task) => ({ ...taskRow(task, "warn"), waiting: waitingOf(task, today) })),
+  ];
+  return [...dated.slice(0, limit), ...toChase.slice(0, CHASE_ROWS)];
 };
 
 /** How near a deadline must be, in working days, to lift a task above the others that can wait. */
@@ -370,7 +506,9 @@ export type RestingTask = {
  * What is due within a working week comes first, nearest deadline on top; the others follow, the
  * last touched first. A step's deadline counts for its task when it is that near and comes before
  * the task's own: nothing else on the screen would say that a step is due tomorrow. A late task
- * that did not fit in the decisions is not here: it is not one that can wait. Nor is a task the
+ * that did not fit in the decisions is not here: it is not one that can wait. One «In attesa» past
+ * its deadline is not here either: it is to be chased, or the paragraph says until when it was put
+ * off. Nor is a task the
  * decisions already show, even with a step due tomorrow: its own row is the one to open.
  *
  * `limit` cuts only what is not near: a deadline of this week is never dropped in silence.
@@ -421,7 +559,11 @@ export type TaskInput = {
   task: Task;
   steps: Step[];
   workLogs: WorkLog[];
+  /** The records of the task and of its steps, any order; others are ignored. */
+  changes?: Change[];
   now: Date;
+  /** Working days of waiting before something «In attesa» is to be chased. */
+  remindAfterDays?: number;
 };
 
 export type TaskReading = {
@@ -430,11 +572,16 @@ export type TaskReading = {
   doneSteps: number;
   minutesSpent: number;
   nextStep?: Step;
-  /** Where the due date stands; undefined when the task has none. */
+  /** Where the due date stands; undefined when the task has none, or is closed. */
   due?: DueReading;
 };
 
-/** Walks the step tree depth-first and returns the first step that is not done. */
+/**
+ * Walks the step tree depth-first and returns the first step somebody can pick up now.
+ *
+ * Not one «In attesa»: the next move there is somebody else's. Nor a parent left with nothing but
+ * waiting children, which is waiting too.
+ */
 const firstUnfinishedInTreeOrder = (steps: Step[]): Step | undefined => {
   const childrenOf = new Map<string, Step[]>();
   steps.forEach((step) => {
@@ -458,22 +605,59 @@ const firstUnfinishedInTreeOrder = (steps: Step[]): Step | undefined => {
       seen.add(step.id);
       const inside = walk(step.id);
       if (inside) return inside;
-      if (step.status !== "done") return step;
+      const isOpen = step.status !== "done" && step.status !== "blocked";
+      const hasOpenChild = (childrenOf.get(step.id) ?? []).some((child) => child.status !== "done");
+      if (isOpen && !hasOpenChild) return step;
     }
     return undefined;
   };
   return walk("");
 };
 
+/** A sentence that ends with the person's own words: «Rossi S.r.l.» brings its own full stop. */
+const withStop = (sentence: string) => (sentence.endsWith(".") ? sentence : `${sentence}.`);
+
+/** How often and how far the deadline moved. Empty when it never did. */
+const movesRuns = (moves: number, slip: number, isBackWhereItWas: boolean): Run[] => {
+  if (moves === 0) return [];
+  const opening = [text("La scadenza si è spostata "), ...countRuns(moves, "volta", "volte")];
+  if (slip === 0) return [...opening, text(moves > 1 && isBackWhereItWas ? " ed è tornata dov'era. " : ". ")];
+  return [
+    ...opening,
+    text(slip > 0 ? ", di " : ", anticipata di "),
+    ...countRuns(Math.abs(slip), "giorno lavorativo", "giorni lavorativi"),
+    text(moves > 1 ? " in tutto. " : ". "),
+  ];
+};
+
 export const readTask = (input: TaskInput): TaskReading => {
-  const { task, steps, workLogs, now } = input;
+  const {
+    task,
+    steps,
+    workLogs,
+    changes = [],
+    now,
+    remindAfterDays = DEFAULT_REMIND_AFTER_DAYS,
+  } = input;
+  const today = todayKey(now);
 
   const totalSteps = steps.length;
   const doneSteps = steps.filter((step) => step.status === "done").length;
   const { taskActivity } = buildTaskActivity(workLogs);
   const minutesSpent = taskActivity.get(task.id)?.totalMinutes ?? 0;
   const dueDay = dueDayOf(task.dueDate);
-  const due = dueDay ? readDue(dueDay, todayKey(now)) : undefined;
+  const isClosed = task.status === "done";
+  // Where a deadline stands today is a question about work still to do. A closed task has met it or
+  // missed it on the day it closed, and no day that passes can make it later.
+  const due = dueDay && !isClosed ? readDue(dueDay, today) : undefined;
+  const isWaiting = task.status === "blocked";
+  const isToChase = isDueToChase(task, today, remindAfterDays);
+  const waitedWorkdays = task.waitingSince ? workdaysBetween(task.waitingSince, today) : 0;
+  const history = readHistory(
+    task,
+    changes.filter((change) => change.taskId === task.id && !change.stepId),
+    today,
+  );
 
   // The next decision, in the order the tree actually reads.
   //
@@ -501,18 +685,21 @@ export const readTask = (input: TaskInput): TaskReading => {
   }
   detail.push(text(". "));
 
+  // A date gone by while somebody else has the next move is said, and not held against anybody.
+  const lateTone = isWaiting ? undefined : "bad";
+  const todayTone = isWaiting && !isToChase ? undefined : "warn";
   if (due?.kind === "late") {
     if (due.workdays === 0) {
       detail.push(text("La scadenza era "));
-      detail.push(emphasis(weekdayOf(dueDay), "bad"));
+      detail.push(emphasis(weekdayOf(dueDay), lateTone));
     } else {
       detail.push(text("La scadenza è passata da "));
-      detail.push(...countRuns(due.workdays, "giorno lavorativo", "giorni lavorativi", "bad"));
+      detail.push(...countRuns(due.workdays, "giorno lavorativo", "giorni lavorativi", lateTone));
     }
     detail.push(text(". "));
   } else if (due?.kind === "today") {
     detail.push(text("Scade "));
-    detail.push(emphasis("oggi", "warn"));
+    detail.push(emphasis("oggi", todayTone));
     detail.push(text(". "));
   } else if (due?.kind === "ahead") {
     if (due.workdays === 0) {
@@ -526,18 +713,54 @@ export const readTask = (input: TaskInput): TaskReading => {
     }
   }
 
+  if (isToChase && task.waitingFor) {
+    detail.push(text(`${withStop(`In attesa ${ofWhom(task.waitingFor)}`)} `));
+  }
+
+  // What is not known is left out: no start, no duration.
+  if (isClosed && task.closedOn) {
+    if (history.durationWorkdays && task.startedOn) {
+      const upTo = yearOrMonth([task.startedOn, task.closedOn], today);
+      detail.push(text("Iniziato "), ...dayRuns("il", task.startedOn, upTo));
+      detail.push(text(", chiuso "), ...dayRuns("il", task.closedOn, upTo), text(": "));
+      detail.push(...countRuns(history.durationWorkdays, "giorno lavorativo", "giorni lavorativi"));
+    } else {
+      detail.push(text("Chiuso "));
+      detail.push(...dayRuns("il", task.closedOn, yearOrMonth([task.closedOn], today)));
+    }
+    detail.push(text(". "));
+  }
+
+  detail.push(...movesRuns(history.moves, history.slipWorkdays, history.firstDue === dueDay));
+
+  // Not twice: to chase, the headline has already said how long.
+  if (history.waitingWorkdays >= 1 && !(isToChase && history.waitingWorkdays === waitedWorkdays)) {
+    detail.push(...countRuns(history.waitingWorkdays, "giorno lavorativo", "giorni lavorativi"));
+    detail.push(text(" in attesa. "));
+  }
+
   if (nextStep) {
     detail.push(text(`Il prossimo è ${nextStep.title}.`));
   }
 
   let headline: string;
   let sentiment: Sentiment;
-  if (task.status === "done") {
+  // A date is not the only sign of a start: work under way before the app kept dates has none.
+  const hasBegun =
+    Boolean(task.startedOn) ||
+    task.status !== "todo" ||
+    steps.some((step) => step.status !== "todo");
+  if (isClosed) {
     headline = "Chiuso.";
     sentiment = "good";
-  } else if (task.status === "blocked") {
-    headline = "Bloccato.";
-    sentiment = "bad";
+  } else if (isToChase) {
+    if (waitedWorkdays < 1) headline = "Da sollecitare.";
+    else if (waitedWorkdays === 1) headline = "Da sollecitare: aspetti da 1 giorno lavorativo.";
+    else headline = `Da sollecitare: aspetti da ${waitedWorkdays} giorni lavorativi.`;
+    sentiment = "warn";
+  } else if (isWaiting) {
+    headline = withStop(task.waitingFor ? `In attesa ${ofWhom(task.waitingFor)}` : "In attesa");
+    sentiment = "neutral";
   } else if (due?.kind === "late") {
     if (due.workdays === 0) headline = `Scaduto ${weekdayOf(dueDay)}.`;
     else if (due.workdays === 1) headline = "In ritardo di un giorno lavorativo.";
@@ -556,7 +779,7 @@ export const readTask = (input: TaskInput): TaskReading => {
     // The one-line reminder end of the granularity range: not a broken task, just a small one.
     headline = "È una voce singola.";
     sentiment = "neutral";
-  } else if (doneSteps === 0) {
+  } else if (!hasBegun) {
     headline = "Non è ancora partito.";
     sentiment = "neutral";
   } else {
@@ -758,6 +981,7 @@ export const readTaskList = (shown: Task[], all: Task[], now: Date): Verdict => 
   const open = shown.filter((task) => task.status !== "done");
   const today = todayKey(now);
   const overdue = open.filter((task) => {
+    if (task.status === "blocked") return false;
     const due = dueDayOf(task.dueDate);
     return due !== undefined && due < today;
   });
@@ -773,8 +997,8 @@ export const readTaskList = (shown: Task[], all: Task[], now: Date): Verdict => 
   detail.push(text(". "));
 
   if (blocked.length > 0) {
-    detail.push(figure(String(blocked.length), "bad"));
-    detail.push(text(blocked.length === 1 ? " è fermo. " : " sono fermi. "));
+    detail.push(figure(String(blocked.length)));
+    detail.push(text(blocked.length === 1 ? " è in attesa. " : " sono in attesa. "));
   }
   if (unscheduled.length > 0) {
     detail.push(figure(String(unscheduled.length)));

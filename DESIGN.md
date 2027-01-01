@@ -129,7 +129,7 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.none}"
   status-chip-blocked:
-    textColor: "{colors.bad}"
+    textColor: "{colors.ink-muted}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
   status-chip-todo:
@@ -596,8 +596,9 @@ faint fields for the rare moment a judgement needs a background.
 ### Secondary
 - **On-Track Green** — the judgement colour for a healthy reading: the verdict's full stop, a
   `figure` run inside the paragraph, the "Fatto" status chip.
-- **Wants-Attention Amber** — due today, in progress, the unsaved-changes confirmation band.
-- **Behind Red** — overdue, blocked, destructive actions, required-field asterisks, error notes.
+- **Wants-Attention Amber** — due today, in progress, what is to be chased, the unsaved-changes
+  confirmation band.
+- **Behind Red** — overdue, destructive actions, required-field asterisks, error notes.
 
 Each judgement hue has a **field** partner (`good-field`, `warn-field`, `bad-field`): a very faint
 tint used only as a background behind text already set in `ink`, and as the text-selection colour.
@@ -830,7 +831,7 @@ Parsec keeps Verdetto's borders, takes the verdict block's bottom rule away for 
 and before the dateline; in a marker's own colour round the marker.
 
 Iconography is drawn SVG on a 12px or 16px viewBox with `currentColor` strokes at 1.25–1.5px: the
-four status glyphs (empty square, half-filled, solid, crossed), the three mode icons, the settings
+four status glyphs (empty square, half-filled, solid, two bars), the three mode icons, the settings
 icon that stands in for its word below 640px, and the dialog close. Icons are geometric and
 stroke-based; nothing is filled for decoration, and no icon font or glyph character stands in for
 one.
@@ -854,12 +855,15 @@ one.
   a `bad` edge and label, quiet with no edge; hover fills the plate `sunken`, the danger one too.
 - **Pending:** every async button takes `pending`, which disables it, sets `aria-busy`, swaps in a
   spinning ring drawn from `currentColor`, and may swap the label ("Salvo…", "Un attimo…").
-  Disabled is 50% opacity with `cursor-not-allowed`.
+  Disabled is 50% opacity with `cursor-not-allowed`. One exception, the controls of «Storia», which
+  are no `Button`: they take `aria-disabled` instead, so that the focus stays (see «Storia»).
 
 ### Chips
 - **Status chip:** a drawn glyph plus an uppercase label in the label face at the world's label
   size and tracking (0.6875rem/+0.05em in Verdetto), tinted with the status colour. No background, no border, no pill. The glyph carries the status
   independently of colour, so it survives greyscale and colour blindness.
+  «In attesa» is neutral, `ink-muted` with two bars: waiting for somebody is not a failure. What
+  turns amber is the row on Oggi, when it is time to chase.
 - **Tag:** `#tag` in mono at 0.75rem, `ink-muted`, no container. Tags are the user's own vocabulary
   and are never restyled by meaning. Overflow renders as `+N` in the same style.
 
@@ -925,6 +929,33 @@ sentence beneath it says so; the secondary skips the questions, the quiet one go
 notes, which stay locked while questions are open — the answers are about that text — with a
 sentence under them saying so and what going back costs.
 
+### Row to Chase (Oggi)
+Under «Da qui si riparte», after everything late or due today, come the things that have waited
+long enough: the same row, with an amber marker and, where the others have their due phrase, the
+waiting phrase in amber: «in attesa dello studio legale da 4 giorni lavorativi». It is a sentence
+and not a readout, so it is prose with its figure in mono, and it may wrap, because it can hold a
+name the person typed. At most five are listed, outside the count of the late and due ones; when
+there are more, a line in `ink-muted` under the list says how many are left out, with a link to the
+tasks.
+
+### Step Row (task page)
+A ruled row: the mono number, the title with its description, then the status menu and the quiet
+controls. Under the title, in `ink-muted`, stand the due date in mono and, for a step «In attesa»,
+whom it waits for and since when, in prose, its figure muted too. The two share a line while they
+fit. Nothing here turns amber: chasing is said on Oggi.
+
+### Storia (task page)
+A section at the foot of the page, a ruled list of dated records, newest first; with no record there
+is no section. A row is the date in mono, `ink-muted`; the sentence in prose, `ink`; after a middle
+dot the step's title as typed; after a colon the reason, `ink-muted`; then a quiet underlined
+control, «Era un errore». A record is never edited: marked, it stays in its place, the
+whole row `ink-muted` with its figures, «(segnato come errore)» at its end and «Conta di nuovo» as
+its control. Below 640px the date and the control share the first line and the sentence takes the
+next. While a mark is being saved the controls take `aria-disabled`, never `disabled`, and a press
+does nothing: a disabled one would drop the focus, in a list made to be gone through. The one
+pressed also takes `aria-busy` and reads «Un attimo…». The read-only account sees the rows without
+the control.
+
 ### Navigation
 A header in two rows at every width. In Verdetto it is `panel` with a 1px bottom rule in `line`,
 87px in all; in Erg it is `ground` closed by a 4px `ink` slab, 90px in all; in Fucina it is
@@ -953,9 +984,13 @@ and «Scuro» beside the icons. In Parsec the box is a pill and each segment is 
 
 ### Settings Page and Theme Picker
 Verdict first, like every screen: the sentence names the theme and the mode in use, the paragraph
-says where each is kept. Two ruled sections follow, «Modalità» with the hint «questo dispositivo»
+says where each is kept. Three ruled sections follow, «Modalità» with the hint «questo dispositivo»
 and «Tema» with «il tuo account» — «questo dispositivo» for the read-only account, whose choice stays
-there.
+there — and «Lavoro», again «il tuo account», which that account does not see.
+
+«Lavoro» holds one field, «Sollecita dopo»: a 5rem number input, the words «giorni lavorativi di
+attesa» beside it in prose, and a secondary «Salva», disabled until the figure is a new one from 1
+to 30. Unlike a theme, it is saved only when asked.
 
 The picker is a radio group with one option per world, in two columns from 640px and one below. An
 option is a `panel` button holding two 2.75rem preview strips, light above dark, then the name in
@@ -996,6 +1031,14 @@ is said in an error note stuck to the top of the window, never taller than 40vh,
 page the person is by then: what it was about, the sentence of the failure with its reason when
 the database gave one, and «Ho capito». The note lives in memory: a reload takes it away too.
 
+In the forms of a task and of a step some fields are there only when they have something to say.
+«Chi o che cosa aspetti» and «Risentire il» follow the status «In attesa»; when editing, «Iniziato
+il» shows once the status is past «Da fare» or a start is stored, «Chiuso il» at «Fatto», and
+«Perché si sposta» under the deadline, in its own cell, while a stored deadline is being changed.
+They are fields of the form's own grid, with no box and no animation. A form that cannot be sent
+says why in an error note at its top, brought into view at every attempt, because «Salva» is at the
+foot of a form that can be longer than the window.
+
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label
 face; then the sentence at headline or display size in `ink`, capped at the world's measure (68ch
@@ -1024,7 +1067,7 @@ does not move under the pointer: the settings page uses it while a choice of the
 - **Do** draw zero rather than leaving a slot blank: an em dash (—) with an `sr-only` explanation is
   this system's mark for "nothing here".
 - **Do** pass `pending` to every button that fires an async write; it disables, announces
-  `aria-busy`, and shows a spinner.
+  `aria-busy`, and shows a spinner. The controls of «Storia» take `aria-disabled` instead.
 - **Do** pair every status colour with its drawn glyph, so status survives greyscale.
 - **Do** ship every world in light and dark: a colour token every world shares needs a value in each
   world's two blocks, and `npm run test:themes` fails when one of its list is missing.

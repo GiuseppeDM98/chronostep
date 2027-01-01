@@ -142,6 +142,27 @@ export const formatMonthKey = (monthKey: MonthKey, options?: DateStyleOptions): 
  */
 export const aOrAd = (word: string): string => (/^a/i.test(word) ? "ad" : "a");
 
+export type DayPreposition = "il" | "dal" | "al" | "del";
+
+const ELIDED: Record<DayPreposition, string> = {
+  il: "l'", dal: "dall'", al: "all'", del: "dell'",
+};
+
+/** Eight and eleven are the two days of the month whose name starts with a vowel. */
+const joined = (preposition: DayPreposition, dayOfMonth: number): string =>
+  dayOfMonth === 8 || dayOfMonth === 11 ? ELIDED[preposition] : `${preposition} `;
+
+/**
+ * The Italian word before a day, with the space or the apostrophe that joins it: «il » before the
+ * 7th, «l'» before the 8th, «dall'» before the 11th. For a caller that sets the number apart.
+ */
+export const beforeDay = (preposition: DayPreposition, day: DayKey): string =>
+  joined(preposition, Number(day.slice(8, 10)));
+
+/** The same word joined to a date already written out: «7 gennaio» → «dal 7 gennaio». */
+export const withArticle = (preposition: DayPreposition, date: string): string =>
+  `${joined(preposition, parseInt(date, 10))}${date}`;
+
 /** Minutes as a compact "2h 30m" / "45m" label. */
 export const formatMinutes = (totalMinutes: number): string => {
   const rounded = Math.max(0, Math.round(totalMinutes));
@@ -150,4 +171,16 @@ export const formatMinutes = (totalMinutes: number): string => {
   if (hours > 0 && minutes > 0) return `${hours}h ${minutes}m`;
   if (hours > 0) return `${hours}h`;
   return `${minutes}m`;
+};
+
+/**
+ * Hours typed by a person → whole minutes. Comma and point both work. It sets no limit and rounds
+ * to nothing but the minute: what is too little or too much is for the caller to say.
+ *
+ * @returns null for an empty field, undefined for what is not a number of hours, a sign included.
+ */
+export const parseHours = (typed: string): number | null | undefined => {
+  const value = typed.trim().replace(",", ".");
+  if (value === "") return null;
+  return /^(\d+\.?\d*|\.\d+)$/.test(value) ? Math.round(Number(value) * 60) : undefined;
 };
