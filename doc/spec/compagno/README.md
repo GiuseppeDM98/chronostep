@@ -186,7 +186,6 @@ column says how many findings were taken and how many choices the spec gained.
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
 | 04 Parsec | — | — | in production since 2026-12-31 (merge `68167b3`); the session saw the live sign-in wall in Parsec, light and dark (`doc/guide/temi.md`, «In production») | **Still to do**, the owner's: as the public demo account (whose choice stays on the device) or his own, choose each of the four worlds once, in both modes, then Verdetto again. When he says it is done this row leaves, and the guide says what he answered |
-| 05 timer removal | — | — | implemented 2027-01-01, not yet in production (CLAUDE.md, «Latest»; AGENTS.md, «Data model») | **Before** the merge, the owner's: in each browser he uses the app in, open the live site and, if the bar is there, press «Ferma e registra» or «Salva la sessione» and wait for it to go; no bar, nothing to do. The session in that browser is lost otherwise. Then «ok, unisci»; after the deploy the session checks that the published script no longer carries «Ferma e registra», and this row leaves |
 | [06 working days](./06-working-days.md) | M | Opus · medium | to do · re-read: 18 findings, 3 choices | — |
 | [07 dated facts](./07-facts.md) | L | Opus · medium | to do · re-read: 29 findings, 14 choices | **Before** the merge: the rules. After it: move one deadline on the live site and read «Storia» |
 | [08 worked days](./08-worked-days.md) | L | Opus · medium | to do · re-read: 24 findings, 7 choices | **Before** the merge: the rules. After it: mark a task on the live site and set the length of his day |
@@ -284,7 +283,6 @@ production since 2026-12-30; the owner looked at Erg and at Fucina behind the si
 site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 is in production since
 2026-12-31 and closes the themes; what is left of it, the owner's look behind the sign-in, is in «State» above. The specs of 02, 03 and 04
 were deleted in the commits that implemented them (`git log -- doc/spec/compagno/02-erg.md`,
-`git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`), and that
-of 05 in its own
-(`git log -- doc/spec/compagno/05-timer-removal.md`); the next step is
+`git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`), and that of 05, in production since 2027-01-01
+(merge `f93b400`; CLAUDE.md, «Latest»), in its own (`git log -- doc/spec/compagno/05-timer-removal.md`); the next step is
 `/implementa doc/spec/compagno/06-working-days.md`.

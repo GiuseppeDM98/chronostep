@@ -14,9 +14,8 @@ that have already caught someone. Keep it concise and actionable.
 ## Current status
 
 **Latest — 2027-01-01. The timer is gone: «Avvia», the bar above the pages and everything that
-existed only for them.** Implemented, not yet in production; the merge waits for the owner's step
-below. Verified against the emulators, light and dark: every route in Verdetto at 1440 and 390px,
-four screens in the other three worlds at 1440.
+existed only for them.** Verified against the emulators, light and dark: every route in Verdetto at
+1440 and 390px, four screens in the other three worlds at 1440.
 
 - **What was recorded with it still counts.** `start` and `stop` stay valid types for reading and
   `buildTaskActivity` still pairs them; nothing writes them any more, and an edit never sends the
@@ -26,9 +25,11 @@ four screens in the other three worlds at 1440.
   for this reason alone.
 - **A session left in a browser by the old build is lost** at the first load of the new one, which
   removes its key (`src/app/providers.tsx`).
-- **The owner's step, before the merge**: in each browser he uses the app in, open the live site and,
-  if the bar is there, press «Ferma e registra» or «Salva la sessione» and wait for it to go. After
-  the deploy: the published script no longer carries «Ferma e registra».
+- **In production since 2027-01-01** (merge `f93b400`; no rules to deploy), on the owner's «Ok,
+  unisci». On the live site the session saw, without signing in, that the served script no longer
+  carries «Ferma e registra», that it carries the new sentences, and that the old key planted in an
+  empty browser is gone once the page has mounted. The pages behind the sign-in are the owner's to
+  look at.
 - **Before this**: the four themes and the form dialogs, in production since 2026-12-31 and
   2026-12-30 (`doc/guide/temi.md`, «In production»; AGENTS.md, «Tooling traps», for the dialogs).
   Behind the sign-in the owner still has Parsec, the long words and the dialogs to look at, and his
