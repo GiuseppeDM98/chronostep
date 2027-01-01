@@ -376,8 +376,9 @@ for (const step of stepDocuments) {
 
 // ── Il work log ──────────────────────────────────────────────────────────────
 //
-// Una sessione è una coppia start/stop nello stesso giorno, come la scrive il timer: lo `start`
-// senza durata, lo `stop` con `durationMinutes`. `buildTaskActivity` conta la durata esplicita e
+// Una sessione è una coppia start/stop nello stesso giorno, come quella di chi segnava
+// «Inizio» a mano e poi fermava il vecchio timer: lo `start` senza durata, lo `stop` con
+// `durationMinutes`. `buildTaskActivity` conta la durata esplicita e
 // chiude comunque la sessione, quindi non si contano due volte.
 
 const logs = [];

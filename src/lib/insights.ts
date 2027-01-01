@@ -4,8 +4,10 @@
  * The one thing to understand before changing anything here: a work log carries its minutes in one
  * of two ways, and they must never both count.
  *
- *   - An explicit `durationMinutes`, written by the timer when a session is stopped.
- *   - A `start` log paired with a later `stop` log, written by hand.
+ *   - An explicit `durationMinutes`: a note that states its minutes, or a `stop` written by the
+ *     timer the app once had.
+ *   - A `start` log paired with a later `stop` log without a duration, as old entries have. Nothing
+ *     in the app writes either type any more; what is recorded still counts.
  *
  * Pairing is the delicate part, and three separate bugs lived in it: sessions were keyed by task
  * alone (so two steps of the same task overwrote each other), a `stop` carrying an explicit
@@ -84,6 +86,17 @@ const MAX_PAIRED_SESSION_MINUTES = 12 * 60;
 /** Sessions are per task AND per step: two steps of one task can be timed one after the other. */
 const sessionKey = (log: WorkLog) => `${log.taskId}::${log.stepId ?? ""}`;
 
+/**
+ * Whether an entry has minutes only through its pair, so that it must stay on its step.
+ *
+ * True of a `start` or a `stop` with no duration of its own: moved to another step, either one
+ * leaves its pair, and the minutes that pair had can go out of every total without a word. An entry
+ * that states its own duration can move, and so can a type that pairs with nothing. Asked by the
+ * dialog that edits an entry.
+ */
+export const isBoundToItsStep = (log: WorkLog): boolean =>
+  (log.type === "start" || log.type === "stop") && typeof log.durationMinutes !== "number";
+
 /** Tags, trimmed, non-empty and de-duplicated within a single log. */
 const normalizedTags = (log: WorkLog): string[] => {
   const seen = new Set<string>();
@@ -126,7 +139,7 @@ export const buildTaskActivity = (workLogs: WorkLog[]): TaskActivityResult => {
     }
 
     const key = sessionKey(log);
-    // A stop closes its session whatever else it does. The timer writes a stop that ALSO carries
+    // A stop closes its session whatever else it does. The old timer wrote a stop that ALSO carried
     // durationMinutes; if that stop did not close the session, a manual start would stay open and
     // pair with some later stop, billing the same stretch of time twice.
     const openedAtMs = openSessions.get(key);

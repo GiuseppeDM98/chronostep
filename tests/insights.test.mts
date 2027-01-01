@@ -15,6 +15,7 @@ import {
   buildMonthlyTrends,
   buildTaskActivity,
   groupWorkLogsByTag,
+  isBoundToItsStep,
 } from "../src/lib/insights.ts";
 import { instantMonthKey } from "../src/lib/dates.ts";
 import type { WorkLog } from "../src/lib/types.ts";
@@ -49,6 +50,22 @@ check("due step dello stesso task non si sovrascrivono a vicenda", () => {
   ];
   const { taskActivity } = buildTaskActivity(logs);
   assert.equal(taskActivity.get("task-1")?.totalMinutes, 90);
+});
+
+check("una voce che conta solo in coppia resta sul suo step, una con la sua durata può cambiarlo", () => {
+  const start = log({ type: "start", timestamp: "2026-08-27T08:00:00.000Z", stepId: "step-a" });
+  const stop = log({ type: "stop", timestamp: "2026-08-27T09:30:00.000Z", stepId: "step-a" });
+  const timed = log({ type: "stop", timestamp: "2026-08-27T11:00:00.000Z", stepId: "step-a", durationMinutes: 50 });
+  const note = log({ type: "note", timestamp: "2026-08-27T12:00:00.000Z", stepId: "step-a", durationMinutes: 20 });
+  const all = [start, stop, timed, note];
+  const totalOf = (logs: WorkLog[]) => buildTaskActivity(logs).taskActivity.get("task-1")?.totalMinutes;
+  assert.equal(totalOf(all), 160);
+  // L'elenco delle voci ferme è proprio quello di chi, spostato, cambia il totale.
+  for (const entry of all) {
+    const moved = totalOf(all.map((other) => (other === entry ? { ...other, stepId: "step-b" } : other)));
+    assert.equal(isBoundToItsStep(entry), moved !== 160, entry.type);
+  }
+  assert.equal(isBoundToItsStep(log({ type: "note", timestamp: "2026-08-27T13:00:00.000Z" })), false);
 });
 
 check("uno stop del timer chiude la sessione manuale rimasta aperta", () => {

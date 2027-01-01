@@ -115,40 +115,6 @@ for (const viewport of VIEWPORTS) {
       await page.waitForSelector("nav", { timeout: 20000 });
     }
 
-    // One capture with a live session, so the running-session bar is reviewable from evidence
-    // rather than from source. The session is STARTED THROUGH THE UI rather than forged in storage:
-    // Firebase Auth persists to IndexedDB here, not localStorage, so a hand-written timer entry
-    // carried no usable uid and was discarded on the next reconcile — and driving the real control
-    // is better evidence anyway.
-    if (viewport.name === "desktop" && theme === "light") {
-      await page.goto(`${BASE}/tasks/preventivo-rossi`, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector("main h1", { timeout: 30000 });
-      const start = page.getByRole("button", { name: /^Avvia/ }).first();
-      if (await start.count()) {
-        await start.click();
-        await page.waitForTimeout(500);
-        await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-        await page.addStyleTag({ content: NO_MOTION });
-        await page.waitForSelector("main h1", { timeout: 30000 });
-        await page.waitForTimeout(600);
-        await captureFullPage(
-          page,
-          viewport.width,
-          viewport.height,
-          join(OUT, `oggi-sessione-in-corso${SUFFIX}.png`),
-        );
-        captured.push(`oggi-sessione-in-corso${SUFFIX}.png`);
-        // Discard it: the other captures document the idle state.
-        await page.evaluate(() => {
-          try {
-            localStorage.removeItem("chronostep.timer.v1");
-          } catch {}
-        });
-        await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-        await page.waitForSelector("main h1", { timeout: 30000 });
-      }
-    }
-
     for (const route of ROUTES) {
       await page.goto(`${BASE}${route.path}`, { waitUntil: "domcontentloaded" });
       await page.addStyleTag({ content: NO_MOTION });

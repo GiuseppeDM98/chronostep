@@ -3,7 +3,7 @@
  *
  * This screen exists because of what sits on the other side of the button. A task written wrongly is
  * a nuisance; a work-log note carrying an invented duration is a lie in next month's report, and
- * `buildTaskActivity` counts it exactly like a session somebody actually timed. So nothing here is
+ * `buildTaskActivity` counts it exactly like any other duration. So nothing here is
  * read-only: every proposed row can be corrected in place or dropped, and everything arrives ticked
  * so the path with no questions asked stays two clicks — read the notes, write the plan.
  *

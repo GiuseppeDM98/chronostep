@@ -15,7 +15,6 @@ import {
   dueDateToInputValue,
   formatDayKey,
   formatDueDate,
-  formatElapsed,
   formatMinutes,
   instantDayKey,
   instantMonthKey,
@@ -125,12 +124,6 @@ check("formatMinutes", () => {
   assert.equal(formatMinutes(60), "1h");
   assert.equal(formatMinutes(150), "2h 30m");
   assert.equal(formatMinutes(-5), "0m");
-});
-
-check("formatElapsed", () => {
-  assert.equal(formatElapsed(0), "00:00:00");
-  assert.equal(formatElapsed(4358), "01:12:38");
-  assert.equal(formatElapsed(-10), "00:00:00");
 });
 
 const failed = results.filter((result) => !result.ok);

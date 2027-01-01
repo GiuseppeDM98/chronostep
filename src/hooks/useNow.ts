@@ -5,8 +5,7 @@
  * insisting it was yesterday — and every verdict computed from it was wrong until someone reloaded.
  * Anything that reasons about *now* reads it from here instead.
  *
- * The default cadence is a minute: nothing on these screens changes faster than that, and the live
- * seconds readout has its own ticker inside the timer context.
+ * The default cadence is a minute: nothing on these screens changes faster than that.
  */
 "use client";
 

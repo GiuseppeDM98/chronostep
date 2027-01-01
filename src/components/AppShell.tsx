@@ -1,24 +1,18 @@
 /**
- * The application chrome: the auth wall, the navigation, and the running session.
- *
- * The running-session bar lives here rather than on the task page for a reason that used to be a
- * bug: a session could only be stopped from the detail page of the task it belonged to, so deleting
- * that task stranded a timer that could never be stopped and blocked every future one. A bar that
- * is always on screen, and that offers to discard a session whose task no longer exists, is what
- * keeps that state from being a dead end.
+ * The application chrome: the auth wall, the navigation, the band of the read-only account and the
+ * notes of saves that failed. What it holds is true of the whole application, not of the page that
+ * happens to be open.
  */
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { formatElapsed, formatInstantDate, formatInstantTime } from "../lib/dates";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DEMO_EMAIL, READ_ONLY_MESSAGE } from "../lib/demoAccount";
 import { lostSaves, lostSavesOf } from "../lib/lostSaves";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { useAuth } from "../hooks/useAuth";
 import { useTaskStore } from "../hooks/useTaskStore";
-import { useTimer } from "../hooks/useTimer";
 import { Button, ErrorNote, Field, TextInput } from "./controls";
 import ThemeToggle from "./ThemeToggle";
 import WorldOrnament from "./WorldOrnament";
@@ -32,17 +26,7 @@ const NAV_LINKS = [
   { href: "/insights", label: "Insights" },
 ];
 
-// ─── Sessione in corso ───────────────────────────────────────────────────────
-
-/** After this long on «Salvo…» the bar says why it may be taking so long. */
-const SLOW_SAVE_MS = 20_000;
-
-/**
- * The session whose task has already been looked for once more. Kept outside the bar, which is
- * mounted again with every page: inside it, a session waiting to be discarded cost one full read
- * of the archive at every page. Keyed by the session's start, which no two accounts share.
- */
-const lookedAgain: { startedAt: string | null } = { startedAt: null };
+// ─── Salvataggi perduti ──────────────────────────────────────────────────────
 
 /**
  * Saves that failed after their dialog was gone: see `lostSaves`. It sticks to the top of the
@@ -63,282 +47,6 @@ const LostSaveNotes = ({ uid }: { uid: string }) => {
             {note.text} La sua finestra era già chiusa: controlla che cosa è stato scritto.
           </ErrorNote>
         ))}
-      </div>
-    </div>
-  );
-};
-
-const RunningSessionBar = () => {
-  const {
-    timerState,
-    elapsedSeconds,
-    previewStop,
-    clearTimer,
-    isSession,
-    stopping,
-    stoppingSince,
-    retryStop,
-    claimRetry,
-    stopError,
-    beginStop,
-    endStop,
-  } = useTimer();
-  const { tasks, isHydrated, loadError, refresh, createWorkLog, hasSessionLog } = useTaskStore();
-  const [lookedAgainFor, setLookedAgainFor] = useState(lookedAgain.startedAt);
-  const [slow, setSlow] = useState(false);
-
-  const startedAt = timerState.status === "running" ? timerState.startedAt : null;
-  const taskId = timerState.status === "running" ? timerState.taskId : null;
-  const task = taskId ? tasks.find((candidate) => candidate.id === taskId) : undefined;
-  const archiveIsRead = isHydrated && !loadError;
-  const missing = startedAt !== null && archiveIsRead && !task;
-  // Both come from the timer, not from here: see `stopping` in useTimer.
-  const saving = startedAt !== null && stopping === startedAt;
-  const failure = stopError && stopError.startedAt === startedAt ? stopError : null;
-
-  // A task made in another tab is not in this tab's archive until it is read again, and a session
-  // on it would be offered for discarding: so the archive is read once more before saying so.
-  useEffect(() => {
-    if (!missing || lookedAgainFor === startedAt) return;
-    let active = true;
-    void refresh().finally(() => {
-      lookedAgain.startedAt = startedAt;
-      if (active) setLookedAgainFor(startedAt);
-    });
-    return () => {
-      active = false;
-    };
-  }, [lookedAgainFor, missing, refresh, startedAt]);
-
-  // With no connection the write neither fails nor ends: it waits, and so did the bar, in silence.
-  // Counted from when the save began, which the timer knows: counted from here it started again
-  // at every page.
-  useEffect(() => {
-    if (!saving || stoppingSince === null) {
-      setSlow(false);
-      return;
-    }
-    const left = SLOW_SAVE_MS - (Date.now() - stoppingSince);
-    if (left <= 0) {
-      setSlow(true);
-      return;
-    }
-    setSlow(false);
-    const timer = window.setTimeout(() => setSlow(true), left);
-    return () => window.clearTimeout(timer);
-  }, [saving, stoppingSince]);
-
-  // A session found stopped when the app was opened is saved again without being asked, once,
-  // as soon as its task is known. `handleStop` is declared below and reads the latest render.
-  const stopRef = useRef<() => Promise<void>>(async () => undefined);
-  const canRetry = startedAt !== null && retryStop === startedAt && Boolean(task) && !saving;
-  useEffect(() => {
-    if (!canRetry || startedAt === null) return;
-    claimRetry(startedAt);
-    void stopRef.current();
-  }, [canRetry, claimRetry, startedAt]);
-
-  if (timerState.status !== "running") return null;
-
-  // What the bar may offer follows from what it knows about the session's task, and it knows it
-  // only from an archive that has been read. It used to ask `tasks.length > 0 && !task`: with the
-  // archive still loading, or its read failed, the stop was offered and saved the session without
-  // the task's tags; and when the deleted task had been the only one, the session could be
-  // neither saved (the rules refuse a log on a task that is gone) nor discarded.
-  const taskIsGone = missing && lookedAgainFor === timerState.startedAt;
-  const waiting = !task && !taskIsGone;
-  // Stopped and not yet saved: the clock stands at the instant of the stop, and the button saves
-  // those minutes however late it is pressed.
-  const stopped = Boolean(timerState.stoppedAt);
-
-  const handleStop = async () => {
-    if (!task) return;
-    // A second save of the same session: a stop pressed before, whose save failed or was never
-    // confirmed.
-    const stoppedBefore = Boolean(timerState.stoppedAt);
-    const preview = previewStop();
-    if (preview.ok === false) {
-      // The clock went backwards: there is nothing to save, only to discard.
-      endStop(timerState.startedAt, preview.error, { discard: true });
-      return;
-    }
-    const session = preview.value;
-    // Write first, clear second. The reverse order is what used to lose a session whenever the
-    // write failed: the state and localStorage were already gone by the time the error arrived.
-    // Only this session is cleared, and its save is kept in the timer, not here: this bar is
-    // mounted again with every page, and the save may end after the page it began on is gone.
-    beginStop({ startedAt: session.startedAt, stoppedAt: session.stoppedAt });
-    let error: string | null = null;
-    let alreadySaved = false;
-    try {
-      // Before a second save the server is asked whether the first one arrived and only its
-      // confirmation was lost: written again, the log would go back to what it was then, over a
-      // message added to it since. Asked after `beginStop`, so a double click cannot pass; and
-      // when the server cannot be asked nothing is written — the session stays stopped.
-      if (stoppedBefore) {
-        alreadySaved = await hasSessionLog(session.startedAt).catch(() => {
-          throw new Error(
-            "Non sono riuscito a controllare se la sessione era già salvata. Resta fermata all'ora dello stop: riprova.",
-          );
-        });
-        // Discarded, or ended some other way, while the server was being asked: there is no
-        // session left to save, and writing now would log minutes that were thrown away.
-        if (!isSession(session.startedAt)) {
-          endStop(session.startedAt, null);
-          return;
-        }
-      }
-      if (!alreadySaved) {
-        await createWorkLog(
-          {
-            taskId: session.taskId,
-            stepId: session.stepId,
-            tags: task.tags ?? [],
-            type: "stop",
-            timestamp: session.stoppedAt,
-            durationMinutes: session.durationMinutes,
-          },
-          { startedAt: session.startedAt },
-        );
-      }
-    } catch (caught) {
-      const refused = (caught as { code?: string } | null)?.code === "permission-denied";
-      error = refused
-        ? "Il salvataggio è stato rifiutato: forse il task non esiste più. Riprova fra un momento."
-        : caught instanceof Error && caught.message
-        ? caught.message
-        : "Non sono riuscito a salvare la sessione. Resta fermata all'ora dello stop: riprova.";
-      // Read again after any failure. The one it is for is a refusal by the rules, which refuse
-      // a log on a task that is gone — and this tab may not know it is: deleted from another
-      // device, it is still in this archive. Reading again is what lets the bar offer to
-      // discard the session instead of a save that can only fail.
-      void refresh();
-    }
-    // Nothing was written, so nothing re-read the archive: without this the bar would go and
-    // the minutes, saved by another tab, would not be on any page until the next read.
-    if (alreadySaved) void refresh();
-    if (!error) clearTimer({ startedAt: session.startedAt });
-    endStop(session.startedAt, error);
-  };
-  stopRef.current = handleStop;
-
-  const discard = (
-    <button
-      type="button"
-      data-cs="compact"
-      onClick={() => clearTimer({ startedAt: timerState.startedAt })}
-      className="min-h-[2.25rem] border border-current px-3 py-1.5 cs-control text-tiny font-medium"
-    >
-      Scarta sessione
-    </button>
-  );
-
-  return (
-    // On an inverted ground the focus colour of most looks is too close to it to be seen.
-    <div className="bg-inverse-ground text-inverse-ink [--focus:var(--inverse-ink)]">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
-        <span className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            // The dot pulses for a live session only: a stopped one is not being worked in.
-            className={`h-2 w-2 shrink-0 rounded-full bg-good ${stopped ? "opacity-50" : "animate-pulse"}`}
-          />
-          <span data-numeric className="font-mono text-lead font-medium tabular-nums">
-            {formatElapsed(elapsedSeconds)}
-          </span>
-        </span>
-
-        {/*
-          `basis-40`: with a base of nothing the title took the 3 to 30px that the clock and the
-          button left it on a phone, one letter to a line. With it the button goes to the next
-          line, and the title too in a window narrower than about 346px.
-        */}
-        <span className="min-w-0 flex-1 basis-40 font-prose text-base">
-          {taskIsGone ? (
-            <span>Il task di questa sessione non esiste più.</span>
-          ) : (
-            <Link
-              href={`/tasks/${timerState.taskId}`}
-              // A link is `ink` by default, which is this bar's own ground: it takes the bar's text colour.
-              className="text-inherit underline decoration-1"
-            >
-              {timerState.taskTitle}
-              {timerState.stepTitle ? (
-                <span className="opacity-80"> · {timerState.stepTitle}</span>
-              ) : null}
-            </Link>
-          )}
-        </span>
-
-        {/* `ml-auto`: on a line of its own the action stays at the right edge, where it is on a wide window. */}
-        <span className="ml-auto flex items-center gap-2">
-          {taskIsGone ? (
-            discard
-          ) : (
-            <>
-              <button
-                type="button"
-                data-cs="compact"
-                onClick={handleStop}
-                disabled={saving || waiting}
-                aria-busy={saving || undefined}
-                className="min-h-[2.25rem] bg-inverse-ink px-4 py-1.5 cs-control text-tiny font-medium text-inverse-ground transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? "Salvo…" : stopped ? "Salva la sessione" : "Ferma e registra"}
-              </button>
-              {/* A save that failed, or that has been waiting long, needs a way out that is not
-                  saving: the clock sentence says to discard, and a save the rules keep refusing,
-                  or one that waits for a connection that does not come back, would otherwise
-                  hold the session — and every new one — for good. Never beside a stop that has
-                  not been tried. */}
-              {(failure && !saving) || (saving && slow) ? discard : null}
-            </>
-          )}
-        </span>
-
-        {waiting && !saving ? (
-          <p className="w-full font-prose text-small">
-            {loadError ? (
-              <>
-                Non sono riuscito a leggere i tuoi task, quindi non posso registrare la sessione:{" "}
-                {stopped ? "resta fermata all'ora dello stop." : "il tempo continua a scorrere."}{" "}
-                <button type="button" onClick={() => void refresh()} className="underline">
-                  Riprova
-                </button>
-              </>
-            ) : missing ? (
-              "Controllo se il task di questa sessione esiste ancora."
-            ) : (
-              `Leggo i dati: la sessione si può ${stopped ? "salvare" : "fermare"} fra un momento.`
-            )}
-          </p>
-        ) : null}
-
-        {saving && slow ? (
-          <p role="status" className="w-full font-prose text-small">
-            Il salvataggio non è ancora confermato: forse manca la connessione. Non chiudere né
-            ricaricare la scheda. Se scarti la sessione adesso, il salvataggio già partito può
-            arrivare lo stesso: in quel caso la voce compare nel work log del task, e si elimina
-            da lì.
-          </p>
-        ) : null}
-
-        {/* Stopped, and nothing else on the bar says why: another tab stopped it, or this one
-            did and the page was left. The day too, because it may be days old. */}
-        {timerState.stoppedAt && !saving && !waiting && !failure && !taskIsGone ? (
-          <p className="w-full font-prose text-small">
-            Fermata il {formatInstantDate(timerState.stoppedAt, { day: "numeric", month: "long" })}{" "}
-            alle {formatInstantTime(timerState.stoppedAt)}: il salvataggio non è confermato.
-          </p>
-        ) : null}
-
-        {/* Not beside «non esiste più», nor while the bar is finding that out: those sentences
-            are the explanation of the refusal. */}
-        {failure && !taskIsGone && !(waiting && missing) ? (
-          <p role="alert" className="w-full font-prose text-small">
-            {failure.message}
-          </p>
-        ) : null}
       </div>
     </div>
   );
@@ -458,8 +166,8 @@ const AuthWall = () => {
 /**
  * The band that says this account may only look.
  *
- * In the chrome rather than on a page, for the same reason the running-session bar is: it is true
- * of the whole application, not of whatever screen happens to be open. It is set in `warn` — the
+ * In the chrome rather than on a page, because it is true of the whole application, not of
+ * whatever screen happens to be open. It is set in `warn` — the
  * colour for "this wants your attention" — because it is not an error and nothing is behind; it is
  * a condition the visitor should know about before they try to change something.
  */
@@ -588,7 +296,6 @@ const AppShell = ({ children }: { children: ReactNode }) => {
       </header>
 
       <ReadOnlyBand />
-      <RunningSessionBar />
       <LostSaveNotes uid={user.uid} />
 
       <div className="flex-1">{children}</div>

@@ -8,7 +8,7 @@
  * several others check that the engine refuses to judge when the data cannot support a judgement.
  */
 import assert from "node:assert/strict";
-import { nextDecisions, readInsights, readSettings, readTask, readTaskList, readToday } from "../src/lib/verdicts.ts";
+import { nextDecisions, readInsights, readSettings, readSlice, readTask, readTaskList, readToday } from "../src/lib/verdicts.ts";
 import type { Step, Task, WorkLog } from "../src/lib/types.ts";
 
 const NOW = new Date(2026, 7, 27, 11, 0, 0); // giovedì 27 agosto 2026, ora locale
@@ -61,7 +61,7 @@ const proseOf = (runs: Array<{ text: string }>) => runs.map((run) => run.text).j
 
 // ── Il verdetto deve saper dare cattive notizie ──────────────────────────────
 
-check("il ritardo batte lo slancio: timer acceso ma tre cose scadute", () => {
+check("il ritardo batte lo slancio: ore registrate oggi ma tre cose scadute", () => {
   const reading = readToday({
     tasks: [
       task({ dueDate: "2026-08-20" }),
@@ -69,14 +69,68 @@ check("il ritardo batte lo slancio: timer acceso ma tre cose scadute", () => {
       task({ dueDate: "2026-09-30" }),
     ],
     steps: [step({ dueDate: "2026-08-25" })],
-    workLogs: [],
-    running: { taskTitle: "Preventivo", elapsedMinutes: 72 },
+    workLogs: [workLog({ timestamp: new Date(2026, 7, 27, 9, 30).toISOString(), durationMinutes: 72 })],
     now: NOW,
   });
+  assert.equal(reading.todayMinutes, 72);
   assert.equal(reading.verdict.sentiment, "bad");
-  assert.match(reading.verdict.headline, /ritardo su 3 cose/);
-  // La sessione in corso viene comunque nominata, ma non è il titolo.
-  assert.match(proseOf(reading.verdict.detail), /Stai lavorando da 1h 12m/);
+  assert.equal(reading.verdict.headline, "Sei in ritardo su 3 cose.");
+});
+
+// The timer is gone. A caller that still handed over a running session must be told what the data
+// says: the cast is how this suite asks for a field the type no longer has.
+check("Oggi non dice mai che stai lavorando, nemmeno se qualcuno glielo passa", () => {
+  const read = (dueDate: string) =>
+    readToday({
+      tasks: [task({ dueDate })],
+      steps: [],
+      workLogs: [],
+      running: { taskTitle: "X", elapsedMinutes: 72 },
+      now: NOW,
+    } as Parameters<typeof readToday>[0]).verdict;
+  assert.equal(read("2026-08-27").headline, "Oggi scade una cosa.");
+  assert.equal(read("2026-09-15").headline, "Oggi non scade niente.");
+  for (const verdict of [read("2026-08-27"), read("2026-09-15")]) {
+    assert.doesNotMatch(proseOf(verdict.detail), /Stai lavorando/);
+  }
+});
+
+check("il dettaglio di un task non parla di una sessione aperta: vale la regola che viene dopo", () => {
+  const read = (statuses: Array<Step["status"]>) =>
+    readTask({
+      task: task(),
+      steps: statuses.map((status, index) => step({ status, order: index + 1 })),
+      workLogs: [],
+      running: { elapsedMinutes: 72 },
+      now: NOW,
+    } as Parameters<typeof readTask>[0]).verdict;
+  const expected: Array<[Array<Step["status"]>, string]> = [
+    [["done", "done"], "Tutti gli step sono chiusi."],
+    [[], "È una voce singola."],
+    [["todo", "todo"], "Non è ancora partito."],
+    [["done", "todo"], "In corso."],
+  ];
+  for (const [statuses, headline] of expected) {
+    const verdict = read(statuses);
+    assert.equal(verdict.headline, headline);
+    assert.doesNotMatch(proseOf(verdict.detail), /sessione aperta/);
+  }
+});
+
+check("dove mancano le ore si chiede di annotare, non di avviare qualcosa", () => {
+  // Only Cattura records minutes, and not for every account: the first screen must not promise it.
+  assert.match(
+    proseOf(readToday({ tasks: [], steps: [], workLogs: [], now: NOW }).verdict.detail),
+    /Gli step e le note si aggiungono dopo, quando servono\.$/,
+  );
+  assert.equal(
+    proseOf(readInsights({ workLogs: [], now: NOW }).verdict.detail),
+    "Serve qualche ora registrata prima che un confronto fra mesi voglia dire qualcosa. Annota su un task che cosa hai fatto.",
+  );
+  assert.equal(
+    proseOf(readSlice([], [], "a giugno").detail),
+    "Nessun log a giugno. Cambia il filtro, oppure annota che cosa hai fatto.",
+  );
 });
 
 check("con una sola cosa scaduta la frase resta al singolare", () => {
@@ -88,31 +142,6 @@ check("con una sola cosa scaduta la frase resta al singolare", () => {
   });
   assert.equal(reading.verdict.headline, "Sei in ritardo su una cosa.");
   assert.match(proseOf(reading.verdict.detail), /la più vecchia da 1 giorno/);
-});
-
-check("una sessione appena avviata non stampa «0m»", () => {
-  const reading = readToday({
-    tasks: [task({ dueDate: "2026-09-15" })],
-    steps: [],
-    workLogs: [],
-    running: { taskTitle: "Preventivo", elapsedMinutes: 0 },
-    now: NOW,
-  });
-  const prose = proseOf(reading.verdict.detail);
-  assert.match(prose, /Stai lavorando da poco su Preventivo/);
-  assert.doesNotMatch(prose, /0m/);
-});
-
-check("senza ritardi, un timer acceso porta il verdetto positivo", () => {
-  const reading = readToday({
-    tasks: [task({ dueDate: "2026-09-15" })],
-    steps: [],
-    workLogs: [],
-    running: { taskTitle: "Preventivo", stepTitle: "Costi", elapsedMinutes: 72 },
-    now: NOW,
-  });
-  assert.equal(reading.verdict.headline, "Sei già in pista.");
-  assert.equal(reading.verdict.sentiment, "good");
 });
 
 check("scadenze di oggi senza ritardi danno attenzione, non allarme", () => {
