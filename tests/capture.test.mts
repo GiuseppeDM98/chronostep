@@ -1329,6 +1329,8 @@ check("una voce scritta a mano nasce nota, e correggerne una vecchia non tocca i
   // For the same reason an entry that counts only in its pair keeps its step, in the write too.
   assert.ok(argument("updateWorkLog(logId, {").includes("...(isLogStepFixed ? {} : { stepId: logForm.stepId || null }),"));
   assert.ok(page.includes("disabled={isLogStepFixed}"));
+  // Which entries those are is one answer, asked of the entry the dialog is open on.
+  assert.ok(page.includes("const isLogStepFixed = taskLogs.some((log) => log.id === logDialog?.logId && isBoundToItsStep(log));"));
   assert.match(argument("createWorkLog({"), /^\s*type: "note",$/m);
   assert.ok(!page.includes("logForm.type"));
 });
