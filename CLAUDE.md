@@ -25,11 +25,8 @@ and a Monday, in the four worlds, light and dark.
   longer. In **Insights** the two breakdowns that look at the whole history say so beside their
   heading.
 - **In production since 2027-01-01** (merge `930bb86`; no rules to deploy), on the owner's «ok fino
-  a main». On the live site the session saw, without signing in, that the scripts served carry the
-  new sentences and no longer «Il resto, senza fretta». The pages behind the sign-in are the
-  owner's.
-- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). What
-  was recorded with it still counts (AGENTS.md, «Data model»). Until
+  a main». Seen on the live site without signing in.
+- **Before this**: the work timer is gone, in production since 2027-01-01 (merge `f93b400`). Until
   `doc/spec/compagno/08-worked-days.md` no manual control records minutes, only Cattura does, so
   Insights can say that a month does not keep pace for this reason alone.
 - **The owner's, behind the sign-in on the live site**: Oggi and Insights as they are now, the pages
