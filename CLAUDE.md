@@ -21,7 +21,7 @@ of an empty account (`isArchiveUnread`). Verified on the emulators, in the four 
 - How it works, and its limits: [doc/guide/cattura.md](./doc/guide/cattura.md), «One flow, two screens».
 - **Three real calls, on invented lines**: «questo è finito» proposes «Fatto» for the open task from its page, and asks which one from Oggi;
   something new stays a new task. 2,2 to 2,7 seconds.
-- **Not in production yet**: it goes there when the owner says «ok, unisci»; no rules change. Then, on the live site: ⌘K on Oggi, find a task, open it.
+- **In production since 2027-01-02** (merge `96ac4c5`), no rules change. To do, the owner's, signed in on the live site: ⌘K on Oggi, find a task, open it.
 - **The owner's from before, on the live site**: «State» in `doc/spec/compagno/README.md`; Oggi and
   Insights with the working days, the pages without the timer, the long words, the form dialogs, one true sentence told to Cattura.
 - **Next**: `/implementa doc/spec/compagno/11-capture-inputs.md`; nine specs left in that series.
