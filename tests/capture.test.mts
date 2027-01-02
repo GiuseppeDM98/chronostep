@@ -12,7 +12,7 @@
  * resolver that got that wrong would produce steps that sort by title instead of by position.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { emptyLedger, settleRead } from "../src/lib/readLedger.ts";
 import { sameFields } from "../src/lib/formState.ts";
 import { createLostSaves, describeFailure, describeLostSave, lostSaveLabel, lostSavesOf } from "../src/lib/lostSaves.ts";
@@ -78,7 +78,7 @@ import {
 } from "../src/lib/aiPrompt.ts";
 import { DeadlineError, describeRejection, readPlanReply, withDeadline } from "../src/lib/aiReply.ts";
 import { instantDayKey } from "../src/lib/dates.ts";
-import { readCapture } from "../src/lib/verdicts.ts";
+import { ARCHIVE_UNREAD, readCapture } from "../src/lib/verdicts.ts";
 import { stepsInTreeOrder } from "../src/lib/stepTree.ts";
 import type { Step, Task } from "../src/lib/types.ts";
 import type { Worked } from "../src/lib/worked.ts";
@@ -682,8 +682,19 @@ check("una nota di un giorno che non è arrivato tiene fermo il bottone", () => 
   for (const day of ["2026-08-27", "2026-08-26", undefined]) assert.equal(futureLogCount(dated(day), "2026-08-27"), 0, day);
   // Unticked, it is not going to be written.
   assert.equal(futureLogCount(selectedPlan(dated("2026-08-28"), new Set([logKey(0)])), "2026-08-27"), 0);
-  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| unwritable > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+  // Both screens ask `canWrite`, which names every reason; and the write asks again by itself.
+  const parts = readFileSync(new URL("../src/components/CaptureParts.tsx", import.meta.url), "utf8");
+  const asks = parts.slice(parts.indexOf("export const canWrite"), parts.indexOf("export const WhatHolds"));
+  for (const count of ["blankTitles", "unwritableCount", "futureLogCount", "unreadableDateCount", "impossibleDurationCount"])
+    assert.ok(asks.includes(`flow.${count} === 0`), count);
+  assert.ok(asks.includes("!planIsEmpty(flow.selected)"));
+  assert.ok(readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8").includes("disabled={read.pending || !canWrite(flow)}"));
+  const box = readFileSync(new URL("../src/components/CaptureBox.tsx", import.meta.url), "utf8");
+  assert.ok(box.includes("const isWritable = canWrite(flow);") && box.includes("disabled={read.pending || !isWritable}"));
+  const hook = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
+  const write = hook.slice(hook.indexOf("const handleWrite"));
+  const holds = write.indexOf("if (blankTitles + unwritable + futureLogs + unreadableDates + impossibleDurations > 0) return;");
+  assert.ok(holds > 0 && holds < write.indexOf("applyCapturePlan("));
 });
 
 check("un anno di due cifre, o di cinque, tiene fermo il bottone: note, scadenze dei task e degli step", () => {
@@ -720,9 +731,13 @@ check("una durata impossibile tiene fermo il bottone, e ogni fermo dice il perch
   };
   for (const minutes of [-30, 0, 721, 5000]) assert.equal(count(minutes), 1, String(minutes));
   for (const minutes of [1, 90, 720, undefined]) assert.equal(count(minutes), 0, String(minutes));
-  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
-  for (const held of ["blankTitles", "unwritable", "futureLogs", "unreadableDates", "impossibleDurations"])
-    assert.match(page, new RegExp(`\\{${held} > 0 \\? \\(\\s*<p role="status"`), held);
+  const parts = readFileSync(new URL("../src/components/CaptureParts.tsx", import.meta.url), "utf8");
+  const says = parts.slice(parts.indexOf("export const WhatHolds"), parts.indexOf("export const GivenAnswers"));
+  for (const held of ["blankTitles", "unwritableCount", "futureLogCount", "unreadableDateCount", "impossibleDurationCount"])
+    assert.match(says, new RegExp(`\\[\\s*flow\\.${held},\\s*"`), held);
+  assert.match(says, /count > 0 \? \(\s*<p key=\{index\} role="status"/);
+  for (const screen of ["app/capture/page.tsx", "components/CaptureBox.tsx"])
+    assert.ok(readFileSync(new URL(`../src/${screen}`, import.meta.url), "utf8").includes("<WhatHolds flow={flow}"), screen);
 });
 
 // ── Istanti: una nota di ieri resta di ieri ─────────────────────────────────
@@ -1842,9 +1857,17 @@ check("la riga sotto le note nomina tutto ciò che parte", () => {
     assert.ok(hint.includes(sent), sent);
   }
   // It waits for the hours, or the closed tasks would leave without theirs.
-  assert.ok(page.includes("const canAsk = isHydrated && worked.hoursKnown;"));
-  assert.equal(page.match(/!canAsk/g)?.length, 3);
+  const hook = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
+  assert.ok(hook.includes("const canAsk = isHydrated && !loadError && worked.hoursKnown;"));
+  assert.equal(hook.match(/!canAsk \|\| read\.pending/g)?.length, 2);
+  // Its three buttons, and the sentence that says what they wait for.
+  assert.equal(page.match(/!flow\.canAsk/g)?.length, 4);
+  // The box says it in one line, and names the page for the rest.
+  assert.ok(hint.includes("Se scrivi dalla casella Cattura sulla pagina di un task, parte anche quale task è aperto."));
+  const box = readFileSync(new URL("../src/components/CaptureBox.tsx", import.meta.url), "utf8");
+  assert.match(box, /La frase e l&apos;elenco dei tuoi task vanno alla Claude API\.\{" "\}\s*<Link href="\/capture"/);
   const route = readFileSync(new URL("../src/app/api/ai/capture/route.ts", import.meta.url), "utf8");
+  assert.ok(route.includes('focusTaskId: typeof rawContext.focusTaskId === "string" ? rawContext.focusTaskId : undefined,'));
   assert.match(route, /closed: Array\.isArray\(rawContext\.closed\)\s*\? [^:]*\s*: \[\],/);
 });
 
@@ -1885,8 +1908,132 @@ check("una modifica si scrive solo sopra ciò che mostrava, e la cascata viene p
   assert.ok(!change.includes("refresh") && apply.match(/await rereadAfterWrite\(\)/g)?.length === 1);
 });
 
+// ── Il task aperto sullo schermo ─────────────────────────────────────────────
+
+const manyTasks = (count: number): Task[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `t${index}`, userId: "u", title: `Task ${index}`, status: "todo", tags: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    // The newest first: the last of the list is the one the cut leaves out.
+    updatedAt: new Date(Date.UTC(2026, 0, 200 - index)).toISOString(),
+  })) as Task[];
+const noWork = workedOn([]);
+
+check("il task aperto si dice in testa al messaggio, e solo se è fra quelli elencati", () => {
+  const said = (focusTaskId?: string) =>
+    buildCaptureUserMessage("questo è finito", { ...buildCapturePayload(manyTasks(3), [], [], noWork), focusTaskId });
+  assert.ok(said("t1").startsWith("TASK APERTO SULLO SCHERMO: [t1] Task 1\n\nARCHIVIO"));
+  for (const id of ["altrui", "", undefined]) assert.ok(said(id).startsWith("ARCHIVIO"), String(id));
+});
+
+check("un task aperto che non c'è più non parte", () => {
+  const payload = (id?: string) => buildCapturePayload(manyTasks(3), [], [], noWork, id);
+  assert.equal(payload("t2").focusTaskId, "t2");
+  assert.ok(!("focusTaskId" in payload("cancellato")));
+  assert.ok(!("focusTaskId" in payload()));
+});
+
+check("il task aperto è sempre fra i sessanta, anche quando è l'ultimo di settanta", () => {
+  const text = serializeCaptureContext(buildCapturePayload(manyTasks(70), [], [], noWork, "t69"));
+  assert.equal(text.match(/^- \[t/gm)?.length, 60);
+  assert.ok(text.includes("- [t69] Task 69") && text.startsWith("TASK APERTO SULLO SCHERMO: [t69]"));
+  // It takes the last place, and the one that had it gives way.
+  assert.ok(text.includes("- [t58]") && !text.includes("- [t59]"));
+});
+
+check("il prompt dice che cosa vuol dire «questo», e che il nuovo resta nuovo, in tutti e due i giri", () => {
+  for (const answered of [false, true]) {
+    const prompt = buildCaptureSystemPrompt("2026-08-27", answered).replace(/\s+/g, " ");
+    assert.ok(prompt.includes("«questo», «questa cosa» or a verb with no object («è finito», «slitta a venerdì») mean that task."), String(answered));
+    assert.ok(prompt.includes("A name in the notes always wins over it."));
+    assert.ok(prompt.includes("never attach it to the open task because it is open."), String(answered));
+  }
+});
+
+check("un archivio mai letto non ha un verdetto: nessuna pagina lo descrive come vuoto", () => {
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  assert.ok(store.includes("const hasArchive = belongsTo(stateUid, uid);"));
+  assert.ok(store.includes("isArchiveUnread: uid !== null && hasSettled && !hasArchive,"));
+  // Every page that waits for the archive, found on disk: a new one cannot be forgotten.
+  const app = new URL("../src/app/", import.meta.url);
+  const pages = readdirSync(app, { recursive: true })
+    .map((name) => String(name).replaceAll("\\", "/"))
+    .filter((name) => name.endsWith("page.tsx"))
+    .map((name) => [name, readFileSync(new URL(name, app), "utf8")])
+    .filter(([, source]) => /use(TaskStore|Worked)\(\);/.test(source));
+  assert.ok(pages.length >= 6, String(pages.length));
+  for (const [name, source] of pages) {
+    const held = source.search(/ {2}if \(isArchiveUnread\) \{\s*return \(\s*<AppShell>\s*<main [^>]*>\s*<ArchiveUnread[^>]*\/>\s*<\/main>/);
+    assert.ok(held > 0, name);
+    // Before whatever speaks of the data: a verdict, and the task that «non c'è più».
+    for (const said of ["<Verdict", "non c'è più\"", "<WorkdayUnreadNote"]) {
+      const at = source.indexOf(said);
+      assert.ok(at < 0 || held < at, `${name}: ${said}`);
+    }
+    // With the archive of an earlier read still on screen, the note says it may be old.
+    assert.match(source, name === "tasks/[id]/page.tsx" ? /loadError \? \(/ : /\{isHydrated && loadError \? \(/, name);
+    assert.match(source, /loadError \?[\s\S]{0,400}(potrebbe essere vecchio|potrebbe non\s+essere\s+aggiornat[oa])/, name);
+  }
+  const unread = readFileSync(new URL("../src/components/ArchiveUnread.tsx", import.meta.url), "utf8");
+  assert.ok(unread.includes("Promise.all([refresh(), new Promise((resolve) => setTimeout(resolve, RETRY_SHOWN_MS))])"));
+  assert.ok(unread.includes("aria-disabled={retry.pending || undefined}") && unread.includes('"!opacity-50"') && !/\spending=/.test(unread));
+  assert.ok(!/niente qui|primo task|nessun task/i.test(JSON.stringify(ARCHIVE_UNREAD)));
+  const task = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
+  assert.ok(task.includes(`{loadError ? "Non trovo questo task" : "Questo task non c'è più"}`));
+});
+
+check("la casella: il task aperto parte, chi la chiude annulla la lettura, e i tasti non confermano da soli", () => {
+  const hook = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
+  assert.ok(hook.includes("buildCapturePayload(tasks, steps, workLogs, worked, focusTaskId)"));
+  assert.ok(hook.includes("useEffect(() => () => inFlight.current?.abort(), []);"));
+  // The field is emptied only when everything landed, and only of the text that was read.
+  assert.match(hook, /if \(emptyNotesWhenWritten && outcome\.value\.failures\.length === 0\) \{\s*setNotes\(\(current\) => \(current\.trim\(\) === planNotes\.trim\(\) \? "" : current\)\);/);
+  const box = readFileSync(new URL("../src/components/CaptureBox.tsx", import.meta.url), "utf8");
+  assert.ok(box.includes("if (isHeld) event.preventDefault();"));
+  assert.match(box, /const UNREAD_MS = 500;/);
+  // Still typing when the reply lands: a letter starts the wait again, and a click waits too.
+  assert.ok(before(box, "} else if (key.length === 1 && !event.metaKey && !event.ctrlKey) {", "shownAt.current = performance.now();\n    }\n  };"));
+  assert.ok(box.includes("if (!isUnread()) return;") && box.includes("onClickCapture={holdUnreadClicks}"));
+  // The outcome too: the button that closes it stands where the one that wrote stood.
+  assert.match(box, /wroteHere\.current = false;\s*shownAt\.current = performance\.now\(\);\s*close\.current\?\.focus\(\);/);
+  // An archive that could not be read is not an empty one.
+  assert.ok(box.includes("isAllowed && flow.canAsk && hasText"));
+  assert.match(box, /canChoose \? " · Freccia giù per scegliere" : null/);
+  assert.match(box, /\{isAllowed && hasText && flow\.loadError && !read\.pending \? \([\s\S]{0,120}\{HELD_BY_ARCHIVE\}/);
+  // And beside the questions' buttons too, where «salta le domande» would promise what is held.
+  for (const screen of ["app/capture/page.tsx", "components/CaptureBox.tsx"])
+    assert.match(readFileSync(new URL(`../src/${screen}`, import.meta.url), "utf8"), /\{flow\.loadError && !read\.pending \? \([\s\S]{0,140}\{HELD_BY_ARCHIVE\}[\s\S]{0,60}\) : flow\.answered === 0 \? \(/, screen);
+  // Both screens say with the same words that nothing leaves.
+  for (const screen of ["app/capture/page.tsx", "components/CaptureBox.tsx"])
+    assert.ok(readFileSync(new URL(`../src/${screen}`, import.meta.url), "utf8").includes("<UnreadArchive flow={flow} />"), screen);
+  assert.ok(before(box, "if (event.repeat) return;", "else if (canSend) read.run();"));
+  // Never disabled: after an error the caret is still in the field.
+  assert.ok(box.includes("readOnly={read.pending || write.pending || interview !== null}"));
+  const dialog = readFileSync(new URL("../src/components/Dialog.tsx", import.meta.url), "utf8");
+  assert.ok(before(dialog, '(event.target as Element).closest?.("[data-sends]")) {', "if (!event.repeat) enterFromOpeningRef.current = false;"));
+  // After the band the focus goes back to what sends, or to the review, never to the field instead.
+  assert.ok(dialog.includes("if (takesFocusBack(event.target)) lastFocusedRef.current = event.target;"));
+  assert.match(dialog, /element\.closest\("\[data-sends\]"\) !== null\) \|\|[\s\S]{0,80}hasAttribute\("data-returns"\)/);
+  assert.match(box, /role="group"\s*data-returns/);
+  assert.ok(box.includes("const isHeld = event.repeat || isUnread();"));
+  assert.ok(box.includes('if (!event.repeat) spaceBeganHere.current = key === " " && !isUnread();'));
+  assert.ok(box.includes('heldSpace.current = key === " " && !spaceBeganHere.current;'));
+  assert.ok(before(dialog, "last.focus({ preventScroll:", "onFocusReturned?.();") && box.includes("onFocusReturned={restartWait}"));
+  assert.ok(dialog.includes('if (event.key === "Tab") isWalkingRef.current = false;'));
+  for (const moment of ["questions", "proposal", "line"]) assert.ok(box.includes(`<Fragment key="${moment}">`), moment);
+  // The way to the band's buttons does not move the place, nor does a press begun on the page behind.
+  assert.ok(before(dialog, "if (askingRef.current && isWalkingRef.current) return;", "lastFocusedRef.current = event.target;"));
+  assert.ok(before(dialog, "if (event.detail <= 1) pressedHereRef.current = true;", "if (pressedHereRef.current) return;"));
+  assert.equal(box.match(/data-sends\b(?!`)/g)?.length, 2);
+  const shell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+  assert.ok(shell.indexOf("<CaptureBox onClose") > shell.indexOf("</header>"));
+  assert.ok(shell.includes("const place = `${isSignedIn} ${pathname}`;"));
+  assert.ok(before(shell, "if (lastPlace.current === place) return;", "setCaptureOpen(false);\n  }, [place]);"));
+  assert.ok(readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8").includes("<AppShell focusTaskId={task.id}>"));
+});
+
 check("la pagina di Cattura toglie gli errori a ogni cambio di account, uscita compresa", () => {
-  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
   const effect = source.slice(source.indexOf("inFlight.current?.abort();"), source.indexOf("}, [uid]);"));
   // The two calls stand alone on their lines, before the only line that looks at the account:
   // wrapped in a condition on `uid` they would skip the sign-out.
@@ -1895,10 +2042,10 @@ check("la pagina di Cattura toglie gli errori a ogni cambio di account, uscita c
 });
 
 check("mentre le note vengono rilette la proposta a schermo non si può scrivere", () => {
-  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
   assert.ok(before(write, "if (read.pending) return;", "applyCapturePlan("));
-  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| unwritable > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+  assert.ok(readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8").includes("disabled={read.pending || !canWrite(flow)}"));
 });
 
 check("lo store dà l'archivio solo all'account per cui è stato letto", () => {
@@ -1910,9 +2057,9 @@ check("lo store dà l'archivio solo all'account per cui è stato letto", () => {
   assert.equal(belongsTo(null, "uid-a"), false);
   const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
   const handed = store.slice(store.lastIndexOf("  return {"));
-  assert.ok(handed.includes("...(belongsTo(stateUid, uid) ? state : defaultState),"));
+  assert.ok(store.includes("const hasArchive = belongsTo(stateUid, uid);") && handed.includes("...(hasArchive ? state : defaultState),"));
   assert.ok(handed.includes("loadError: belongsTo(loadErrorUid, uid) ? loadError : null,"));
-  assert.ok(handed.includes("isHydrated: uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid),"));
+  assert.ok(store.includes("const hasSettled = uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid);") && handed.includes("isHydrated: hasSettled,"));
   assert.ok(!/\n    \.\.\.state,/.test(handed));
   // Every read that ends says whose it was, and the three marks are actually set — without
   // them nobody sees their own archive, the screen stays on «Leggo…», or an error is never shown.
@@ -2116,33 +2263,35 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
   assert.equal(pending.of("uid-a"), second);
   pending.settle("uid-a", second);
   assert.equal(pending.of("uid-a"), null);
-  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
-  assert.ok(before(write, "writes.begin(startedBy, writing);", "await write.run("));
+  assert.ok(before(write, "captureWrites.begin(startedBy, writing);", "await write.run("));
   assert.ok(before(write, "else if (write.isMounted() && sameReader(startedBy)) {", "if (!write.isMounted()) return;"));
   assert.ok(before(write, "if (!write.isMounted()) return;", "setWritten(outcome.value);"));
   const resume = source.slice(source.indexOf("const [resuming, setResuming]"), source.indexOf("const tasksById"));
-  assert.ok(before(resume, "const waiting = uid ? writes.of(uid) : null;", "setResuming(true);"));
+  assert.ok(before(resume, "const waiting = uid ? captureWrites.of(uid) : null;", "setResuming(true);"));
   // …and it is taken off the list by a page that stays, not by one mounted for an instant on
   // the way to the home page: leaving before the moment is up leaves the outcome for the next.
   // «On screen» is the verdict saying it: only for an account that may use the screen, once the
   // check is over. And a moment is a moment: not zero, not so long that every visit repeats it.
   assert.ok(before(resume, "if (!active) return;", "setShown(waiting);"));
   assert.ok(before(resume, "setShown(waiting);", "setWritten(outcome);"));
-  assert.equal(resume.match(/writes\.settle\(/g)?.length, 1);
-  assert.ok(source.includes('if (!shown || !uid || accessState !== "allowed") return;\n    const timer = window.setTimeout(() => writes.settle(uid, shown), OUTCOME_SEEN_MS);\n    return () => window.clearTimeout(timer);'));
+  assert.equal(resume.match(/captureWrites\.settle\(/g)?.length, 1);
+  assert.ok(source.includes('if (!shown || !uid || accessState !== "allowed") return;\n    const timer = window.setTimeout(() => captureWrites.settle(uid, shown), OUTCOME_SEEN_MS);\n    return () => window.clearTimeout(timer);'));
   const seenMs = Number(source.match(/const OUTCOME_SEEN_MS = ([\d_]+);/)?.[1].replace(/_/g, ""));
   assert.ok(seenMs >= 1000 && seenMs <= 5000);
   // Whoever pressed the button is looking: its outcome goes at once, or it would be told again
   // at the next visit. Only an account being checked again waits its moment.
-  assert.ok(write.includes('if (!done) writes.settle(startedBy, writing);\n    else if (write.isMounted() && sameReader(startedBy)) {\n      if (accessNow.current === "allowed") writes.settle(startedBy, writing);\n      else setShown(writing);\n    }'));
+  assert.ok(write.includes('if (!done) captureWrites.settle(startedBy, writing);\n    else if (write.isMounted() && sameReader(startedBy)) {\n      if (accessNow.current === "allowed") captureWrites.settle(startedBy, writing);\n      else setShown(writing);\n    }'));
   assert.ok(source.includes("accessNow.current = accessState;"));
   // What was not written is said by name: the proposal is no longer on screen to compare with.
   const storeText = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
   assert.ok(storeText.includes("Non sono riuscito a registrare la voce di work log «${log.message}»."));
   assert.ok(storeText.includes("gli step ${titles}."));
   // While it waits the notes cannot be read again: that is what would propose the work twice.
-  assert.match(source, /write\.pending \|\|\n\s+resuming \|\|/);
+  assert.ok(source.includes("if (!canAsk || read.pending || write.pending || resuming) return Promise.resolve();"));
+  const screen = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  assert.match(screen, /write\.pending \|\|\n\s+flow\.resuming \|\|/);
   // The wait ends, whatever the write does; and it counts its length from the write's start.
   assert.ok(resume.includes(".finally(() => {\n        if (active) setResuming(false);"));
   assert.equal(typeof pending.since("uid-a"), "object");
@@ -2157,8 +2306,8 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
   } finally {
     Date.now = realNow;
   }
-  assert.ok(source.includes("{slowWrite && write.pending ? (") && source.includes("{slowWrite && !write.pending ? ("));
-  assert.ok(source.includes("const left = SLOW_WRITE_MS - (Date.now() - (writes.since(uid) ?? Date.now()));"));
+  assert.ok(screen.includes("{write.slow && write.pending ? (") && screen.includes("{write.slow && !write.pending ? ("));
+  assert.ok(source.includes("const left = SLOW_WRITE_MS - (Date.now() - (captureWrites.since(uid) ?? Date.now()));"));
   // «Le note sono ancora qui sotto» is said only where it is true: written from this page, notes there.
   const said = (notesKept: boolean) =>
     readCapture({ written: { changed: 0, createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] }, notesKept })
@@ -2172,7 +2321,7 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
 });
 
 check("una lettura che non torna viene lasciata dopo un tempo, con la sua frase", () => {
-  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
   const read = source.slice(source.indexOf("const requestProposal"), source.indexOf("const handleRead"));
   assert.ok(read.includes("timedOut = true;\n        controller.abort();\n        reject(new Error(READ_TIMED_OUT));"));
   assert.ok(source.includes('const READ_TIMED_OUT = "La risposta non è arrivata in tempo. Le note sono ancora qui: riprova.";'));
@@ -2186,7 +2335,7 @@ check("una lettura che non torna viene lasciata dopo un tempo, con la sua frase"
 check("la risposta di chi è uscito non viene mostrata a chi entra dopo", () => {
   // The page is not something this suite can mount; what it can hold is that the guard is asked
   // after the wait and before anything is shown — an error included — in the read and the write.
-  const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/hooks/useCapture.ts", import.meta.url), "utf8");
   const read = source.slice(source.indexOf("const requestProposal"), source.indexOf("const handleRead"));
   const guard = "if (!sameReader(startedBy) || timedOut) return;";
   assert.ok(before(read, "await response.json()", guard));

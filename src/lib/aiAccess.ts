@@ -2,7 +2,7 @@
  * Telling "no" apart from "could not ask", on both sides of `/api/ai/capture`.
  *
  * Two questions are asked on the way to a proposal — the route asks Google whose token this is,
- * the page asks the route whether this account may use the screen — and each has three answers, not
+ * the browser asks the route whether this account may use the AI — and each has three answers, not
  * two: yes, no, and "the one I asked did not answer". Folding the third into the second is how an
  * outage of somebody else's service became «La sessione è scaduta» and «Questo account non può
  * usare l'AI»: sentences that are false, and that send the person to fix something that is not
@@ -62,7 +62,7 @@ export type AccessAnswer = {
 const COULD_NOT_ASK: AccessAnswer = { allowed: true, reason: "unreachable", settled: false };
 
 /**
- * Read the route's answer to "may this account use the capture screen?".
+ * Read the route's answer to "may this account use the AI?".
  *
  * Only two things are an answer: a 2xx whose body is an object, and a 403. A 401 is about the
  * token, not about the account — calling it «Questo account non può usare l'AI» would be the same
@@ -119,8 +119,9 @@ export const createAccessCache = (): AccessCache => {
 
 /**
  * The one memory of the tab. It lives here, not in the hook, so that the sign-out can empty it from
- * wherever it happens: the hook is mounted on two screens only, and an account that signed out on a
- * third used to come back to the answer it had left.
+ * wherever it happens: the hook is mounted only on Oggi, on the capture page and in the Cattura box
+ * while it is open, and an account that signed out anywhere else used to come back to the answer it
+ * had left.
  */
 export const accessCache = createAccessCache();
 
@@ -142,8 +143,8 @@ export const belongsTo = (holder: string | null, uid: string | null): boolean =>
  * another account takes the tab. Its outcome names what did and did not reach the archive, and a
  * page mounted meanwhile for the same account knew nothing of it — it looked free to start the
  * same work again, and never said how the first had ended. The promise is kept here under the
- * account's uid from the moment the work starts; a page of that account finds it, waits on it and
- * shows the outcome, and only a page that has shown it takes it away. One per account: a second
+ * account's uid from the moment the work starts; a screen of that account, the page or the box,
+ * finds it, waits on it and shows the outcome, and only a screen that has shown it takes it away. One per account: a second
  * cannot start while the first is waited for. In memory only: after a reload the archive itself
  * is what there is to look at.
  */

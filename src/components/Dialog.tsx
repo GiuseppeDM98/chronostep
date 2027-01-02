@@ -23,12 +23,24 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 const isField = (element: unknown): element is HTMLElement =>
   element instanceof HTMLInputElement ||
   element instanceof HTMLTextAreaElement ||
   element instanceof HTMLSelectElement;
+
+/**
+ * Whether the focus comes back here after the discard band, or after the control was off for a while.
+ * A field does. So does what the caller marks as sending (`data-sends`) or as a place to read from
+ * (`data-returns`): where a field sends on Enter, going back to that field instead would make the
+ * next Enter send.
+ */
+const takesFocusBack = (element: unknown): element is HTMLElement =>
+  isField(element) ||
+  (element instanceof HTMLElement && element.closest("[data-sends]") !== null) ||
+  (element instanceof HTMLElement && element.hasAttribute("data-returns"));
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -47,6 +59,10 @@ type DialogProps = {
    * discarding edits: a form's «Annulla» calls it, so it asks like Escape and the cross do.
    */
   footer?: ReactNode | ((requestClose: () => void) => ReactNode);
+  /** Where the focus goes on open. Without it, see the effect that runs on open. */
+  initialFocusRef?: RefObject<HTMLElement>;
+  /** Called when the dialog gives the focus back by itself: after the discard band, or a control was off. */
+  onFocusReturned?: () => void;
 };
 
 const Dialog = ({
@@ -57,6 +73,8 @@ const Dialog = ({
   onClose,
   children,
   footer,
+  initialFocusRef,
+  onFocusReturned,
 }: DialogProps) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -96,29 +114,50 @@ const Dialog = ({
   // A form switches its fields off while it is sent, and the one that held the focus loses it to
   // <body>. When the save fails the fields come back, and so does the focus: whoever saved with
   // Enter is in the field again, to correct it or to press Enter once more.
-  // Fields only: a button of the discard band is gone when it has answered, and «Salva» is not
-  // where whoever has just read an error wants to be.
+  // Not every control: a button of the discard band is gone when it has answered, and «Salva» is not
+  // where whoever has just read an error wants to be. See `takesFocusBack`.
   const lastFocusedRef = useRef<HTMLElement | null>(null);
+  // Walking to the band's buttons with Tab passes over other controls: those are not where the
+  // person was when it asked. True only while that key is down, so that a focus moved by a script
+  // meanwhile, to a proposal that has just arrived, does count.
+  const isWalkingRef = useRef(false);
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
     const remember = (event: FocusEvent) => {
+      if (askingRef.current && isWalkingRef.current) return;
+      if (takesFocusBack(event.target)) lastFocusedRef.current = event.target;
+    };
+    // Who stops on the way to write in a field is there, and no longer walking.
+    const settle = (event: Event) => {
+      isWalkingRef.current = false;
       if (isField(event.target)) lastFocusedRef.current = event.target;
     };
     panel?.addEventListener("focusin", remember);
+    panel?.addEventListener("input", settle);
     // A field with `autoFocus` took the focus before this listener was there.
     const now = document.activeElement;
-    if (panel && isField(now) && panel.contains(now)) lastFocusedRef.current = now;
+    if (panel && takesFocusBack(now) && panel.contains(now)) lastFocusedRef.current = now;
     return () => {
       panel?.removeEventListener("focusin", remember);
+      panel?.removeEventListener("input", settle);
       lastFocusedRef.current = null;
     };
   }, [open]);
   useEffect(() => {
     const last = lastFocusedRef.current;
     if (!open || !last || document.activeElement !== document.body) return;
-    if (last.isConnected && !last.matches(":disabled")) last.focus();
+    // A place to read from can be taller than the window: the focus must not scroll it to its top.
+    if (last.isConnected && !last.matches(":disabled")) {
+      last.focus({ preventScroll: last.hasAttribute("data-returns") });
+      onFocusReturned?.();
+    }
   });
+
+  // Whether a press of the pointer began in the dialog. The second of a double click whose first
+  // opened it did not: it belongs to the button underneath, and here it would dismiss the dialog, press
+  // its cross or take the focus from its field.
+  const pressedHereRef = useRef(false);
 
   // True from an opening until Enter is pressed afresh or comes up: see the Enter branch below.
   const enterFromOpeningRef = useRef(false);
@@ -127,11 +166,14 @@ const Dialog = ({
     if (!open) return;
     setConfirmingDiscard(false);
     enterFromOpeningRef.current = true;
+    pressedHereRef.current = false;
 
-    // A field that asked for the focus with `autoFocus` already holds it: it keeps it. Otherwise
-    // the first control takes it, which is the cross that closes the dialog.
+    // The element the caller names comes first. Without one, a field that asked for the focus with
+    // `autoFocus` already holds it and keeps it; otherwise the first control takes it, which is the
+    // cross that closes the dialog.
     const panel = panelRef.current;
-    if (!panel?.contains(document.activeElement)) {
+    if (initialFocusRef?.current) initialFocusRef.current.focus();
+    else if (!panel?.contains(document.activeElement)) {
       const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
       (firstFocusable ?? panel)?.focus();
     }
@@ -141,6 +183,8 @@ const Dialog = ({
       // Not left for the next opening to clear: that one would paint the band once before it did.
       setConfirmingDiscard(false);
     };
+    // The ref is read at the opening alone: one handed over later must not move the focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // The page behind a modal must not scroll: on a trackpad it is otherwise impossible to tell which
@@ -158,10 +202,24 @@ const Dialog = ({
     if (!open) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // A letter still being composed out of several keys: Escape and Enter are the keyboard's own.
+      // Safari ends the composition before that key, and tells it only by the code 229.
+      if (event.isComposing || event.keyCode === 229) return;
+
       if (event.key === "Escape") {
         event.preventDefault();
         requestClose();
         return;
+      }
+
+      // While the band asks, a key must not answer with a third thing on what the caller marks as
+      // sending (`data-sends`): Escape from a button that writes leaves the focus on that button,
+      // and the next Enter would write what the band is asking whether to discard.
+      if (askingRef.current && (event.key === "Enter" || (event.key === " " && !isField(event.target)))) {
+        if ((event.target as Element).closest?.("[data-sends]")) {
+          event.preventDefault();
+          return;
+        }
       }
 
       // A key held down counts once. The dialog opens with the focus in a field of its form, so
@@ -183,6 +241,7 @@ const Dialog = ({
       }
 
       if (event.key !== "Tab") return;
+      isWalkingRef.current = true;
 
       // Focus trap. Tab must not reach the page behind, which is inert to a mouse but perfectly
       // reachable by keyboard without this.
@@ -196,11 +255,15 @@ const Dialog = ({
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      // The focus can be nowhere, on the panel itself after a click on its ground, or on a field
-      // that was disabled while its form is sent. Tab from there would walk the page behind.
-      if (!focusable.includes(document.activeElement as HTMLElement)) {
+      // The focus can be nowhere, on the panel itself after a click on its ground, on a field that
+      // was disabled while its form is sent, or on a heading that took it by script. Tab goes on
+      // from there, and never to the page behind.
+      const active = document.activeElement;
+      if (!focusable.includes(active as HTMLElement)) {
         event.preventDefault();
-        (event.shiftKey ? last : first).focus();
+        const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+        const ahead = focusable.filter((element) => active && active.compareDocumentPosition(element) & side);
+        (event.shiftKey ? ahead[ahead.length - 1] ?? last : ahead[0] ?? first).focus();
         return;
       }
       if (event.shiftKey && document.activeElement === first) {
@@ -214,6 +277,11 @@ const Dialog = ({
 
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === "Enter") enterFromOpeningRef.current = false;
+      if (event.key === "Tab") isWalkingRef.current = false;
+      // Some browsers press a button when Space comes up, whatever became of the key going down.
+      if (askingRef.current && event.key === " " && !isField(event.target)) {
+        if ((event.target as Element).closest?.("[data-sends]")) event.preventDefault();
+      }
     };
 
     document.addEventListener("keydown", onKeyDown, true);
@@ -253,6 +321,18 @@ const Dialog = ({
         // began inside a text field and released outside would throw the form away.
         if (event.target === event.currentTarget) requestClose();
       }}
+      onMouseDownCapture={(event) => {
+        isWalkingRef.current = false;
+        if (event.detail <= 1) pressedHereRef.current = true;
+        if (pressedHereRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClickCapture={(event) => {
+        if (pressedHereRef.current || event.detail <= 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
       <div
         ref={panelRef}
@@ -263,7 +343,9 @@ const Dialog = ({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         // max-height plus internal scrolling is what keeps a long form reachable on a short screen.
-        className="flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col border border-line bg-panel shadow-panel outline-none"
+        // Where the window is small both ways (a page zoomed to 400%) title and foot would leave the
+        // form a slit: there the whole panel scrolls, in the veil around it.
+        className="flex max-h-[calc(100dvh-3rem)] max-sm:[@media(max-height:30rem)]:max-h-none w-full max-w-2xl flex-col border border-line bg-panel shadow-panel outline-none"
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>

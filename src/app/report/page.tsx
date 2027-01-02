@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import ArchiveUnread from "../../components/ArchiveUnread";
 import { HoursOrDash } from "../../components/HoursLabel";
 import Verdict from "../../components/Verdict";
 import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
@@ -48,7 +49,7 @@ const MONTHS = [
 ];
 
 const ReportPage = () => {
-  const { workLogs, tasks, isHydrated, loadError, refresh } = useTaskStore();
+  const { workLogs, tasks, isHydrated, isArchiveUnread, loadError, refresh } = useTaskStore();
   const now = useNow();
   const today = todayKey(now);
 
@@ -122,12 +123,24 @@ const ReportPage = () => {
 
   const filterClasses = "max-w-full border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-4xl px-6 py-10">
+          <ArchiveUnread />
+        </main>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-4xl px-6 py-10">
-        {loadError ? (
+        {isHydrated && loadError ? (
           <div className="mb-8">
-            <ErrorNote onRetry={() => void refresh()}>Non sono riuscito a leggere i dati.</ErrorNote>
+            <ErrorNote onRetry={() => void refresh()}>
+              Non sono riuscito a rileggere i dati: quello che vedi potrebbe essere vecchio.
+            </ErrorNote>
           </div>
         ) : null}
 

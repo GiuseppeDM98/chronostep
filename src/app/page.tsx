@@ -10,7 +10,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import AppShell from "../components/AppShell";
+import AppShell, { OpenCaptureButton } from "../components/AppShell";
+import ArchiveUnread from "../components/ArchiveUnread";
 import HoursLabel from "../components/HoursLabel";
 import Verdict, { Runs } from "../components/Verdict";
 import WorkdayUnreadNote from "../components/WorkdayUnreadNote";
@@ -38,7 +39,7 @@ const FIRST_DECISIONS = 5;
 const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
-  const { tasks, steps, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
+  const { tasks, steps, isHydrated, isReadOnly, isArchiveUnread, loadError, refresh } = useTaskStore();
   const worked = useWorked();
   const { settings } = useSettings();
   const now = useNow();
@@ -83,10 +84,20 @@ const TodayPage = () => {
     { weekday: "long", day: "numeric", month: "long" },
   )}`;
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-6xl px-6 py-10">
+          <ArchiveUnread dateline={dateline} size="large" />
+        </main>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-6xl px-6 py-10">
-        {loadError ? (
+        {isHydrated && loadError ? (
           <div role="alert" data-cs="note" className="mb-8 border border-bad bg-bad-field px-4 py-3">
             <p className="font-prose text-base text-ink">
               Non sono riuscito a leggere i tuoi dati, quindi quello che vedi sotto potrebbe non
@@ -111,15 +122,14 @@ const TodayPage = () => {
           <>
             <Verdict verdict={reading.verdict} dateline={dateline} size="large">
               {/*
-                Cattura is offered here as well as in the nav because this is the screen the user
+                Cattura is offered here as well as in the header because this is the screen the user
                 arrives on, and the moment they have something in their head to write down is this
-                one — not the moment they think to go looking for a menu item.
+                one — not the moment they think to go looking for a control.
 
-                It is offered only to an account known to be able to use it. The demo account
-                cannot, and a link that leads somewhere it will be turned away is worse than no
-                link — so when the check itself failed («unreachable») the link is not offered
-                either: the nav still leads there, and the request made from that screen is what
-                gets the true sentence back.
+                These words promise the AI, so they are offered only to an account known to be able
+                to use it: not to the demo account, nor when the check itself failed
+                («unreachable»). The header's button is there for everyone, because the box also
+                finds a task without the AI.
               */}
               <div className="flex flex-wrap items-center gap-6">
                 {reading.verdict.isSparse && !isReadOnly ? (
@@ -128,12 +138,7 @@ const TodayPage = () => {
                   </Link>
                 ) : null}
                 {aiAccess.allowed && aiAccess.reason !== "unreachable" ? (
-                  <Link
-                    href="/capture"
-                    className="cs-control text-tiny text-ink-muted no-underline hover:text-ink"
-                  >
-                    Parti dalle tue note →
-                  </Link>
+                  <OpenCaptureButton>Scrivi che cosa è successo</OpenCaptureButton>
                 ) : null}
               </div>
             </Verdict>

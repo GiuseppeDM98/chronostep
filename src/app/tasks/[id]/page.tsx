@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../../../components/AppShell";
+import ArchiveUnread from "../../../components/ArchiveUnread";
 import ChangeHistory from "../../../components/ChangeHistory";
 import {
   CourseStatusFields,
@@ -147,6 +148,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     changes,
     isHydrated,
     isReadOnly,
+    isArchiveUnread,
     loadError,
     createStep,
     createWorkLog,
@@ -540,19 +542,30 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     );
   }
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-6xl px-6 py-10">
+          <ArchiveUnread />
+        </main>
+      </AppShell>
+    );
+  }
+
   if (!task || !reading) {
     return (
       <AppShell>
         <main className="mx-auto w-full max-w-3xl px-6 py-16">
           <h1 className="cs-verdict max-w-none text-ink">
-            Questo task non c&apos;è più
+            {/* After a failed re-read the list at hand is an old one, and a new task is not in it. */}
+            {loadError ? "Non trovo questo task" : "Questo task non c'è più"}
             <span aria-hidden="true" className="text-ink-muted">
               .
             </span>
           </h1>
           <p className="mt-4 max-w-measure font-prose text-prose text-ink-muted">
             {loadError
-              ? "Potrebbe anche essere che non sia riuscito a leggere i dati: in quel caso riprova fra un attimo."
+              ? "Non sono riuscito a rileggere i dati, e in quelli che ho già non c'è: potrebbe essere stato aggiunto dopo. Riprova fra un attimo."
               : "È stato eliminato, oppure il link punta a qualcosa che non esiste."}
           </p>
           <div className="mt-8 flex gap-3">
@@ -584,7 +597,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   );
 
   return (
-    <AppShell>
+    <AppShell focusTaskId={task.id}>
       <main className="mx-auto w-full max-w-6xl px-6 py-10">
         {loadError ? (
           <div className="mb-8">

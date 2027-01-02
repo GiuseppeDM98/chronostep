@@ -262,7 +262,7 @@ nothing. Every write still happens in the
 client, through the ordinary store, under `firestore.rules`.
 
 The app runs perfectly well without any of this configured; the screen simply reports that the
-feature is off.
+feature is off, and the Cattura box keeps its search, which uses no AI.
 
 ### 6.1 Get an Anthropic API key
 
@@ -304,12 +304,14 @@ Everything in this list, and nothing else:
 - for each of their steps: title, status, document id and due date;
 - for up to thirty recently closed tasks, to estimate from: title, tags, days worked, hours and
   estimate;
-- the tags already in use across your tasks and work log.
+- the tags already in use across your tasks and work log;
+- which task is open on the screen, when you write from its page in the Cattura box.
 
 The model needs the ids and titles to say "add these steps to *that* task", or "close that one",
 instead of creating a duplicate. Work-log **messages** are not sent, nor the duration of a single
 entry: a closed task travels with its total. The hint under the input on the Cattura screen says the
-same thing — if you change what `buildCapturePayload` sends, change both.
+same thing, and the line under the field of the Cattura box says it in short and links to it — if you change what
+`buildCapturePayload` sends, change all three.
 
 ### 6.5 If it does not work
 
@@ -331,7 +333,7 @@ same thing — if you change what `buildCapturePayload` sends, change both.
 | «Claude ha rifiutato la richiesta (400)…» | A 400 the app cannot tell apart. If the code has not changed and it happens on every attempt, it is usually the account: a spend limit you set in the Console has been reached, or the organization does not have the 30-day data retention the model requires. After a change to the request or to the JSON schema, suspect that first — the server log has the API's own message. |
 | «Claude non ha risposto in tempo. Riprova; se succede ancora, prova con meno note per volta.» | No answer within 50 seconds, the app's own limit, set below the 60 seconds the function is allowed — a long proposal, or automatic retries that ran out of time. The server log then says only that the deadline passed. |
 | «Claude ha avuto un problema dalla sua parte (…). Riprova fra poco.» | Overload or a server fault at Anthropic, still there after the automatic retries. |
-| «Claude non è riuscito a dare alla risposta la forma attesa. Riprova.» · «Claude si è fermato prima di finire la risposta. Riprova.» | The model's answer was discarded rather than half-read. Pressing the same button again — «Leggi le note», or «Continua con le risposte» when questions are open — usually works. |
+| «Claude non è riuscito a dare alla risposta la forma attesa. Riprova.» · «Claude si è fermato prima di finire la risposta. Riprova.» | The model's answer was discarded rather than half-read. Pressing the same button again — «Leggi le note» («Leggi» in the box), or «Continua con le risposte» when questions are open — usually works. |
 
 ---
 

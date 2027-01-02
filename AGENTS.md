@@ -22,7 +22,8 @@ verification every change goes through.
 - `src/app/page.tsx` — **Oggi, the home route.** There is no separate landing page.
 - `src/app/today/page.tsx` — a redirect to `/`, kept so old links resolve.
 - `src/app/tasks/page.tsx` — task list · `src/app/tasks/[id]/page.tsx` — detail, steps, work log
-- `src/app/capture/page.tsx` — Cattura: notes in, a reviewable proposal out
+- `src/app/capture/page.tsx` — Cattura: notes in, a reviewable proposal out. The flow is
+  `src/hooks/useCapture.ts`, which `src/components/CaptureBox.tsx` draws too, over any screen
 - `src/app/api/ai/capture/route.ts` — the only server code in the project
 - `src/lib/aiInterview.ts`, `src/lib/aiAccess.ts` — the questions before a proposal, and telling a
   refusal from a check that failed; pure, so `test:capture` drives them
@@ -34,15 +35,15 @@ verification every change goes through.
   costume of a theme that changes more than colour, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, lost saves), `Verdict`,
   `Dialog`, `controls`, `CourseFields` (the waiting, estimate and date fields of three dialogs),
-  `ChangeHistory` («Storia»), `HoursLabel` (hours in a row, a cell, a heading), `WorkdayUnreadNote`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
+  `ChangeHistory` («Storia»), `HoursLabel` (hours in a row, a cell, a heading), `WorkdayUnreadNote`, `ArchiveUnread` (a page with nothing read), `CaptureBox` (Cattura over any screen), `CaptureParts` (what the page and the box say with the same words), `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
   `CaptureChanges` and `CaptureRow` (what a proposal changes, and the pieces of its rows),
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useWorked`, `useTheme`, `useSettings`, `useRadioGroup`,
-  `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
+  `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`, `useCapture`
 - `src/lib/` — `verdicts`, `facts`, `worked`, `courseForm`, `logForm`, `dates`, `workdays`, `insights`, `stepTree`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
-  `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
-- `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, worked, capture · `scripts/` — emulator seed, screenshots
+  `aiAccess`, `capturePending`, `search`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
+- `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, worked, search, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
@@ -199,7 +200,9 @@ somebody else has the next move. It is not lateness, and no screen shows it in r
 - Writes re-fetch the snapshot. `refreshState` carries a sequence guard so a late stale response
   cannot revert the screen.
 - `loadError` is part of the store's contract: a screen that ignores it renders an empty account as
-  if it were true.
+  if it were true. A page that describes the archive returns `ArchiveUnread` first when
+  `isArchiveUnread` is true (nothing was ever read); below that, `loadError` is a re-read that
+  failed, and its note says that what is on screen may be old. `test:capture` finds the pages by itself.
 - The archive is four collections read in one `Promise.all`: one refused read fails them all.
 - Setting a step to «Fatto» completes its parent and its task when nothing else under them is open,
   unless they are «In attesa»; no other edit does. Never auto-reset. In a proposal of Cattura it does not touch what the
@@ -241,7 +244,7 @@ npm run emulators                                  # Auth + Firestore
 npm run seed                                       # account + fixtures relative to today
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 node scripts/screenshots.mjs                       # every route × light/dark × width
-npm test                                           # dates, insights, verdicts, themes, facts, worked, capture, rules
+npm test                                           # dates, insights, verdicts, themes, facts, worked, search, capture, rules
 ```
 Cattura works against the emulators as long as `ANTHROPIC_API_KEY` is in `.env`: the route verifies
 the ID token against the Auth emulator when `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`, and the call
@@ -249,7 +252,7 @@ to Anthropic is real either way.
 
 ## Commands
 `npm run dev` · `build` · `start` · `test` · `test:rules` · `test:dates` · `test:insights` ·
-`test:verdicts` · `test:themes` · `test:facts` · `test:worked` · `test:capture` · `emulators` · `seed`
+`test:verdicts` · `test:themes` · `test:facts` · `test:worked` · `test:search` · `test:capture` · `emulators` · `seed`
 
 `scripts/seed-demo.mjs` fills the **public demo account of a real project** and is deliberately not
 an npm script: it requires `--yes`, and typing its whole path is friction in proportion to what it
@@ -350,7 +353,7 @@ Each of these cost an hour to diagnose and gives no useful error.
   after touching `Dialog`, open one from the keyboard, press Escape and ask `document.activeElement`.
   On open the same race ran the other way: the effect moved the focus from the field that asked
   for it to the first focusable of the panel, the «Chiudi» cross. The effect now leaves the focus
-  alone when it is already inside the panel; a dialog with no such field still opens on the cross.
+  alone when it is already inside the panel. The element named by `initialFocusRef` comes before both; a dialog with neither still opens on the cross.
   With the focus in a form's field, the repeats of a held Enter would submit it: `Dialog` swallows
   them outside a textarea, and after it closes until the key comes up. At close the focus goes
   to `<body>` when the opener is gone with its row (a delete, a save that filters the row out)
@@ -365,6 +368,13 @@ Each of these cost an hour to diagnose and gives no useful error.
   back to the field it left when the fields come back, and the Tab trap takes it from wherever
   it is meanwhile. A failure with no dialog left goes to `lostSaves` (`src/lib/lostSaves.ts`),
   shown by `AppShell`: keyed by account, because the note carries a title that account typed.
+- **An effect must not return what `scrollIntoView` returns.** In recent Chromium it is a promise, and
+  `useEffect(() => element.scrollIntoView())` hands it to React as a cleanup, which warns. Braces
+  (2027-01-02, `CaptureBox`).
+- **In development React runs every effect twice**, also the ones of a page just mounted. An effect that
+  *undoes* something on a change («close the box when the page changes») must compare with what it saw last,
+  or the second run undoes what the person did in between: ⌘K pressed as a page appeared opened a box that
+  closed at once (2027-01-02, `AppShell`; `test:capture` reads the comparison).
 - **The Firestore emulator runs out of threads after some hours of browser runs** (2026-12-31:
   after about three hours of scripted page loads): every read answers 500, the app says it
   cannot reach the backend and a sign-in in a script times out, while the ports still answer.
@@ -386,7 +396,7 @@ it into the feature's own bullet, because nobody can have hit a bug in a version
 ## Quick triage checklist
 - Is the user authenticated, and is `isHydrated` true?
 - Is this the demo account? Every write is refused, by design — check `isReadOnly`.
-- Is `loadError` set? An empty screen and a failed read look identical without it.
+- Is `loadError` set? The store is empty after a failed first read too: `isArchiveUnread` tells the two apart.
 - Are due dates day keys and timestamps instants?
 - Is a step being sorted by `order` outside its sibling group?
 - Does the write path surface its own failure?

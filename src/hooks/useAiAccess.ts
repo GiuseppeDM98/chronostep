@@ -1,5 +1,5 @@
 /**
- * Whether this account may use the capture screen, asked before the screen offers anything.
+ * Whether this account may use the AI, asked before a screen offers it.
  *
  * The rule itself lives on the server, in `isAllowed`, and is enforced there on every POST. This
  * hook exists so the interface can be honest before the fact: the demo account's credentials are

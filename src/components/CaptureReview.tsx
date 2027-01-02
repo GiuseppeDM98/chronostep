@@ -284,6 +284,8 @@ export type CaptureReviewProps = {
   excluded: Set<string>;
   /** True while the plan is being written: every control freezes rather than racing the writes. */
   disabled: boolean;
+  /** In a dialog, where four controls abreast would cut the longest of their words. */
+  narrow?: boolean;
   /** No note can be dated after it: see `futureLogCount`. */
   today: DayKey;
   /** What will be written, from `selectedPlan`: a note of a task left out is not in it. */
@@ -312,6 +314,7 @@ const CaptureReview = ({
   plan,
   excluded,
   disabled,
+  narrow = false,
   today,
   written,
   closing,
@@ -366,7 +369,7 @@ const CaptureReview = ({
                     )}
                   </Field>
 
-                  <div className="grid gap-3 sm:grid-cols-4">
+                  <div className={`grid gap-3 ${narrow ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
                     <Field label="Stato" labelHidden>
                       {(props) => (
                         <Select

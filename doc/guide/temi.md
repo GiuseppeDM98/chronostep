@@ -230,7 +230,7 @@ Sand by day with a haze from the top (`panel` into `ground`, 26rem), night blue 
 verdict, labels and controls in Julius Sans One, one weight: nothing asks it for bold, and it has
 no italic, so no `<em>` goes inside a control. Verdicts at 1.5rem, 1.875rem from 640px, the home
 one at 2.25rem, in capitals on a measure of 18.5em. A 4px `ink` slab closes the two-row header,
-which sits on `ground` (90px in all, 3 more than Verdetto's). Markers are bars, 3 by 20px. A dialog's
+which sits on `ground` (90px in all from 640px, 132px below: 3 more than Verdetto's). Markers are bars, 3 by 20px. A dialog's
 title is 1.125rem in capitals.
 
 - **The sun** is on Oggi's verdict block and on the sign-in wall only, from 1200px: a 34rem ring
@@ -275,7 +275,7 @@ stylesheet by family.
   classes of the markup, where the marker and the swatch get their colour — and holds the
   contrasts of the text that sits on armour. This is what lets Fucina alone bend «the primary action is ink»: its
   primary `Button` is an armour plate with a gold edge.
-- **The header** is the re-mapped surface: armour ground, a 2px gold seam under it (88px in all,
+- **The header** is the re-mapped surface: armour ground, a 2px gold seam under it (88px in all from 640px, 130px below,
   one more than Verdetto's), and from 640px a 15rem plate hanging 9px below its centre. The plate covers the top 9px of what follows and no
   word: the read-only band takes 0.75rem of padding at its top from 640px. Inside the header the
   active mark and the focus ring are gold, and the selected mode
@@ -356,12 +356,12 @@ what moves in every world moves here too: the pending spinner.
   the sky is about 4.58:1, `good` at the very top of the page under the violet cloud: the margin
   there is thin, and no check of the suite looks at text on the clouds. The header has no fill, and is as tall as Verdetto's at every width.
 - **Section numbers** («Numbers that are decoration», below): `01 /`, `02 /` before the `h2` label
-  of a `section`. `/tasks`, Report and Timeline have no numbered section; a day of Timeline and
+  of a `section`. `/tasks`, Report and Timeline have no numbered section of their own; a proposal in the Cattura box, drawn outside `main`, numbers its sections from `01 /` over any page; a day of Timeline and
   the calendar of Insights, headed by its month, are `data-cs="day"`, because a number before a
   date would read as data («01 / DICEMBRE 2026» was read as a date by a reader of the session's photos who did not know the app).
 - **The dateline** made of words takes an 8px accent ring before it; the task page's, which holds a
   row of elements with the task's title among them, takes none.
-- **The horizon** closes every verdict block in place of its rule: one shallow arc, in three forms.
+- **The horizon** closes every verdict block in place of its rule, but for one in a dialog, which closes with a `line-strong` rule (an arc as wide as the window would make the panel scroll sideways): one shallow arc, in three forms.
   From 1100px the border of an ellipse as wide as the window plus 8rem, centred on the block, its
   ends cut by the root. Below 1100px a curve drawn by a mask over a flat fill, on a box as wide as
   the window less 1.25rem, a scrollbar's width: it stops about 10px short of each edge, and nothing
@@ -480,7 +480,7 @@ what moves in every world moves here too: the pending spinner.
   headed by a date (a day of Timeline, the month over the calendar of Insights) is `day`, ticked in Fucina (its selector names both hooks, in forced colours too) and
   not numbered. A `section` whose heading is not a visible `h2.cs-label` still advances the
   counter: the next number skips one.
-- **Numbers that are decoration** are CSS counters on a pseudo-element: `counter-reset` on `main`,
+- **Numbers that are decoration** are CSS counters on a pseudo-element: `counter-reset` on `main` (the Cattura box is outside it, and its sibling sections count from the first of them),
   `counter-increment` on the section, `content: counter(…)` on the heading's `::before`. They count
   the sections on screen now, so one that appears shifts those after it. The alternative-text
   syntax, `content: … / ""`, hides them from assistive technology, and sits in an `@supports`

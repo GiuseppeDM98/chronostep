@@ -37,7 +37,8 @@ nested steps, and the account says which piece the days went into, with the note
 ## Operating Context
 
 - Desktop. The phone is tolerated; it is not the case to optimise for.
-- Short visits repeated across the day, not one long sitting.
+- Short visits repeated across the day, not one long sitting: a line typed from whatever screen is open
+  is one of them.
 - Intense stretches alternate with dead weeks: the interface meets thin data regularly.
 
 **Waiting.** «Ready» and «finished» are two moments: when his part is done and somebody else has the
@@ -78,7 +79,8 @@ deadline, whom a task waits for, its estimate and its priority, each shown as «
 deletes, renames, re-tags or rewrites a description. It may estimate the hours of a piece of work from
 the closed tasks that resemble it: in the proposal such a figure says «stima dell'AI» until he edits it, and
 on a task's page the sentence says so too, when the estimate is the task's own and not the sum of its steps'. One the
-notes state is his. It is not an assistant and it is not a chat —
+notes state is his. It is reachable from every screen: a box opens over it with a key, and the same line that
+tells it something also finds a task by its title and opens it, with no AI. It is not an assistant and it is not a chat —
 it is a pass from text to proposal, with at most one stop on the way: when the notes leave open
 something that would change the proposal, it asks a few questions first, once, each with ready
 answers, and every one of them can be left alone. **The proposal is not data**: it arrives fully ticked
@@ -93,10 +95,11 @@ as stated hours, before anything is worked out, and this is the last screen wher
   the questions that come before one, and the client is always the one that writes.
 - Firebase client SDK: email/password Auth and Firestore. The Firestore rules are the only boundary
   between two accounts' data — there is no server tier that could check again.
-- Capture from notes is optional: without `ANTHROPIC_API_KEY` the app works in full and the screen
-  says the feature is off. Access is restricted to a list of addresses, because the demo account is
+- Capture from notes is optional: without `ANTHROPIC_API_KEY` the app works in full and Cattura
+  says the feature is off; its box still finds and opens a task, with no AI. Access is restricted to a list of addresses, because the demo account is
   public and every request costs money. **The demo account is deliberately outside that list**, and
-  the screen it lands on says so and offers nothing to click — a control that fails after the fact
+  the page it lands on says so and offers nothing to click, and the box offers its search with a sentence in
+  place of «Leggi» — a control that fails after the fact
   is a worse answer than one that never pretended.
 - No realtime listeners: read on demand, re-read after every write.
 - Registrations can be closed through an environment variable. Being `NEXT_PUBLIC_`, it is an

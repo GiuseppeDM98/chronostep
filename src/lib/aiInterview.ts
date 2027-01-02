@@ -4,11 +4,11 @@
  * Cattura is still not a chat. When the notes leave open something that would change the plan, the
  * model may ask once — a handful of questions, each with ready answers — and the proposal comes
  * after. There is no second round, and nothing is remembered: the questions and the answers live in
- * the page and travel back with the notes, so the route stays as stateless as it was.
+ * the screen that asked them, the capture page or its box, and travel back with the notes, so the route stays as stateless as it was.
  *
  * Everything here is pure and free of the SDK, like `aiReply.ts`, so the suite can drive it. Both
  * sides use it: the route to decide whether a reply is questions or a plan and to validate what the
- * browser sends back, the page to turn ticks and typed text into the lines the model will read.
+ * browser sends back, the browser to turn ticks and typed text into the lines the model will read.
  */
 
 export const MAX_QUESTIONS = 4;

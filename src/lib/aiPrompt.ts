@@ -61,6 +61,8 @@ export type CaptureContextPayload = {
   tags: string[];
   /** Closed tasks, newest first, so an estimate can lean on what similar work took. */
   closed: CaptureContextClosed[];
+  /** The task open on the screen the notes were typed from. Only ever one of `tasks`. */
+  focusTaskId?: string;
 };
 
 /**
@@ -396,6 +398,10 @@ export const buildCaptureSystemPrompt = (today: DayKey, answered = false): strin
           "   on a vague resemblance: if you are not sure which one the note means, ask (rule 17); never",
           "   change or extend something on a guess.",
         ]),
+    "   When a task is given as open on the screen, «questo», «questa cosa» or a verb with no object",
+    "   («è finito», «slitta a venerdì») mean that task. A name in the notes always wins over it.",
+    "   Something new to do is a new task, also then: never attach it to the open task because it is",
+    "   open.",
     "5. Use `logs` only for work the notes report as ALREADY DONE. Set `durationMinutes` only when the",
     "   notes state how long it took; never estimate it. A duration stated here is taken as the",
     "   person's word, before anything is worked out for that day.",
@@ -474,14 +480,20 @@ const estimateText = (minutes?: number): string | undefined =>
  * in `tasks`, with the id that lets it be reopened, and in `closed`, without one.
  *
  * Cut here, before it leaves the browser: what is not going to be read does not travel. What it
- * sends is promised to the person in two places that change with it: the hint under the notes on
- * the capture page, and SETUP.md, «What travels to Anthropic».
+ * sends is promised to the person in places that change with it: the hint under the notes on the
+ * capture page, the line under the field of the Cattura box, and SETUP.md, «What travels to
+ * Anthropic».
+ *
+ * @param focusTaskId - The task open on the screen. Left out when it is not one of `tasks` (deleted
+ *   meanwhile); otherwise it is always among those listed, or the model would be told of a task it
+ *   cannot point at.
  */
 export const buildCapturePayload = (
   tasks: Task[],
   steps: Step[],
   workLogs: WorkLog[],
   worked: Worked,
+  focusTaskId?: string,
 ): CaptureContextPayload => {
   const stepsOf = (task: Task) => steps.filter((step) => step.taskId === task.id);
   const ordered = [...tasks].sort(
@@ -489,6 +501,10 @@ export const buildCapturePayload = (
       Number(a.status === "done") - Number(b.status === "done") ||
       b.updatedAt.localeCompare(a.updatedAt),
   );
+  const focusAt = ordered.findIndex((task) => task.id === focusTaskId);
+  if (focusAt >= MAX_CONTEXT_TASKS) {
+    ordered.splice(MAX_CONTEXT_TASKS - 1, 0, ...ordered.splice(focusAt, 1));
+  }
   const tags = new Set([...tasks, ...workLogs].flatMap((item) => item.tags ?? []));
 
   const closed = tasks
@@ -527,6 +543,7 @@ export const buildCapturePayload = (
     })),
     tags: Array.from(tags).slice(0, MAX_CONTEXT_TAGS),
     closed,
+    ...(focusAt >= 0 ? { focusTaskId } : {}),
   };
 };
 
@@ -583,12 +600,16 @@ export const serializeCaptureContext = (payload: CaptureContextPayload): string 
   const closedBlock =
     closed.length > 0 ? `\n\nTASK CHIUSI DI RECENTE (per stimare):\n${closed.join("\n")}` : "";
 
-  return `ARCHIVIO (task esistenti e i loro step):\n${lines.join("\n")}${tagLine}${closedBlock}`;
+  // Looked up in the list, never printed as it came: an id that is not there says nothing.
+  const open = tasks.find((task) => task.id === payload.focusTaskId);
+  const openLine = open ? `TASK APERTO SULLO SCHERMO: [${open.id}] ${open.title}\n\n` : "";
+
+  return `${openLine}ARCHIVIO (task esistenti e i loro step):\n${lines.join("\n")}${tagLine}${closedBlock}`;
 };
 
 /**
- * The user turn: the archive first (stable, cacheable), the notes after it, and — on the second
- * round — the questions already asked with what the person answered.
+ * The user turn: the task open on the screen when there is one, the archive, the notes after it,
+ * and — on the second round — the questions already asked with what the person answered.
  */
 export const buildCaptureUserMessage = (
   notes: string,

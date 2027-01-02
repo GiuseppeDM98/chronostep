@@ -236,11 +236,12 @@ of what will be sent. In order:
 - `readHold` is «Ferma la dettatura per leggere.» while listening, otherwise «Preparo l'immagine…»
   while preparing. The page's «Leggi le note», the box's «Leggi», Enter in the box and `read.run`
   itself all ask `canRead` in place of the test on empty notes; the other conditions of the two
-  buttons stay. `readHold` is shown beside the button, `role="status"`.
+  buttons stay. The guard on empty notes inside `requestProposal` goes too, for both rounds, and under
+  «Scritto.» the box shows «Leggi» while there is text or a picture. `readHold` is shown beside the button, `role="status"`.
 - The body gains `images` (`mediaType` and `data` only). Pictures stay attached through a round of
   questions — the second request resends them — and beside the proposal, so «Leggi le note»
   pressed again sends them again. `clearImages` runs when a write ends with nothing failed and
-  when «Scarta la proposta» is pressed; `reset` («Torna alla frase», «Torna alle note») keeps them.
+  when «Scarta la proposta» is pressed, which calls `reset` and then `clearImages`; `reset` («Torna alla frase», «Torna alle note») keeps them.
 - `CaptureBox` counts an attached picture among what makes it dirty, so Escape asks first.
 - `route.ts` → `CaptureRequest` gains `images: CaptureImage[]`. `readRequest`:
   `images = readImages(source.images)`, a string is a 400; then `readNotes(source.notes,
@@ -273,7 +274,9 @@ of what will be sent. In order:
 
 ### 4.3 The picture controls (box and page, one component)
 
-`src/components/CaptureAttachments.tsx` (new) wraps the text field of `CaptureBox` and of the page:
+`src/components/CaptureAttachments.tsx` (new) wraps the text field of `CaptureBox` and of the page. In the
+box what it draws under the field comes right after it, before the hint on the keys, the line on what is
+sent and the results:
 
 ```ts
 type CaptureAttachmentsProps = {
