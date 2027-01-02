@@ -367,7 +367,7 @@ writes. `closing` is `lastClose` when `lastClose.day === day`; the day is closed
 `closing?.closedAt` is present; `canEdit` is `!isReadOnly` and not closed. `loadError` with
 «Riprova» and «Leggo i dati…» are shown as on every page; «Leggo i dati…» stays until the settings
 have been read or have failed (`useSettings()`), because without the length of the day no hour is
-known, and a failed read shows the note `useWorked()` asks every page for (spec 08, § 4.2). Section
+known, and a failed read shows the note `useWorked()` asks every page for (`WorkdayUnreadNote`). Section
 headings are `cs-label`; the sections, lists, fields and notes carry their `data-cs` hook.
 
 - **Dateline**: «Chiusura di *venerdì 16 gennaio*». When `todayKey(useNow())` is no longer `day`, a
@@ -433,7 +433,7 @@ export const readDayClose = (input: DayCloseInput): DayCloseReading;
   | `parseHours(typed)` | What the page does |
   |---|---|
   | `null` (empty) | Writes nothing and says nothing |
-  | `undefined` (not a figure), 0, or more than 720 | Writes nothing; beside the field «Fra 1 minuto e 12 ore: per esempio 1,25.», as the note dialog of spec 08 |
+  | `undefined` (not a figure), 0, or more than 720 | Writes nothing; beside the field (`Field`'s `error`) «Fra 1 minuto e 12 ore: per esempio 1,25.», as the dialog of a log entry |
   | 1 to 720 | Writes the note with that `durationMinutes` |
 
 - **«Manca qualcosa?»** (when `canEdit`): a `Field` with a `TextInput` that runs `searchJobs` over

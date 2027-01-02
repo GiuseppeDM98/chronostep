@@ -19,7 +19,6 @@ import {
   formatMinutes,
   formatMonthKey,
   instantDayKey,
-  instantMonthKey,
   normalizeDayKey,
   todayKey,
 } from "../src/lib/dates.ts";
@@ -88,7 +87,6 @@ check("un work log serale finisce nella giornata locale, non in quella UTC", () 
   // 23:30 locali: l'istante cade il giorno dopo in UTC per chi sta a est di Greenwich.
   const evening = new Date(2026, 7, 27, 23, 30, 0);
   assert.equal(instantDayKey(evening.toISOString()), "2026-08-27");
-  assert.equal(instantMonthKey(evening.toISOString()), "2026-08");
 });
 
 check("un work log mattutino resta nella stessa giornata locale", () => {

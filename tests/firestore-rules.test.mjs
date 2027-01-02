@@ -211,6 +211,13 @@ await check(APP, "updateStepOrders (writeBatch)", () => {
 await check(APP, "createWorkLog di una nota (addDoc)", () =>
   assertSucceeds(addDoc(collection(alice, "workLogs"), workLog("alice", "taskA", { type: "note" }))));
 
+await check(APP, "«Ci ho lavorato oggi»: un segno senza testo né durata, e nessun altro tipo", async () => {
+  await assertSucceeds(
+    addDoc(collection(alice, "workLogs"), workLog("alice", "taskA", { type: "mark", message: null, tags: [] })),
+  );
+  await assertFails(addDoc(collection(alice, "workLogs"), workLog("alice", "taskA", { type: "pause" })));
+});
+
 // Nothing in the app writes a `stop` any more, but the archive holds them and the rules did not
 // change: a check that fails here says the old entries' shape has stopped being valid.
 await check(APP, "uno stop con durata resta valido per il suo proprietario", () =>
@@ -325,6 +332,9 @@ await check(DEMO, "controllo positivo — dana registra una voce di work log", (
 
 await check(DEMO, "il demo NON registra una voce di work log", () =>
   assertFails(addDoc(collection(demo, "workLogs"), workLog("demoUser", "taskDemo"))));
+
+await check(DEMO, "demo: nemmeno un segno", () =>
+  assertFails(addDoc(collection(demo, "workLogs"), workLog("demoUser", "taskDemo", { type: "mark" }))));
 
 await check(DEMO, "controllo positivo — dana cancella il proprio step", () =>
   assertSucceeds(deleteDoc(doc(dana, "steps", "stepDana"))));
@@ -562,6 +572,13 @@ await check(SETTINGS, "dopo quanti giorni sollecitare: 3 sì; 0, 31 e 2,5 NO", a
     setDoc(doc(alice, "userSettings", "alice"), settings("alice", { remindAfterDays }), { merge: true });
   await assertSucceeds(save(3));
   for (const days of [0, 31, 2.5]) await assertFails(save(days));
+});
+
+await check(SETTINGS, "quanto è lunga una giornata: 480 e 435 sì, vuota sì; 30, 1000, 440,5 e «8» NO", async () => {
+  const save = (workdayMinutes) =>
+    setDoc(doc(alice, "userSettings", "alice"), settings("alice", { workdayMinutes }), { merge: true });
+  for (const minutes of [480, 435, 60, 960, null]) await assertSucceeds(save(minutes));
+  for (const minutes of [30, 1000, 440.5, "8"]) await assertFails(save(minutes));
 });
 
 // ── Report ─────────────────────────────────────────────────────────────────────

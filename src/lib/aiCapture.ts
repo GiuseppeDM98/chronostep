@@ -27,6 +27,8 @@
 import { dayKeyToLocalDate, localDayKey, type DayKey } from "./dates";
 import type { Step, StepStatus, Task, TaskPriority, TaskStatus } from "./types";
 
+export { logTimestamp } from "./dates";
+
 // ─── Bounds ──────────────────────────────────────────────────────────────────
 
 /** `validNewTask` / `validNewStep` in firestore.rules reject a title longer than this. */
@@ -91,7 +93,7 @@ export type CaptureAdditionDraft = {
  * Always a `note`, never a `start` or a `stop`: those are old entries, made by hand or by the timer
  * the app once had, and nothing in the app writes them any more. A note carrying
  * an explicit `durationMinutes` says "I worked this long", which is a claim the user makes and
- * confirms — and `buildTaskActivity` counts it exactly like any other duration, which is why
+ * confirms — and it counts as stated hours, taken before anything is worked out, which is why
  * the review screen never writes one without showing it first.
  *
  * It hangs off exactly one of two things: `taskId`, a task that already exists, or `taskRef`, a
@@ -597,16 +599,11 @@ export const blankTitleCount = (plan: CapturePlan): number => {
 };
 
 /**
- * The instant a note is filed at.
+ * How many notes of this plan are dated after today.
  *
- * A note dictated as "ieri" carries a day, not a moment, and the work log stores moments. Local
- * noon is the safe representative of a local day: far enough from both midnights that no timezone
- * offset or daylight-saving shift can move it onto the neighbouring day, which is exactly the
- * failure `dates.ts` exists to prevent.
+ * A note is work already done, and its day counts as a day worked on its task: dated tomorrow it
+ * would fill a day that has not come. The model can misread a date and the review can be mistyped,
+ * so the screen holds the button as it does for a blank title.
  */
-export const logTimestamp = (dayKey: DayKey | undefined, now: Date): string => {
-  if (!dayKey) return now.toISOString();
-  const noon = dayKeyToLocalDate(dayKey);
-  noon.setHours(12, 0, 0, 0);
-  return noon.toISOString();
-};
+export const futureLogCount = (plan: CapturePlan, today: DayKey): number =>
+  plan.logs.filter((log) => log.dayKey !== undefined && log.dayKey > today).length;

@@ -22,17 +22,17 @@ next one sees.
 ## Product Purpose
 
 Hold together three things that usually sit in different tools: **what there is to do**, **how it
-breaks down**, and **where the hours went**. Success is that at the end of the month a trustworthy
-monthly report exists without anyone having had to reconstruct a day from memory, and that on
-opening the app it takes seconds to see what deserves attention now.
+breaks down**, and **which days went into it**. Success is that at the end of the month there is an
+account of the days worked, and of roughly how many hours, without anyone having tracked time, and
+that on opening the app it takes seconds to see what deserves attention now.
 
 ## Positioning
 
-The mechanism a task manager does not have and a time tracker does not either: **time attaches to
-the step, not only to the task**. A task breaks down into nested steps with ordering and
-reparenting; the work log keeps the note of what was done. It
-follows that the monthly report does not only say "8 hours on this job" but which piece of the job
-they went into, with the note of why right beside it.
+The mechanism a task manager does not have and a time tracker does not either: **the diary works out
+the days and the hours from what was done**. Closing a step, setting a task «In attesa», writing a
+note are dated facts; a day on which one happened is a day worked on that task, and the hours of a
+working day are shared among the tasks of that day. It goes step by step: a task breaks down into
+nested steps, and the account says which piece the days went into, with the note of why beside it.
 
 ## Operating Context
 
@@ -47,11 +47,16 @@ deadline says: it comes back as something to chase, on the day he gave or after 
 ## Capabilities and Constraints
 
 **Domain model.** Task → nested Steps (ordering, reparenting, auto-completion upwards) → Work log
-(notes, and the
-sessions of the old timer, with tags and duration). Every document carries a `userId`.
+(notes, marks of a
+day worked, and old sessions, with tags and duration). Every document carries a `userId`.
 Tasks and steps know when they were started and closed, whom they wait for and what they were
 estimated at; every change of status, deadline or estimate leaves a dated record, which can be
 marked as a mistake and never rewritten.
+
+**Worked days and hours.** A day is worked on a task when something was done on it by hand; «Ci ho
+lavorato oggi» says so in one click. Hours are of two kinds, kept apart: **stated**, his word, and
+**worked out** from a working day whose length is a setting (8 hours by default), always said with
+«circa». Every figure is read to the quarter hour; a few stated minutes stay as they are.
 
 **The spread of granularity is the central design constraint.** A task ranges from «ricordarmi
 di mandare quella mail» ("remind me to send that email") — no steps, no logs, a ten-minute
@@ -73,8 +78,8 @@ it is a pass from text to proposal, with at most one stop on the way: when the n
 something that would change the proposal, it asks a few questions first, once, each with ready
 answers, and every one of them can be left alone. **The proposal is not data**: it arrives fully ticked
 and editable, and becomes part of the record only when the user presses the button. That matters
-most for the minutes: a note carrying a duration weighs on the monthly report exactly like any other
-duration, and this is the last screen where it can be refused (principle 4).
+most for the minutes: a note carrying a duration is taken as stated hours, before anything is worked
+out, and this is the last screen where it can be refused (principle 4).
 
 **Technical.**
 - Next.js App Router; every page is a client component. No server actions, and **exactly one server
@@ -115,8 +120,10 @@ own data and needs neither instruction nor praise.
    data and must be able to say that things are going badly. A flattering verdict is a bug.
 3. **Thin data is the normal state, not an edge case.** A new account, a dead month, a task with no
    steps: they are routine and have to be designed for, not patched over with a blank.
-4. **Recorded time has to be defensible.** Better to leave minutes uncounted than to invent them: an
-   ambiguous session is dropped, not rounded.
+4. **Stated hours are his word; worked-out hours are an estimate, and say so every time.** The first are
+   shown to the quarter hour like the rest, the second always carry «circa». It replaces «better
+   uncounted than invented» (owner, 2026-12-25): filling in time «è proprio un pain che vorrei evitare
+   e che vorrei che l'app gestisse da solo». No sentence judges a month by hours nobody measured.
 5. **No write fails silently.** If a save does not go through the user has to see it, because there
    is no server that can make it good afterwards.
 

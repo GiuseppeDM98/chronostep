@@ -16,7 +16,7 @@
  *    shape, so documents written by the previous build keep reading correctly.
  *
  * 2. INSTANTS (`WorkLog.timestamp`) are moments in time: when an entry was written, or local
- *    noon of the day a Cattura note names. The day a user files an instant under is their LOCAL
+ *    noon of the day an entry was dated by hand or by Cattura. The day a user files an instant under is their LOCAL
  *    day — a log written at 23:30 in Rome belongs to that evening, not to the next morning in UTC.
  *
  * Mixing the two is what made the Insights heatmap (UTC days) disagree with the monthly trends
@@ -45,9 +45,6 @@ export const localDayKey = (date: Date): DayKey =>
 
 /** The local day key for an instant stored as an ISO string. */
 export const instantDayKey = (iso: string): DayKey => localDayKey(new Date(iso));
-
-/** The local month key for an instant stored as an ISO string. */
-export const instantMonthKey = (iso: string): MonthKey => instantDayKey(iso).slice(0, 7);
 
 /** Today, in the user's timezone. Pass `now` so callers can recompute rather than freeze it. */
 export const todayKey = (now: Date = new Date()): DayKey => localDayKey(now);
@@ -163,6 +160,21 @@ export const beforeDay = (preposition: DayPreposition, day: DayKey): string =>
 export const withArticle = (preposition: DayPreposition, date: string): string =>
   `${joined(preposition, parseInt(date, 10))}${date}`;
 
+/**
+ * The instant a note is filed at.
+ *
+ * A note dictated as "ieri", or dated by hand, carries a day, not a moment, and the work log stores moments. Local
+ * noon is the safe representative of a local day: far enough from both midnights that no timezone
+ * offset or daylight-saving shift can move it onto the neighbouring day, which is exactly the
+ * failure this module exists to prevent.
+ */
+export const logTimestamp = (dayKey: DayKey | undefined, now: Date): string => {
+  if (!dayKey) return now.toISOString();
+  const noon = dayKeyToLocalDate(dayKey);
+  noon.setHours(12, 0, 0, 0);
+  return noon.toISOString();
+};
+
 /** Minutes as a compact "2h 30m" / "45m" label. */
 export const formatMinutes = (totalMinutes: number): string => {
   const rounded = Math.max(0, Math.round(totalMinutes));
@@ -184,3 +196,7 @@ export const parseHours = (typed: string): number | null | undefined => {
   if (value === "") return null;
   return /^(\d+\.?\d*|\.\d+)$/.test(value) ? Math.round(Number(value) * 60) : undefined;
 };
+
+/** Minutes as the hours a person types: 75 → «1,25». Two decimals at most, so it can round. */
+export const hoursText = (minutes?: number): string =>
+  minutes === undefined ? "" : String(Math.round((minutes / 60) * 100) / 100).replace(".", ",");

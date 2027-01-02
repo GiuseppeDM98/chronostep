@@ -13,22 +13,20 @@ that have already caught someone. Keep it concise and actionable.
 
 ## Current status
 
-**Latest — 2027-01-01. A task and a step know when they were started and closed, whom they wait for
-and what they were estimated at; every change of status, deadline or estimate leaves a dated record.**
-Verified against the emulators, in the four worlds, light and dark.
+**Latest — 2027-01-02. Every figure of minutes is now worked days and hours**, worked out from what is
+done on a task, to the quarter hour, with «circa» when nobody stated them. Verified on the
+emulators, in the four worlds.
 
-- «Fermo» is «In attesa», on steps too: not lateness, but something to chase, in amber. The task page
-  has «Storia», where a record can be marked «Era un errore»; the settings, «Sollecita dopo». How it
-  all works, its traps and limits: [doc/guide/fatti.md](./doc/guide/fatti.md).
-- **In production since 2027-01-01** (merge `1b2f85e`, the rules deployed by the owner before it). The
-  session saw, without signing in, that the scripts served carry the new words and no longer «Fermo».
-  Asked about the trial there, a moved deadline read in «Storia», the owner said «È andata bene».
-- **The owner's, behind the sign-in on the live site**: Oggi and Insights with the working days, the
-  pages without the timer, Parsec, the long words, the form dialogs, and his first use of Cattura in
-  production.
-- **Next**: the series `doc/spec/compagno/` — twelve specs left, one session each, in the order
-  of its index. The next step is `/implementa doc/spec/compagno/08-worked-days.md`. Until it no manual
-  control records minutes, only Cattura does.
+- «Ci ho lavorato oggi» on a task, «Giorno» and «Durata (ore)» on a log entry, «Ore di una giornata» in
+  the settings. How it works, its limits: [doc/guide/tempo.md](./doc/guide/tempo.md).
+- **Not in production yet**; the rules are, deployed by the owner on 2027-01-02. The owner's, after the
+  merge, signed in on the live site: mark a task he worked on, read its days and the week on
+  Oggi, set the length of his day. The mark going through shows that the new rules are live; refused
+  in the minutes after the deploy, it is pressed again.
+- **The owner's from before, on the live site**: Oggi and Insights with the working days, the pages without the timer, Parsec, the long words, the
+  form dialogs, and his first use of Cattura in production.
+- **Next**: the series `doc/spec/compagno/` — eleven specs left, one session each, in the order
+  of its index. The next step is `/implementa doc/spec/compagno/09-capture-changes.md`.
 
 ## Tech stack (from package.json)
 - Next.js 16.4.6 (App Router, Turbopack) · React 18.2 · React DOM 18.2
@@ -79,10 +77,11 @@ stored as `"2026-08-27"`. A work-log timestamp is an instant, and the day it is 
 viewer's **local** day. `normalizeDayKey` still reads the old UTC-midnight shape.
 A distance a person reads is in working days (`src/lib/workdays.ts`).
 
-**Sessions are paired over the complete log history, then filtered** (`src/lib/insights.ts`).
-Pairing a filtered slice makes a session that straddles the filter worth zero minutes everywhere.
-Sessions are keyed by `taskId + stepId`, a `stop` always closes its session even when it also
-carries `durationMinutes`, and a pair longer than 12 hours is dropped as a forgotten stop.
+**Hours are worked out, and say so** (`src/lib/worked.ts`). What the owner states is taken first, the
+rest of a working day is split among the tasks touched that day. The two kinds stay apart up to the
+label, and nothing worked out is ever stored. Old sessions only feed the stated minutes: paired over the
+complete history, by `taskId + stepId`, a `stop` always closing its session, a pair longer than 12
+hours dropped as a forgotten stop (`src/lib/insights.ts`).
 
 **Every read of the archive asks the server.** `getDocsFromServer` and `getDocFromServer`, never `getDocs`: with no
 persistence configured the cache holds nothing to count on (writes still waiting, at most), and
@@ -142,11 +141,13 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | Path | Responsibility |
 |---|---|
 | `src/lib/verdicts.ts` | The verdict engine: `readToday`, `readTask`, `readInsights`, `readTaskList`, `readSlice`, `readCapture`, `readSettings`, `nextDecisions`, `restOfTheDesk` |
-| `src/lib/dates.ts` | Day keys, due dates, instants, formatting, `formatMinutes` |
+| `src/lib/dates.ts` | Day keys, due dates, instants, `logTimestamp`, formatting, `formatMinutes`, hours typed by hand (`parseHours`, `hoursText`) |
 | `src/lib/workdays.ts` | Working-day arithmetic, `dueDayOf` for a stored due date, `readDue`, and `describeDue`, the phrase a row carries beside a due date |
 | `src/lib/facts.ts` | What a change means for the course of a task or a step, the record it leaves, and what a history adds up to: `deriveFacts`, `beginningOf`, `beginningUnder`, `creationRecords`, `dueMoves`, `waitingStretches`, `readHistory`, `isDueToChase`, `ofWhom`, `parseEstimate` |
 | `src/lib/courseForm.ts` | The course fields of the three dialogs: which are on screen, what is refused, and only what was touched is sent |
-| `src/lib/insights.ts` | Session pairing, per-task rollups, daily/monthly buckets, tag grouping |
+| `src/lib/worked.ts` | Which days a task was worked on and how many hours that makes: `collectWorkFacts`, `buildWorked`, the sums over a scope and by tag, `estimateOf`, `formatHours`, `parseWorkday` |
+| `src/lib/logForm.ts` | The form of a log entry: its fields, what is refused, the day and the duration sent only when touched, which old entries stay on their step |
+| `src/lib/insights.ts` | The minutes each entry states, sessions paired; step counts; the newest texts of a task |
 | `src/lib/aiCapture.ts` | The plan's shape, `normalizeCapturePlan`, `resolveOutline`, `selectedPlan` |
 | `src/lib/aiPrompt.ts` | The JSON schema, the system prompt (one per round), the archive the model is shown |
 | `src/lib/aiInterview.ts` | The questions before a proposal: `readQuestions`, `readCaptureOutcome` (questions, a plan, or `unusable`; never questions twice), `describeAnswer`, `readInterview` for what the browser sends back |
@@ -159,6 +160,7 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/lib/colorMath.ts` | OKLCH to sRGB, WCAG contrast, distance between hues; used by `test:themes` |
 | `src/hooks/useTheme.tsx` | The mode and the world on screen, and their copy on the device |
 | `src/hooks/useRadioGroup.ts` | The keyboard of buttons that act as radios: one Tab stop, arrows, a held key counted once |
+| `src/hooks/useWorked.ts` | The one place that computes days and hours; `hoursKnown`, `workdayUnread` |
 | `src/hooks/useSettings.tsx` | The account's settings: the read at sign-in, `save`, `addToList` |
 | `src/components/WorldPicker.tsx` | The choice of a theme, and what its save has to say |
 | `src/components/WorldOrnament.tsx` | The drawn ornaments of the themes that have one: all in the markup, each shown by its theme's stylesheet in the place the rule names; rendered by the home verdict and by the sign-in wall |
@@ -167,30 +169,33 @@ nobody is signed in — `useAuth` empties it then, from whichever screen the sig
 | `src/hooks/useAsyncAction.ts` | One async action at a time, with `pending` and a visible `error`; `isMounted()` for what an action does after it ends to things outside its page (a navigation) |
 | `src/hooks/useNow.ts` | A clock that moves, so a tab left open overnight is not stuck on yesterday |
 | `src/components/ChangeHistory.tsx` | «Storia»: the records, newest first, and the mark «Era un errore» |
+| `src/components/HoursLabel.tsx` | Hours in a row, a cell, a heading; `HoursOrDash` where none is a value |
+| `src/components/WorkdayUnreadNote.tsx` | The note of the pages that print hours, when the settings were not read |
 | `src/components/CourseFields.tsx` | The fields of `courseForm.ts`, and the note of a refused form |
 | `src/components/CaptureQuestions.tsx` | The question form: ready answers, «Altro, lo scrivo io», and a way to leave each one alone |
 | `src/components/AccountBoundary.tsx` | Remounts every page when a different account signs in; the number it keys on is `nextScreenEpoch` in `src/lib/aiAccess.ts` |
 | `src/components/Dialog.tsx` | role, aria-modal, focus trap, focus restore, scroll lock, discard confirmation (asked by Escape, the cross, the backdrop and a form's «Annulla», through `footer(requestClose)`) |
 | `src/lib/formState.ts` | `sameFields`: a form compared whole with what it held when its dialog opened, so every field counts as an edit |
-| `src/components/controls.tsx` | `Field` generates the id and wires the label — a control cannot ship unlabelled |
+| `src/components/controls.tsx` | `Field` generates the id and wires the label — a control cannot ship unlabelled — and says a refusal beside it (`error`) |
 
 ## Data model
 See the README for the shapes. Every document carries `userId`. Timestamps are ISO strings; due
 dates are `YYYY-MM-DD`.
 
 ## Tests
-`npm test` runs seven suites. Each was checked against a deliberately broken copy of the code it
+`npm test` runs eight suites. Each was checked against a deliberately broken copy of the code it
 covers, to prove it is not vacuous.
 
 | Command | What it covers |
 |---|---|
-| `npm run test:rules` | 74 checks in the Firestore emulator: cross-account attacks, every real app flow, field validation, the demo account's read-only pairs, an account's settings, and the history: written with its change, never edited but for its mark |
+| `npm run test:rules` | 77 checks in the Firestore emulator: cross-account attacks, every real app flow, field validation, the demo account's read-only pairs, an account's settings, and the history: written with its change, never edited but for its mark |
 | `npm run test:dates` | Two files, dates (15 checks) and working days (13), each × 4 timezones (a date bug is invisible from Greenwich) |
-| `npm run test:insights` | Session pairing, which entries must keep their step, bucket agreement, tag de-duplication |
-| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session; that a closed task is not measured against today; that the calendar decides what is late and working days only how far; and, read from the source of the verdicts, the pages and the components, that no screen writes «giorni» without saying which |
+| `npm run test:insights` | Session pairing, which entries must keep their step, the newest texts of a task |
+| `npm run test:verdicts` | The verdict rules, including that bad news outranks momentum and that no verdict speaks of a running session; that a closed task is not measured against today; the week of Oggi, the estimate, and that no month is called better than another; that the calendar decides what is late and working days only how far; and, read from the source of the verdicts, the pages and the components, that no screen writes «giorni» without saying which |
 | `npm run test:themes` | Every theme, light and dark, read from the stylesheet: tokens, contrast, distance between hues; a theme's own tokens (their contrasts and distances, and that no other theme's rules define or read them); what a costume's rules may set (no colour on a word, the person's own words left as typed, armour never a word's colour and the red of judgement never a `background-color` of the stylesheet, no clip on a button, the gauge only on the home verdict; in Parsec nothing that glows or moves, the section number on `h2` alone and unread where the engine allows, `compact` read by that theme alone, a section headed by a date (a day of Timeline, the month of Insights) not numbered, the stars only in the margins beside the column and the class that breaks a work-log message in the five places that show one today, and for every other word with no space the rule on `body` with the app's own words taken out of it, the class where a button or a label holds the person's words, and no costume undoing it, the orbits only in their two places, the root clipping sideways only from the width at which an ornament leaves the window), and that the face it names is the one the layout loads; the script that runs before paint; whose theme is shown after a read, with another tab open too; that no label is set in the face of figures |
 | `npm run test:facts` | What every change of status, deadline and estimate stamps and records, which day a task takes as its start from its steps, the folding of a mistake, waits and durations, when to chase, the words «di Rossi», «dall'11», hours typed by hand, and what a dialog sends and refuses |
-| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that an entry written by hand is a note and an edit never sends its type, nor the step of one that counts only in its pair, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`); and, from the source of the store, that no task or step is written without its records, and that the cascade starts only from a step just done and stops at «In attesa» |
+| `npm run test:worked` | 22 checks: which facts make a worked day, how a day is split, the quarter hour and «circa», that Report, calendar and month add up the same minutes, tags, estimates, the length of the day, what the form of an entry sends and refuses; and, from the source, that no screen prints or adds up hours on its own |
+| `npm run test:capture` | What of the AI's output is refused (foreign ids, invented statuses, impossible days and durations), that the drawn level and the written level are one level, the exclusion cascade, which replies from Claude are read and which sentence a refused request gets, that the store's write guard does not call itself, which questions are shown and that there is never a second round, what becomes of the answers, that a reply which asks and proposes nothing is not shown as an empty plan, that the rules on dates, priority and asking are still written in the prompt, that a failed check is neither a refusal nor remembered (`createAccessCache`), that pages are remounted when a different account signs in and only then, that the store hands out an archive only to the account it was read for, that a proposal cannot be written during a re-read, which of several reads decides data and error (`settleRead`), that a failed re-read does not fail the write — a step's or Cattura's included — and every read asks the server, that a note dated after today holds the button, that an entry written by hand is a note and an edit never sends its type, nor the step of one that counts only in its pair, that a page that is gone does not navigate, that a capture write is known above the pages and removed only by the page that shows its outcome, that a read is given up after a time, that a form is «as it was» only when every field is (`sameFields`), and, read from the source of the two task pages, `Dialog` and `useFormDialogSave`: «Annulla» through `requestClose`, a snapshot at every opening, no bare `run` for a form's save, the save's turn, Enter held back while the band asks, a lost failure sent above the pages; that such a note stays until dismissed and is shown to its own account only (`createLostSaves`), and what it says: the thing by name, cut, and the reason without the database's own words (`describeLostSave`, `lostSaveLabel`); and, from the source of the store, that no task or step is written without its records, and that the cascade starts only from a step just done and stops at «In attesa» |
 
 ## Local development against the emulators
 ```bash
@@ -245,9 +250,10 @@ uid, its shape checked on update too, never deleted. `changes` is another: only 
   delete confirmations still close on a bare `run`: one that ends late closes the confirmation
   opened after it.
 - **An old `start` or `stop` that has no duration of its own counts only in its pair**, by task and
-  step. Its step cannot be changed (`isBoundToItsStep`, owner, 2027-01-01), so a whole pair on the
-  wrong step can only be deleted and told again with its duration (Cattura today, by hand from spec
-  08). Two ways to lose the minutes are left: deleting the `start` takes those of its `stop`, while
+  step. Its step cannot be changed while it has none (`isStepFixed`, owner, 2027-01-01): a pair on the
+  wrong step is moved by typing the duration on its `stop`, choosing the step and deleting the `start`,
+  which would stay open. Two ways to lose the minutes are left: deleting the `start` takes those of its
+  `stop`, whose day then gets a worked-out share, while
   the confirmation speaks of «questa voce»; and a `stop` with a duration moved to a step where such
   a pair is open closes it. The opposite too: a `stop` deleted, or one with a duration moved, can
   leave its `start` open to pair with a later `stop`, and minutes never worked are added. Nothing

@@ -17,7 +17,9 @@ import {
   type Refusal,
 } from "../../components/CourseFields";
 import Dialog from "../../components/Dialog";
+import HoursLabel from "../../components/HoursLabel";
 import Verdict from "../../components/Verdict";
+import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
 import {
   Button,
   DateInput,
@@ -33,13 +35,15 @@ import {
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
+import { useWorked } from "../../hooks/useWorked";
 import { emptyCourseForm, readCourseForm } from "../../lib/courseForm";
-import { formatDueDate, formatMinutes, todayKey } from "../../lib/dates";
-import { buildStepsByTask, buildTaskActivity, getTaskStepSummary } from "../../lib/insights";
+import { formatDueDate, todayKey } from "../../lib/dates";
+import { buildStepsByTask, getTaskStepSummary } from "../../lib/insights";
 import { sameFields } from "../../lib/formState";
 import { lostSaveLabel } from "../../lib/lostSaves";
 import { useFormDialogSave } from "../../hooks/useFormDialogSave";
 import { readTaskList } from "../../lib/verdicts";
+import { formatHours } from "../../lib/worked";
 import type { Task, TaskStatus } from "../../lib/types";
 
 type StatusFilter = "attivi" | "tutti" | TaskStatus;
@@ -94,7 +98,7 @@ const TasksPage = () => {
   const createSave = useFormDialogSave(create);
 
   const stepsByTask = useMemo(() => buildStepsByTask(steps), [steps]);
-  const { taskActivity } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
+  const worked = useWorked();
 
   const visibleTasks = useMemo(() => {
     const byStatus =
@@ -203,6 +207,8 @@ const TasksPage = () => {
           </div>
         ) : null}
 
+        <WorkdayUnreadNote show={worked.workdayUnread} />
+
         {!isHydrated ? (
           <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
@@ -255,7 +261,7 @@ const TasksPage = () => {
               <ul data-cs="rows" className="mt-8 border-t border-line">
                 {visibleTasks.map((task) => {
                   const progress = getTaskStepSummary(stepsByTask, task.id);
-                  const minutes = taskActivity.get(task.id)?.totalMinutes ?? 0;
+                  const hours = worked.byTask.get(task.id);
                   return (
                     <li
                       key={task.id}
@@ -287,17 +293,34 @@ const TasksPage = () => {
                         ) : null}
                       </div>
 
-                      <div className="flex shrink-0 items-baseline gap-4">
+                      {/* Columns from 640px; on a phone they do not fit beside «circa 21h 30m», so the
+                          values stand one after the other and an empty one leaves no gap. */}
+                      <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-x-4">
                         <StatusChip status={task.status} />
 
                         {/* A task with no steps prints nothing here rather than a hollow "0/0". */}
-                        <span data-numeric className="w-14 text-right font-mono text-tiny text-ink-muted">
+                        <span
+                          data-numeric
+                          className={`font-mono text-tiny text-ink-muted sm:block sm:w-14 sm:text-right ${
+                            progress.total > 0 ? "" : "hidden"
+                          }`}
+                        >
                           {progress.total > 0 ? `${progress.done}/${progress.total}` : ""}
                         </span>
-                        <span data-numeric className="w-16 text-right font-mono text-tiny text-ink-muted">
-                          {minutes > 0 ? formatMinutes(minutes) : ""}
+                        <span
+                          data-numeric
+                          className={`whitespace-nowrap font-mono text-tiny text-ink-muted sm:block sm:w-28 sm:text-right ${
+                            formatHours(hours) ? "" : "hidden"
+                          }`}
+                        >
+                          <HoursLabel hours={hours} />
                         </span>
-                        <span data-numeric className="w-20 text-right font-mono text-tiny text-ink-muted">
+                        <span
+                          data-numeric
+                          className={`font-mono text-tiny text-ink-muted sm:block sm:w-20 sm:text-right ${
+                            task.dueDate ? "" : "hidden"
+                          }`}
+                        >
                           {task.dueDate
                             ? formatDueDate(task.dueDate, { day: "numeric", month: "short" })
                             : ""}
@@ -307,7 +330,7 @@ const TasksPage = () => {
                           <button
                             type="button"
                             onClick={() => setPendingDelete(task)}
-                            className="cs-control text-tiny text-ink-muted underline underline-offset-4 transition-opacity hover:text-bad focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                            className="ml-auto cs-control text-tiny text-ink-muted underline underline-offset-4 transition-opacity hover:text-bad focus-visible:opacity-100 sm:ml-0 sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             Elimina
                           </button>
@@ -473,7 +496,7 @@ const TasksPage = () => {
             {logsUnder === 1 ? "voce di work log" : "voci di work log"}.
           </p>
           <p className="mt-3 font-prose text-base text-ink-muted">
-            Il tempo registrato su questo task non è recuperabile: non finisce in un cestino.
+            I suoi giorni di lavoro e le sue ore non si recuperano: non finisce in un cestino.
           </p>
         </Dialog>
       </main>

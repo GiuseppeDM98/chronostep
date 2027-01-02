@@ -5,8 +5,8 @@
  * Run with: npm run seed  (the emulators must already be running: npm run emulators)
  *
  * Everything is generated RELATIVE to today, so the fixture never goes stale: the verdicts always
- * have something current to say, the heatmap always covers the visible month, and the month-over-
- * month comparison always has a previous month to compare against.
+ * have something current to say, the calendar always covers the visible month, and there is always a
+ * previous month to set beside it.
  *
  * It writes through the rules-unit-testing harness with rules disabled — seeding is setup, and a
  * fixture that has to satisfy the security rules would quietly become a second, weaker test of them.
@@ -324,8 +324,8 @@ const build = (userId) => {
 
   moved("contratto-fornitore", null, "in_progress", "blocked", 2);
 
-  // Sessions spread over the last seven weeks, so the heatmap fills and the previous month has a
-  // total worth comparing against. Weekends stay light, as they would in a real diary.
+  // Sessions spread over the last seven weeks, so the calendar fills and the previous month has
+  // days and hours of its own. Weekends stay light, as they would in a real diary.
   const workLogs = [];
   const sessions = [
     { offset: -46, minutes: 150, task: "migrazione-listino", tags: ["interno", "listino"], note: "Estratto e ripulito il listino vecchio." },
@@ -399,6 +399,20 @@ const build = (userId) => {
       updatedAt: stamp,
     });
   note("log-listino", "migrazione-listino", workday(-1), 120, "Ricontrollati i codici doppi.");
+  // «Ci ho lavorato oggi», pressed on a day that the note of that morning already counts.
+  workLogs.push({
+    id: "log-segno",
+    userId,
+    taskId: "preventivo-rossi",
+    stepId: null,
+    message: null,
+    tags: [],
+    type: "mark",
+    timestamp: at(workday(-1), 17, 30),
+    durationMinutes: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
   note("log-sabato", "migrazione-listino", lastSaturday, null, "Riletto il listino a casa.");
   note("log-etichette", "etichette-magazzino", workday(-29), 120, "Provate le etichette nuove.");
   note("log-scheda", "scheda-scatole", workday(-21), 90, "Misurate le scatole campione.");

@@ -26,6 +26,7 @@ import {
   type CaptureStepDraft,
   type CaptureTaskDraft,
 } from "../lib/aiCapture";
+import type { DayKey } from "../lib/dates";
 import type { Step, StepStatus, Task, TaskStatus } from "../lib/types";
 import {
   DateInput,
@@ -218,6 +219,10 @@ export type CaptureReviewProps = {
   excluded: Set<string>;
   /** True while the plan is being written: every control freezes rather than racing the writes. */
   disabled: boolean;
+  /** No note can be dated after it: see `futureLogCount`. */
+  today: DayKey;
+  /** What will be written, from `selectedPlan`: a note of a task left out is not in it. */
+  written: CapturePlan;
   tasksById: Map<string, Task>;
   stepsById: Map<string, Step>;
   onToggle: (key: string) => void;
@@ -239,6 +244,8 @@ const CaptureReview = ({
   plan,
   excluded,
   disabled,
+  today,
+  written,
   tasksById,
   stepsById,
   onToggle,
@@ -501,6 +508,8 @@ const CaptureReview = ({
                         <DateInput
                           {...props}
                           value={log.dayKey ?? ""}
+                          max={today}
+                          aria-invalid={(written.logs.includes(log) && log.dayKey > today) || undefined}
                           disabled={disabled || dropped}
                           onChange={(event) =>
                             onLogChange(logIndex, { dayKey: event.target.value || undefined })

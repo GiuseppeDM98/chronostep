@@ -40,7 +40,7 @@ export type SettingsStore = {
   /** Empty until the account's document has been read; empty also when it does not exist. */
   settings: Partial<UserSettings>;
   isLoaded: boolean;
-  /** Set when the document could not be read. Only the settings page shows it. */
+  /** Set when the document could not be read. The settings page shows it, and the pages that print hours say what they stand on. */
   loadError: string | null;
   /** False for the demo account: its choices stay on the device. */
   canSave: boolean;

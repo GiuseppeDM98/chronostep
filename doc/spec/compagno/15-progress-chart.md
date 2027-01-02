@@ -15,7 +15,7 @@ andato, in quanto si è chiuso».
 Since spec 07 the data exists — each step's `closedOn`, each deadline move, each stretch spent
 waiting (`src/lib/facts.ts`) — and it is shown only as sentences and as the list «Storia» on the
 task page. Nothing draws it. The app draws four things, all on Insights, all bars: the calendar's
-days, the priorities, the tags, the months (`src/app/insights/page.tsx:337, 429, 474, 636`).
+days, the priorities, the tags, the months (`src/app/insights/page.tsx`).
 
 He chose the form from three sketches, kept in
 [`assets/progress-sketches.svg`](./assets/progress-sketches.svg) (D17): a stepped line of the steps closed over time, with

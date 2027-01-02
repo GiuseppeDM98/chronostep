@@ -33,6 +33,7 @@ import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
 import {
   blankTitleCount,
+  futureLogCount,
   buildCaptureContext,
   normalizeCapturePlan,
   planIsEmpty,
@@ -514,6 +515,7 @@ const CapturePage = () => {
   };
 
   const blankTitles = selected ? blankTitleCount(selected) : 0;
+  const futureLogs = selected ? futureLogCount(selected, todayKey(now)) : 0;
 
   const handleWrite = async () => {
     // Not while the notes are being read again: the proposal on screen is about to be replaced,
@@ -767,6 +769,8 @@ const CapturePage = () => {
               plan={plan}
               excluded={excluded}
               disabled={write.pending}
+              today={todayKey(now)}
+              written={selected}
               tasksById={tasksById}
               stepsById={stepsById}
               onToggle={toggle}
@@ -797,13 +801,21 @@ const CapturePage = () => {
               </p>
             ) : null}
 
+            {futureLogs > 0 ? (
+              <p role="status" className="mt-8 max-w-measure font-prose text-base text-bad">
+                {futureLogs === 1
+                  ? "Una nota porta una data che non è ancora arrivata. Correggila, oppure togli la spunta alla nota."
+                  : `${futureLogs} note portano una data che non è ancora arrivata. Correggile, oppure togli la spunta alle note.`}
+              </p>
+            ) : null}
+
             <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-line pt-6">
               <Button
                 variant="primary"
                 onClick={() => void handleWrite()}
                 pending={write.pending}
                 pendingLabel="Scrivo…"
-                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0}
+                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0 || futureLogs > 0}
               >
                 Scrivi in archivio
               </Button>

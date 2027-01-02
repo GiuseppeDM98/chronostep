@@ -1,28 +1,36 @@
 /**
- * Report — how the month's hours divide across tasks.
+ * Report — how the month's work divides across tasks, in days and in hours.
  *
- * Sessions are paired over the COMPLETE history and only then narrowed to the selected period, so a
- * session begun on the last evening of a month and stopped after midnight still reports its
- * minutes. Pairing the filtered slice instead — which is what this page used to do — made such a
- * session worth zero minutes in every month, because its start and its stop never appeared in the
- * same slice.
+ * The days and hours are worked out over the COMPLETE history and only then narrowed to the period
+ * and the tag, by day and by task. Narrowing the log first is what this page once did, and a session
+ * begun on the last evening of a month was worth nothing in either.
+ *
+ * The total row is not the sum of the column above it: two tasks worked on the same Monday are one
+ * day, and every label of hours is rounded to the quarter by itself.
  */
 "use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import { HoursOrDash } from "../../components/HoursLabel";
 import Verdict from "../../components/Verdict";
+import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
 import { ErrorNote, TagList } from "../../components/controls";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
-import { aOrAd, formatMinutes, instantDayKey, todayKey } from "../../lib/dates";
-import {
-  buildMonthlyReportSummary,
-  buildTaskTagSummary,
-  groupWorkLogsByTag,
-} from "../../lib/insights";
+import { useWorked } from "../../hooks/useWorked";
+import { aOrAd, instantDayKey, todayKey } from "../../lib/dates";
+import { highlightsByTask } from "../../lib/insights";
 import { readSlice } from "../../lib/verdicts";
+import {
+  tagsOfDay,
+  totalInScope,
+  totalMinutes,
+  workedByTag,
+  workedInScope,
+  type WorkedScope,
+} from "../../lib/worked";
 
 const MONTHS = [
   "Gennaio",
@@ -48,51 +56,70 @@ const ReportPage = () => {
   const [month, setMonth] = useState(today.slice(5, 7));
   const [tag, setTag] = useState("tutti");
 
-  const logsByTag = useMemo(() => groupWorkLogsByTag(workLogs), [workLogs]);
+  const worked = useWorked();
+  const tagsOf = useMemo(() => tagsOfDay(tasks, workLogs), [tasks, workLogs]);
   const taskTitles = useMemo(() => new Map(tasks.map((task) => [task.id, task.title])), [tasks]);
 
   const availableYears = useMemo(() => {
-    const years = new Set(workLogs.map((log) => instantDayKey(log.timestamp).slice(0, 4)));
+    const years = new Set(Array.from(worked.byDay.keys()).map((day) => day.slice(0, 4)));
     years.add(today.slice(0, 4));
     return Array.from(years).sort((a, b) => b.localeCompare(a));
-  }, [today, workLogs]);
+  }, [today, worked]);
 
   const availableTags = useMemo(
-    () => Array.from(logsByTag.keys()).sort((a, b) => a.localeCompare(b)),
-    [logsByTag],
+    () => Array.from(workedByTag(worked, tagsOf).keys()).sort((a, b) => a.localeCompare(b)),
+    [worked, tagsOf],
   );
 
-  const isInScope = useMemo(() => {
-    const tagged = tag === "tutti" ? null : new Set((logsByTag.get(tag) ?? []).map((log) => log.id));
-    return (log: { id: string; timestamp: string }) => {
-      const dayKey = instantDayKey(log.timestamp);
-      if (dayKey.slice(0, 4) !== year) return false;
-      if (month !== "tutti" && dayKey.slice(5, 7) !== month) return false;
-      if (tagged && !tagged.has(log.id)) return false;
-      return true;
-    };
-  }, [logsByTag, month, tag, year]);
-
-  const scopedLogs = useMemo(() => workLogs.filter(isInScope), [isInScope, workLogs]);
-  const entries = useMemo(
-    () => buildMonthlyReportSummary(workLogs, isInScope),
-    [isInScope, workLogs],
+  const scope = useMemo<WorkedScope>(
+    () => (day, taskId) =>
+      day.slice(0, 4) === year &&
+      (month === "tutti" || day.slice(5, 7) === month) &&
+      (tag === "tutti" || tagsOf(day, taskId).has(tag)),
+    [month, tag, tagsOf, year],
   );
-  const tagSummary = useMemo(() => buildTaskTagSummary(scopedLogs), [scopedLogs]);
+
+  const scopedLogs = useMemo(
+    () => workLogs.filter((log) => scope(instantDayKey(log.timestamp), log.taskId)),
+    [scope, workLogs],
+  );
+  const rows = useMemo(
+    () =>
+      Array.from(workedInScope(worked, scope).entries()).sort(
+        ([idA, a], [idB, b]) =>
+          totalMinutes(b) - totalMinutes(a) || b.days - a.days || idA.localeCompare(idB),
+      ),
+    [scope, worked],
+  );
+  const total = useMemo(() => totalInScope(worked, scope), [scope, worked]);
+  const highlightsOf = useMemo(() => highlightsByTask(scopedLogs), [scopedLogs]);
+  /** A row shows the tags the filter would find it by: the task's, and those of its days in view. */
+  const tagsInView = useMemo(() => {
+    const found = new Map<string, Set<string>>();
+    worked.byDay.forEach((ofDay, day) => {
+      ofDay.forEach((_, taskId) => {
+        if (!scope(day, taskId)) return;
+        const tags = found.get(taskId) ?? new Set<string>();
+        tagsOf(day, taskId).forEach((name) => tags.add(name));
+        found.set(taskId, tags);
+      });
+    });
+    return found;
+  }, [scope, tagsOf, worked]);
 
   const scopeLabel = useMemo(() => {
     const monthName = month === "tutti" ? "" : MONTHS[Number(month) - 1].toLowerCase();
     const monthLabel = monthName ? `${aOrAd(monthName)} ${monthName} ` : "";
     const tagLabel = tag === "tutti" ? "" : ` su #${tag}`;
-    return `${monthLabel}${year}${tagLabel}`;
+    // «a gennaio 2027», but «nel 2027»: a year alone needs its own preposition.
+    return `${monthLabel || "nel "}${year}${tagLabel}`;
   }, [month, tag, year]);
 
   const verdict = useMemo(
-    () => readSlice(workLogs, scopedLogs, scopeLabel),
-    [scopeLabel, scopedLogs, workLogs],
+    () => readSlice(worked, scope, scopeLabel),
+    [scope, scopeLabel, worked],
   );
 
-  const totalMinutes = entries.reduce((sum, entry) => sum + entry.totalMinutes, 0);
   const filterClasses = "max-w-full border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
 
   return (
@@ -103,6 +130,8 @@ const ReportPage = () => {
             <ErrorNote onRetry={() => void refresh()}>Non sono riuscito a leggere i dati.</ErrorNote>
           </div>
         ) : null}
+
+        <WorkdayUnreadNote show={worked.workdayUnread} />
 
         {!isHydrated ? (
           <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
@@ -166,10 +195,10 @@ const ReportPage = () => {
               </div>
             </Verdict>
 
-            {entries.length > 0 ? (
+            {rows.length > 0 ? (
               <table className="mt-10 w-full border-collapse text-left">
                 <caption className="sr-only">
-                  Ore registrate per task {scopeLabel}
+                  Giorni di lavoro e ore per task {scopeLabel}
                 </caption>
                 <thead>
                   <tr className="border-b border-line-strong">
@@ -181,38 +210,42 @@ const ReportPage = () => {
                     </th>
                     <th
                       scope="col"
-                      className="pb-2 text-right cs-label text-ink-muted"
+                      className="pb-2 pl-4 text-right cs-label text-ink-muted"
                     >
-                      Voci
+                      Giorni
                     </th>
                     <th
                       scope="col"
-                      className="pb-2 text-right cs-label text-ink-muted"
+                      className="pb-2 pl-4 text-right cs-label text-ink-muted"
                     >
                       Tempo
                     </th>
                   </tr>
                 </thead>
                 <tbody data-cs="rows">
-                  {entries.map((entry) => {
-                    const summary = tagSummary.get(entry.taskId);
+                  {rows.map(([taskId, row]) => {
+                    // The tag of the filter first: it is why the row is here, and only three are shown.
+                    const tags = Array.from(tagsInView.get(taskId) ?? []).sort(
+                      (a, b) => Number(b === tag) - Number(a === tag),
+                    );
+                    const highlights = highlightsOf.get(taskId) ?? [];
                     return (
-                      <tr key={entry.taskId} className="border-b border-line align-top">
+                      <tr key={taskId} className="border-b border-line align-top">
                         <td className="py-3 pr-4">
                           <Link
-                            href={`/tasks/${entry.taskId}`}
+                            href={`/tasks/${taskId}`}
                             className="font-prose text-base text-ink no-underline hover:underline"
                           >
-                            {taskTitles.get(entry.taskId) ?? "Task eliminato"}
+                            {taskTitles.get(taskId) ?? "Task eliminato"}
                           </Link>
-                          {summary && summary.tags.length > 0 ? (
+                          {tags.length > 0 ? (
                             <div className="mt-1">
-                              <TagList tags={summary.tags} />
+                              <TagList tags={tags} limit={3} />
                             </div>
                           ) : null}
-                          {entry.highlights.length > 0 ? (
+                          {highlights.length > 0 ? (
                             <ul className="mt-2 flex flex-col gap-1">
-                              {entry.highlights.map((highlight) => (
+                              {highlights.map((highlight) => (
                                 <li
                                   key={highlight}
                                   className="max-w-measure font-prose text-tiny text-ink-muted [overflow-wrap:anywhere]"
@@ -225,34 +258,37 @@ const ReportPage = () => {
                         </td>
                         <td
                           data-numeric
-                          className="py-3 text-right font-mono text-tiny text-ink-muted"
+                          className="py-3 pl-4 text-right font-mono text-tiny text-ink-muted"
                         >
-                          {entry.logCount}
+                          {row.days}
                         </td>
                         <td
                           data-numeric
-                          className="py-3 text-right font-mono text-small font-medium text-ink"
+                          className="py-3 pl-4 text-right font-mono text-small font-medium text-ink"
                         >
-                          {formatMinutes(entry.totalMinutes)}
+                          <HoursOrDash hours={row} known={worked.hoursKnown} />
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
                 <tfoot>
-                  <tr>
+                  <tr className="align-top">
                     <th
                       scope="row"
                       className="pt-3 text-left cs-label text-ink-muted"
                     >
                       Totale
                     </th>
-                    <td />
+                    {/* Distinct days: fewer than the column adds up to when a day had two tasks. */}
+                    <td data-numeric className="pl-4 pt-3 text-right font-mono text-tiny text-ink">
+                      {total.days}
+                    </td>
                     <td
                       data-numeric
-                      className="pt-3 text-right font-mono text-small font-semibold text-ink"
+                      className="pl-4 pt-3 text-right font-mono text-small font-semibold text-ink"
                     >
-                      {formatMinutes(totalMinutes)}
+                      <HoursOrDash hours={total} known={worked.hoursKnown} />
                     </td>
                   </tr>
                 </tfoot>

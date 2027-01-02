@@ -1,5 +1,8 @@
 /**
- * Timeline — the work log, newest first, grouped by day.
+ * Timeline — the days worked, newest first, each with its entries.
+ *
+ * A day is here because something was done on it, written down or not: a task that was only set to
+ * «Fatto» has its row too, after the entries.
  *
  * Grouping and labelling both use the LOCAL day. They used to disagree: logs were bucketed by UTC
  * day and the heading was formatted from the newest log's local date, so a late-evening session
@@ -12,18 +15,28 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import HoursLabel, { HoursOrDash } from "../../components/HoursLabel";
 import Verdict from "../../components/Verdict";
+import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
 import { ErrorNote, TagList } from "../../components/controls";
 import { useTaskStore } from "../../hooks/useTaskStore";
+import { useWorked } from "../../hooks/useWorked";
 import {
   aOrAd,
   formatDayKey,
   formatInstantTime,
-  formatMinutes,
   instantDayKey,
 } from "../../lib/dates";
-import { buildTaskActivity, groupWorkLogsByTag } from "../../lib/insights";
+import { buildTaskActivity } from "../../lib/insights";
 import { readSlice } from "../../lib/verdicts";
+import {
+  formatHours,
+  tagsOfDay,
+  totalInScope,
+  workedByTag,
+  type Hours,
+  type WorkedScope,
+} from "../../lib/worked";
 import type { WorkLog } from "../../lib/types";
 
 const MONTHS = [
@@ -47,48 +60,68 @@ const TimelinePage = () => {
   const [month, setMonth] = useState("tutti");
   const [tag, setTag] = useState("tutti");
 
+  const worked = useWorked();
+  // For the minutes an entry states on its own row, and for nothing that is added up.
   const { logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
-  const logsByTag = useMemo(() => groupWorkLogsByTag(workLogs), [workLogs]);
+  const tagsOf = useMemo(() => tagsOfDay(tasks, workLogs), [tasks, workLogs]);
   const taskTitles = useMemo(() => new Map(tasks.map((task) => [task.id, task.title])), [tasks]);
   const stepTitles = useMemo(() => new Map(steps.map((step) => [step.id, step.title])), [steps]);
 
   const availableYears = useMemo(() => {
-    const years = new Set(workLogs.map((log) => instantDayKey(log.timestamp).slice(0, 4)));
+    const years = new Set(Array.from(worked.byDay.keys()).map((day) => day.slice(0, 4)));
     return Array.from(years).sort((a, b) => b.localeCompare(a));
-  }, [workLogs]);
+  }, [worked]);
 
   const availableTags = useMemo(
-    () => Array.from(logsByTag.keys()).sort((a, b) => a.localeCompare(b)),
-    [logsByTag],
+    () => Array.from(workedByTag(worked, tagsOf).keys()).sort((a, b) => a.localeCompare(b)),
+    [worked, tagsOf],
   );
 
-  const scopedLogs = useMemo(() => {
-    const base = tag === "tutti" ? workLogs : logsByTag.get(tag) ?? [];
-    return base.filter((log) => {
-      const dayKey = instantDayKey(log.timestamp);
-      const yearPass = year === "tutti" || dayKey.slice(0, 4) === year;
-      const monthPass = month === "tutti" || dayKey.slice(5, 7) === month;
-      return yearPass && monthPass;
-    });
-  }, [logsByTag, month, tag, workLogs, year]);
+  /** The one answer to «is this in view», for the verdict, the days and the entries alike. */
+  const scope = useMemo<WorkedScope>(
+    () => (day, taskId) =>
+      (year === "tutti" || day.slice(0, 4) === year) &&
+      (month === "tutti" || day.slice(5, 7) === month) &&
+      (tag === "tutti" || tagsOf(day, taskId).has(tag)),
+    [month, tag, tagsOf, year],
+  );
 
   /** Groups are keyed by the day key itself — stable, unique, and sortable as a string. */
   const groups = useMemo(() => {
-    const byDay = new Map<string, WorkLog[]>();
-    scopedLogs.forEach((log) => {
+    const logsByDay = new Map<string, WorkLog[]>();
+    workLogs.forEach((log) => {
       const dayKey = instantDayKey(log.timestamp);
-      const bucket = byDay.get(dayKey) ?? [];
-      bucket.push(log);
-      byDay.set(dayKey, bucket);
+      if (scope(dayKey, log.taskId)) logsByDay.set(dayKey, [...(logsByDay.get(dayKey) ?? []), log]);
     });
-    return Array.from(byDay.entries())
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([dayKey, logs]) => ({
-        dayKey,
-        logs: [...logs].sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
-        minutes: logs.reduce((sum, log) => sum + (logDurations.get(log.id) ?? 0), 0),
-      }));
-  }, [logDurations, scopedLogs]);
+    const workedDays = Array.from(worked.byDay.keys()).filter((day) =>
+      Array.from(worked.byDay.get(day).keys()).some((taskId) => scope(day, taskId)),
+    );
+    return Array.from(new Set([...workedDays, ...logsByDay.keys()]))
+      .sort((a, b) => b.localeCompare(a))
+      .map((dayKey) => {
+        const ofDay = worked.byDay.get(dayKey) ?? new Map<string, Hours>();
+        const logs = (logsByDay.get(dayKey) ?? []).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        const seen = new Set<string>();
+        const entries = logs.map((log) => {
+          const isFirst = !seen.has(log.taskId);
+          seen.add(log.taskId);
+          const ofTask = ofDay.get(log.taskId);
+          // Worked-out hours are the task's and not an entry's: its first row carries them, once.
+          if (ofTask?.attributed > 0) return { log, hours: isFirst ? ofTask : undefined };
+          const stated = logDurations.get(log.id) ?? 0;
+          // A dash says that the task has no hours that day, so it stands on one row, and only then.
+          const isZero = isFirst && ofTask !== undefined && ofTask.stated === 0;
+          const hours: Hours | undefined =
+            stated > 0 || isZero ? { stated, attributed: 0 } : undefined;
+          return { log, hours };
+        });
+        const unwritten = Array.from(ofDay.entries()).filter(
+          ([taskId]) => !seen.has(taskId) && scope(dayKey, taskId),
+        );
+        const total = totalInScope({ byDay: new Map([[dayKey, ofDay]]) }, scope);
+        return { dayKey, entries, unwritten, total };
+      });
+  }, [logDurations, scope, workLogs, worked]);
 
   const scopeLabel = useMemo(() => {
     const parts: string[] = [];
@@ -102,8 +135,8 @@ const TimelinePage = () => {
   }, [month, tag, year]);
 
   const verdict = useMemo(
-    () => readSlice(workLogs, scopedLogs, scopeLabel),
-    [scopeLabel, scopedLogs, workLogs],
+    () => readSlice(worked, scope, scopeLabel),
+    [scope, scopeLabel, worked],
   );
 
   const filterClasses =
@@ -119,6 +152,8 @@ const TimelinePage = () => {
             </ErrorNote>
           </div>
         ) : null}
+
+        <WorkdayUnreadNote show={worked.workdayUnread} />
 
         {!isHydrated ? (
           <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
@@ -198,16 +233,15 @@ const TimelinePage = () => {
                         year: "numeric",
                       })}
                     </h2>
-                    {group.minutes > 0 ? (
-                      <span data-numeric className="font-mono text-tiny font-medium text-ink">
-                        {formatMinutes(group.minutes)}
+                    {formatHours(group.total) ? (
+                      <span data-numeric className="whitespace-nowrap font-mono text-tiny font-medium text-ink">
+                        <HoursLabel hours={group.total} />
                       </span>
                     ) : null}
                   </div>
 
                   <ol data-cs="rows">
-                    {group.logs.map((log) => {
-                      const minutes = logDurations.get(log.id);
+                    {group.entries.map(({ log, hours }) => {
                       return (
                         <li
                           key={log.id}
@@ -237,6 +271,8 @@ const TimelinePage = () => {
                               <p className="mt-0.5 max-w-measure [overflow-wrap:anywhere] font-prose text-base text-ink-muted">
                                 {log.message}
                               </p>
+                            ) : log.type === "mark" ? (
+                              <p className="mt-0.5 font-prose text-base text-ink-muted">Ci hai lavorato</p>
                             ) : null}
                             {log.tags.length > 0 ? (
                               <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
@@ -253,13 +289,38 @@ const TimelinePage = () => {
                           </div>
                           <span
                             data-numeric
-                            className="w-16 shrink-0 text-right font-mono text-tiny text-ink"
+                            className="w-16 shrink-0 text-right font-mono text-tiny text-ink sm:w-28"
                           >
-                            {minutes ? formatMinutes(minutes) : ""}
+                            {/* Empty where another row of the task carries its hours: not a zero. */}
+                            {hours ? <HoursOrDash hours={hours} known={worked.hoursKnown} /> : null}
                           </span>
                         </li>
                       );
                     })}
+                    {/* Worked on that day without a line in the log: a status changed, or a step's. */}
+                    {group.unwritten.map(([taskId, hours]) => (
+                      <li
+                        key={taskId}
+                        className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-3"
+                      >
+                        {/* No hour to show: nothing was written, only done. */}
+                        <span className="w-12 shrink-0">
+                          <span className="sr-only">senza una voce</span>
+                        </span>
+                        <Link
+                          href={`/tasks/${taskId}`}
+                          className="min-w-0 flex-1 font-prose text-base text-ink no-underline hover:underline"
+                        >
+                          {taskTitles.get(taskId) ?? "Task eliminato"}
+                        </Link>
+                        <span
+                          data-numeric
+                          className="w-16 shrink-0 text-right font-mono text-tiny text-ink sm:w-28"
+                        >
+                          <HoursOrDash hours={hours} known={worked.hoursKnown} />
+                        </span>
+                      </li>
+                    ))}
                   </ol>
                 </section>
               ))}

@@ -324,7 +324,7 @@ both a haze comes down from the top of the page. The conclusion is cut in thin, 
 everything under it stays quiet: prose and the person's own words remain in Literata, every figure
 set as data in JetBrains Mono. A date or a number that is part of a label or of the verdict
 sentence is cut in the same capitals as the words around it: the dateline, a day's heading in
-Timeline, the month over the calendar, «42H 42M IN TUTTO». The ornament is counted: one slab, one
+Timeline, the month over the calendar. The ornament is counted: one slab, one
 sun, and nothing else.
 
 - **The face.** Julius Sans One, which has one weight (400) and is the display face and the label
@@ -704,8 +704,10 @@ same line, is a sentence about the work and stays Literata.
 
 **The Split Quantity Rule.** A counted quantity splits: the digit is mono, the noun is prose
 ("**3** cose scadute"). `countRuns()` in `src/lib/verdicts.ts` enforces this, and every counted
-phrase goes through it. The due phrase of a row (`describeDue`) is a readout, set whole in mono; the
-rule holds for sentences.
+phrase goes through it. Hours go through `hoursRuns()`: «circa» is prose, the figure is mono ("circa **3h 15m**").
+The due phrase of a row (`describeDue`) is a readout, set whole in mono, and so are the hours of a row, a
+cell or a heading, «circa» included (`HoursLabel`), where «circa» may go to a line of its own and the
+figure never breaks; the rule holds for sentences.
 
 **The Coloured Full Stop Rule.** The verdict sentence is set in `ink` and only its final period
 takes the judgement colour. The page announces its own reading without a badge, a banner, or a
@@ -742,7 +744,8 @@ work-log entry (the controls of a step row also go to a line of their own, keepi
 the row's indent, wherever they would leave its title less than 6rem: in the task page's two
 columns, for a step three levels down up to about 1060px, four up to about 1105px, five up to about
 1150px, and at every width for a deeper one; in one column, just above 640px, for a step seven
-levels down or more); the theme options go from two columns to one; in the header the
+levels down or more); the figures of a task row leave their columns and
+follow one another, an empty one leaving no gap; the theme options go from two columns to one; in the header the
 user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
 is two rows at every width, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina, and the nav scrolls
 horizontally in the lower one rather than wrapping into a column one line per link tall. There is
@@ -885,6 +888,10 @@ a border because each one is a radio button, not a card that holds content.
   Parsec the offset is 6px on the primary action, whose own accent ring the outline stands
   outside.
 - **Placeholder:** `ink-muted` at full opacity.
+- **Refused:** in the two forms of hours (a log entry, «Ore di una giornata») the reason stands beside the
+  field, in `bad` at serif tiny, above the hint (`Field`'s `error`); the field takes a `bad` border, which
+  gives way to `focus` while it holds the focus, and the reason goes as soon as the field is edited. A
+  note of Cattura dated after today takes the same border, its reason standing above the buttons.
 - **Hidden label:** `Field` takes `labelHidden`, which moves the label to `sr-only` and lets the
   control sit directly in its parent's row or grid. For a ruled table of controls where a column
   heading already says what each one is; the label still exists, because the alternative — dropping
@@ -941,7 +948,8 @@ tasks.
 ### Step Row (task page)
 A ruled row: the mono number, the title with its description, then the status menu and the quiet
 controls. Under the title, in `ink-muted`, stand the due date in mono and, for a step «In attesa»,
-whom it waits for and since when, in prose, its figure muted too. The two share a line while they
+whom it waits for and since when, in prose, its figure muted too; then, for a step worked on, its days of
+work and their hours, in the same voice. They share a line while they
 fit. Nothing here turns amber: chasing is said on Oggi.
 
 ### Storia (task page)
@@ -949,12 +957,25 @@ A section at the foot of the page, a ruled list of dated records, newest first; 
 is no section. A row is the date in mono, `ink-muted`; the sentence in prose, `ink`; after a middle
 dot the step's title as typed; after a colon the reason, `ink-muted`; then a quiet underlined
 control, «Era un errore». A record is never edited: marked, it stays in its place, the
-whole row `ink-muted` with its figures, «(segnato come errore)» at its end and «Conta di nuovo» as
-its control. Below 640px the date and the control share the first line and the sentence takes the
+whole row `ink-muted` with its figures, «(segnato come errore)» at its end — on a status, «(segnato
+come errore: non conta come giorno di lavoro)» — and «Conta di nuovo» as its control. Below 640px the date and the control share the first line and the sentence takes the
 next. While a mark is being saved the controls take `aria-disabled`, never `disabled`, and a press
 does nothing: a disabled one would drop the focus, in a list made to be gone through. The one
 pressed also takes `aria-busy` and reads «Un attimo…». The read-only account sees the rows without
 the control.
+
+### Worked Days and Hours
+Days first, hours after. In **Insights** the calendar's bar is the number of tasks of a day against the
+busiest of the month, and the month carries the key «la barra conta i task»; the day's hours stand over
+it from 640px. The bars of the six months are days of work, their number in `ink` above them and the
+hours muted under it from 640px. In **Report** the columns are «Giorni» and «Tempo»; the total row counts
+distinct days. **Timeline** has a section for every day worked; a task worked on without an entry has
+a row after the entries, its title alone and its hours. Where a task has no hours that day the slot is an
+em dash; where the first row of a task already carries them, the others stay empty.
+
+On a **task**, «Ci ho lavorato oggi» is a secondary button, first of the actions. Once the day has the
+task it is a sentence in its place, «Oggi ci hai già messo mano.», which takes the focus of the button
+just pressed.
 
 ### Navigation
 A header in two rows at every width. In Verdetto it is `panel` with a 1px bottom rule in `line`,
@@ -988,9 +1009,10 @@ says where each is kept. Three ruled sections follow, «Modalità» with the hin
 and «Tema» with «il tuo account» — «questo dispositivo» for the read-only account, whose choice stays
 there — and «Lavoro», again «il tuo account», which that account does not see.
 
-«Lavoro» holds one field, «Sollecita dopo»: a 5rem number input, the words «giorni lavorativi di
+«Lavoro» holds two fields, each with its own «Salva». «Sollecita dopo»: a 5rem number input, the words «giorni lavorativi di
 attesa» beside it in prose, and a secondary «Salva», disabled until the figure is a new one from 1
-to 30. Unlike a theme, it is saved only when asked.
+to 30. «Ore di una giornata»: a 5rem text input, so that «7,5» and «7.5» both read, «ore» beside it, and
+what it refuses said beside it. Unlike a theme, they are saved only when asked.
 
 The picker is a radio group with one option per world, in two columns from 640px and one below. An
 option is a `panel` button holding two 2.75rem preview strips, light above dark, then the name in
@@ -1037,7 +1059,8 @@ il» shows once the status is past «Da fare» or a start is stored, «Chiuso il
 «Perché si sposta» under the deadline, in its own cell, while a stored deadline is being changed.
 They are fields of the form's own grid, with no box and no animation. A form that cannot be sent
 says why in an error note at its top, brought into view at every attempt, because «Salva» is at the
-foot of a form that can be longer than the window.
+foot of a form that can be longer than the window. The form of a log entry says it beside the field
+instead, which takes the focus at every attempt.
 
 ### Verdict Block (signature)
 The opening of every screen and the component the system is named for. A tiny dateline in the label
@@ -1061,7 +1084,8 @@ does not move under the pointer: the settings page uses it while a choice of the
   it `data-numeric` so tabular figures apply.
 - **Do** set every label with `cs-label` and every control, link or hint with `cs-control`, so it
   takes the world's label face.
-- **Do** split a counted quantity through `countRuns()` — mono digit, serif noun.
+- **Do** split a counted quantity through `countRuns()` — mono digit, serif noun — and hours through
+  `hoursRuns()`.
 - **Do** keep all text at `ink` or `ink-muted`; use `line` / `line-strong` for rules only.
 - **Do** draw magnitude as a filled `ink` bar on a `sunken` track, or as column height.
 - **Do** draw zero rather than leaving a slot blank: an em dash (—) with an `sr-only` explanation is
@@ -1081,7 +1105,8 @@ does not move under the pointer: the settings page uses it while a choice of the
 ### Don't:
 - **Don't** add a text colour lighter than `ink-muted`, and don't add a `text-faint` token.
 - **Don't** use colour to encode quantity; no heat ramps, no graduated greens.
-- **Don't** set prose words in the mono face — `figure` is a number, never a word.
+- **Don't** set prose words in the mono face — `figure` is a number, never a word. The readouts of a row
+  (a due phrase, its hours) are the exception.
 - **Don't** set a label or a control in `font-mono`; that class belongs to figures and data.
 - **Don't** put `accent` on a word, or fill a control or a surface with it; it marks: the active
   nav item in every world, and in Parsec also the primary action's ring, the dateline's ring, one

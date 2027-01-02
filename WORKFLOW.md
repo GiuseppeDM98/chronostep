@@ -212,7 +212,7 @@ where a document quotes the interface (AGENTS.md). Rule 6 has no exception here.
 | --- | --- |
 | Collaudo count (first gate) | `node ~/.claude/processi-collaudo.mjs`: zero, or the gates do not start. The services to look for are the Firebase emulators and `next dev` |
 | Build and types | `npm run build`, the only static gate: it type-checks |
-| Unit and rules tests | `npm test`: `test:dates`, `test:insights`, `test:verdicts`, `test:themes`, `test:facts`, `test:capture`, `test:rules`, in that order (`package.json`) |
+| Unit and rules tests | `npm test`: `test:dates`, `test:insights`, `test:verdicts`, `test:themes`, `test:facts`, `test:worked`, `test:capture`, `test:rules`, in that order (`package.json`) |
 | Lint | none. `npm run lint` is broken: `next lint` was removed in Next 16 and nothing replaces it (AGENTS.md → Commands) |
 | Dependencies (rule 8) | `npm ci`, then `npm audit`, compared with `doc/guide/dipendenze.md` (0 advisories on 2026-12-25) |
 

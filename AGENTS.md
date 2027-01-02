@@ -28,20 +28,20 @@ verification every change goes through.
   refusal from a check that failed; pure, so `test:capture` drives them
 - `src/app/timeline|report|insights/page.tsx` — Insights carries the priority/tag drilldown, driven
   by `?tag=` / `?priorita=` so a filtered view can be linked to
-- `src/app/settings/page.tsx` — Impostazioni: light or dark on this device; on the account the theme, and after how many working days of waiting to chase
+- `src/app/settings/page.tsx` — Impostazioni: light or dark on this device; on the account the theme, after how many working days of waiting to chase, and how long a working day is
 - `src/app/layout.tsx` — fonts, the pre-paint script of `worlds.ts`, the direction contract
 - `src/app/globals.css` — OKLCH tokens of every theme, light and dark, the `cs-` classes, the
   costume of a theme that changes more than colour, plus browser-surface theming
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, lost saves), `Verdict`,
   `Dialog`, `controls`, `CourseFields` (the waiting, estimate and date fields of three dialogs),
-  `ChangeHistory` («Storia»), `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
+  `ChangeHistory` («Storia»), `HoursLabel` (hours in a row, a cell, a heading), `WorkdayUnreadNote`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
-- `src/hooks/` — `useAuth`, `useTaskStore`, `useTheme`, `useSettings`, `useRadioGroup`,
+- `src/hooks/` — `useAuth`, `useTaskStore`, `useWorked`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
-- `src/lib/` — `verdicts`, `facts`, `courseForm`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
+- `src/lib/` — `verdicts`, `facts`, `worked`, `courseForm`, `logForm`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
   `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
-- `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, capture · `scripts/` — emulator seed, screenshots
+- `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, worked, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
@@ -101,14 +101,24 @@ survive and get written under a different parent.
 the same answer; the review greys a row because the writer has dropped it, not because the component
 worked it out separately.
 
-**Never pair work-log sessions on a filtered set.** Pair over the complete history with
-`buildTaskActivity`, then narrow with the returned `logDurations`.
+**Never add up hours from the log.** `useWorked()` works out days and hours over the complete history;
+narrow its answer by day and task with `workedInScope`, `totalInScope` or `workedByTag`. Pairing a
+filtered set loses the sessions that straddle the filter, and `buildTaskActivity` knows only what each
+entry states: [doc/guide/tempo.md](./doc/guide/tempo.md).
+
+**Never print hours without `formatHours`**, which rounds to the quarter and says «circa»: in a
+sentence `hoursRuns`, in a row `HoursLabel`. The one exception is the hint of a log entry's dialog,
+which shows the stored minutes (`test:worked`).
 
 **Never read the archive with `getDocs`.** `getDocsFromServer`: offline, `getDocs` answers from a
 cache with nothing in it to count on, and the account looks empty.
 
 **Never render a control without `Field`** (or an explicit `htmlFor`/`id` pair). `Field` generates
 the id, so an unlabelled control is not expressible.
+
+**Never put `font-prose` and `font-mono` on one element**: the first wins whatever the order of the
+classes (2027-01-02: every date field and select had been in the face of prose). `controls.tsx` gives a
+control its face once, from its `className`.
 
 **Never introduce a text colour lighter than `--ink-muted`.** It is the lightest colour text may
 use and it clears WCAG AA in every theme, light and dark (`test:themes`). Anything lighter is
@@ -166,15 +176,15 @@ Collections: `tasks`, `steps`, `workLogs`, `changes`, `userSettings`. Every docu
   `estimateMinutes`, `estimateBy`; the dates are day keys
 - `Change`: one dated fact about a task or a step (`stepId`): its status, deadline or estimate changed. Only
   `correction` is ever updated
-- `WorkLog`: `type`, `timestamp` (ISO instant), tags, `durationMinutes`. Everything the app
-  writes now is a `note`. A `stop` with a duration is a session of the timer removed on 2027-01-01; a
+- `WorkLog`: `type`, `timestamp` (ISO instant), tags, `durationMinutes`. The app writes a `note`, or
+  a `mark` («Ci ho lavorato oggi»: no text, no duration, until somebody adds one; it stays a mark). A `stop` with a duration is a session of the timer removed on 2027-01-01; a
   `start`, and a `stop` without one, were entered by hand («Inizio», «Fine»), or by the demo
   account's seed. All are still read and
   counted. An edit never sends `type`: `buildTaskActivity` pairs a `start` with the next `stop` of
   the same task and step, and a `stop` with no duration saved again as a `note` takes the minutes of
   its pair out of every total (`test:capture`). For the same reason a `start` or a `stop`
-  with no duration keeps its step: the dialog asks `isBoundToItsStep` (`test:insights`)
-- `UserSettings`: one per account, its id is the uid; `world` (the theme), `remindAfterDays`, `updatedAt`
+  with no duration keeps its step: the dialog asks `isStepFixed` (`logForm.ts`, `test:worked`)
+- `UserSettings`: one per account, its id is the uid; `world` (the theme), `remindAfterDays`, `workdayMinutes`, `updatedAt`
 
 Statuses, of tasks and steps alike: todo | in_progress | done | blocked. `blocked` reads «In attesa»:
 somebody else has the next move. It is not lateness, and no screen shows it in red.
@@ -213,6 +223,9 @@ what you deployed.
 2. Where the data is too thin, set `isSparse` and let the screen offer guidance instead.
 3. A figure in the paragraph is never also drawn as a tile.
 
+No sentence calls a month better than another: the hours are worked out from the days. A clause that
+carries hours is dropped whole when there are none (`hoursClause`).
+
 Rules are evaluated top to bottom and the first match wins, so the order of the `if`s **is** the
 editorial priority of that screen. Changing it changes the product.
 
@@ -222,7 +235,7 @@ npm run emulators                                  # Auth + Firestore
 npm run seed                                       # account + fixtures relative to today
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 node scripts/screenshots.mjs                       # every route × light/dark × width
-npm test                                           # dates, insights, verdicts, themes, facts, capture, rules
+npm test                                           # dates, insights, verdicts, themes, facts, worked, capture, rules
 ```
 Cattura works against the emulators as long as `ANTHROPIC_API_KEY` is in `.env`: the route verifies
 the ID token against the Auth emulator when `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true`, and the call
@@ -230,7 +243,7 @@ to Anthropic is real either way.
 
 ## Commands
 `npm run dev` · `build` · `start` · `test` · `test:rules` · `test:dates` · `test:insights` ·
-`test:verdicts` · `test:themes` · `test:facts` · `test:capture` · `emulators` · `seed`
+`test:verdicts` · `test:themes` · `test:facts` · `test:worked` · `test:capture` · `emulators` · `seed`
 
 `scripts/seed-demo.mjs` fills the **public demo account of a real project** and is deliberately not
 an npm script: it requires `--yes`, and typing its whole path is friction in proportion to what it
