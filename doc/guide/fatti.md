@@ -39,7 +39,7 @@ will ever give it one.
 - **The cascade** closes a parent step when its last open child is set to «Fatto», and the task when no step of its
   is open — and only then: retitling or moving a step closes nothing. It never closes what is «In
   attesa». From a proposal of Cattura it runs after everything else is written, and leaves alone what the
-  proposal gives a status ([cattura.md](./cattura.md)). The day is the day of that step, or a later one if another piece closed later: a task
+  proposal gives a status and what the person refused there ([cattura.md](./cattura.md)). The day is the day of that step, or a later one if another piece closed later: a task
   does not end before its own steps. What was still «Da fare» with no start takes the start of the first of them, at any
   level under it, or none when one has no date.
 - **The day given beside a status** is the day of that record alone: «Chiuso il» with «Fatto»; «Iniziato

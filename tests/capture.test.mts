@@ -1597,6 +1597,75 @@ check("il task che si chiuderebbe da solo è nominato prima", () => {
   assert.deepEqual(closing(begun, todo), []);
 });
 
+check("uno stato rifiutato resta com'era, anche se sotto si chiude tutto", () => {
+  // impianti > quadri > collaudo: the one in the middle is listed, the other two have a row of their own.
+  const steps = [jobStep("impianti", "todo", 1), jobStep("quadri", "todo", 1, "impianti"), jobStep("collaudo", "todo", 1, "quadri")];
+  const house = buildCaptureContext([JOB], steps);
+  const read = (...changes: object[]) => normalizeCapturePlan({ changes: changes.map((change) => ({ taskId: JOB.id, ...change })) }, house, TODAY);
+  const done = (stepId?: string) => ({ stepId, status: "done" });
+  const after = (plan: CapturePlan, ...out: string[]) => {
+    const selected = selectedPlan(plan, new Set(out));
+    return { open: [...(selected.staysOpen ?? [])].sort(), closes: closedByCascade(selected, house) };
+  };
+  const three = read(done("impianti"), done("collaudo"));
+  assert.deepEqual(after(three), { open: [], closes: ["Magazzino"] });
+  assert.deepEqual(after(three, changeStepKey(0, 0)), { open: ["quadri"], closes: [] }, "la spunta tolta a uno step elencato");
+  // A whole row taken out. Its list goes with it, but for what had been left open there.
+  assert.deepEqual(after(three, changeKey(0)), { open: ["impianti"], closes: [] }, "la riga tolta a uno step");
+  assert.deepEqual(after(three, changeKey(0), changeStepKey(0, 0)).open, ["impianti", "quadri"]);
+  const all = read({ status: "done" }, done("impianti"), done("quadri"), done("collaudo"));
+  assert.deepEqual(after(all, changeKey(0)), { open: [JOB.id], closes: [] }, "la riga tolta al task");
+  // A row put back as it was says the same as one taken out.
+  const putBack = (plan: CapturePlan, status: Task["status"]) => ({ ...plan, changes: plan.changes.map((change, index) => (index === 0 ? { ...change, status } : change)) });
+  assert.deepEqual(after(putBack(three, "todo")), { open: ["impianti"], closes: [] });
+  // A tick taken away under a row that then leaves «Fatto», where the list is no longer shown.
+  for (const status of ["todo", "in_progress", "blocked"] as const) {
+    assert.ok(after(putBack(three, status), changeStepKey(0, 0)).open.includes("quadri"), status);
+  }
+  assert.deepEqual(after(putBack(three, "in_progress"), changeStepKey(0, 0)), { open: ["quadri"], closes: [] });
+  // Whatever status was refused, of a step and of the task.
+  for (const status of ["in_progress", "blocked"]) {
+    const other = read({ stepId: "quadri", status }, done("collaudo"));
+    assert.deepEqual(after(other, changeKey(0)), { open: ["quadri"], closes: [] }, status);
+    assert.deepEqual(after(putBack(other, "todo")), { open: ["quadri"], closes: [] }, status);
+  }
+  const waiting = read({ status: "blocked" }, done("collaudo"));
+  assert.deepEqual(after(waiting, changeKey(0)), { open: [JOB.id], closes: [] });
+  // A row that says nothing of a status refuses none.
+  assert.deepEqual(after(read({ stepId: "quadri", dueDate: "2026-09-30" }, done("collaudo")), changeKey(0)), { open: [], closes: ["Magazzino"] });
+  // Nor does a no about a step that is closed already: what stands above it closes as it does by hand.
+  const closedMiddle = buildCaptureContext([JOB], [steps[0], { ...steps[1], status: "done" }, steps[2]]);
+  const reopened = normalizeCapturePlan({ changes: [{ taskId: JOB.id, stepId: "quadri", status: "in_progress" }, { taskId: JOB.id, ...done("collaudo") }] }, closedMiddle, TODAY);
+  for (const [plan, out] of [[reopened, [changeKey(0)]], [putBack(reopened, "done"), []]] as const) {
+    const selected = selectedPlan(plan, new Set(out));
+    assert.deepEqual([selected.staysOpen, closedByCascade(selected, closedMiddle)], [[], ["Magazzino"]]);
+  }
+  // Out in one row and closed by another that stays: it closes, and the screen ticks it there.
+  const twice = read({ status: "done" }, done("impianti"));
+  assert.deepEqual(after(twice, changeKey(1)).open, []);
+  // Left open in the list while its row was out, and the row then put back in: the row says it.
+  assert.equal(twice.changes[0].alsoClose[0].stepId, "impianti");
+  assert.deepEqual(after(twice, changeKey(1), changeStepKey(0, 0)).open, ["impianti"]);
+  assert.deepEqual(after(twice, changeStepKey(0, 0)).open, []);
+  // The tick belongs to the row: with that row out the step is listed again, ticked, under the task.
+  assert.deepEqual(after(twice, changeStepKey(1, 0)).open, ["quadri"]);
+  assert.deepEqual(after(twice, changeStepKey(1, 0), changeKey(1)).open, []);
+  // Nothing refused, nothing held: a parent nobody was shown closes as it does by hand.
+  assert.deepEqual(after(read(done("collaudo"))), { open: [], closes: ["Magazzino"] });
+});
+
+check("una scadenza nuova vince su una tolta nella stessa voce", () => {
+  const due = (fields: object) => onlyChange({ taskId: JOB.id, ...fields }).dueDate;
+  assert.equal(due({ clearDueDate: true, dueDate: "2026-09-30" }), "2026-09-30");
+  assert.equal(due({ clearDueDate: true, dueDate: JOB.dueDate }), null, "quella di prima, ripetuta, non è una scadenza nuova");
+  assert.equal(due({ clearDueDate: true }), null);
+  assert.equal(due({ clearDueDate: true, dueShiftDays: 1 }), "2026-01-12");
+  // And between two entries about the same task, in either order.
+  const day = { taskId: JOB.id, dueDate: "2026-09-30" };
+  const gone = { taskId: JOB.id, clearDueDate: true };
+  for (const entries of [[day, gone], [gone, day]]) assert.equal(readChanges(...entries).changes[0].dueDate, "2026-09-30");
+});
+
 check("una riga vale solo sopra lo stato che ha mostrato: conta ognuno dei sei campi", () => {
   const { before } = onlyChange({ taskId: WAITING.id, status: "done" });
   assert.equal(stillAsShown(before, { ...WAITING, title: "Un altro titolo" }), true);
@@ -1802,7 +1871,15 @@ check("una modifica si scrive solo sopra ciò che mostrava, e la cascata viene p
   assert.ok(apply.indexOf("await completeTask(") > cascade);
   assert.ok(apply.indexOf("await completeTask(") < apply.indexOf("await rereadAfterWrite()"));
   assert.ok(before(apply, "if (settledByHand.has(taskId)) continue;", "await completeAncestorSteps("));
-  assert.ok(apply.includes("await completeAncestorSteps(db, uid, parentStepId, above, settledByHand);"));
+  // What was refused on the screen stays as it was, a step and the task alike.
+  assert.match(apply, /const settledSteps = new Set\(\[\s*\.\.\.Array\.from\(settledByHand\),\s*\.\.\.Array\.from\(heldSteps\),\s*\.\.\.staysOpen,\s*\]\);/);
+  assert.match(apply, /if \(!staysOpen\.includes\(taskId\) && !halfWritten\.has\(taskId\)\) \{\s*await completeTask\(/);
+  // Something that was to keep the task open and did not land: a step to add, one to open again.
+  assert.match(apply, /if \(landed < addition\.steps\.length && addition\.steps\.some\(\(step\) => step\.status !== "done"\)\) \{\s*halfWritten\.add/);
+  assert.match(apply, /else if \(status && outcome\.changed\.length === 0\) \{\s*halfWritten\.add\(change\.taskId\);\s*change\.above\?\.forEach/);
+  // «Resta aperto», said of a step that could not be closed, holds against the cascade too.
+  assert.match(apply, /\.filter\(\(step\) => !outcome\.changed\.includes\(step\.stepId\)\)\s*\.forEach\(\(step\) => heldSteps\.add/);
+  assert.ok(apply.includes("await completeAncestorSteps(db, uid, parentStepId, above, settledSteps);"));
   assert.ok(store.includes("while (currentStepId && !visited.has(currentStepId) && !settled.has(currentStepId)) {"));
   assert.ok(!apply.includes("settleAboveStep(") && !change.includes("settleAboveStep("));
   assert.ok(!change.includes("refresh") && apply.match(/await rereadAfterWrite\(\)/g)?.length === 1);

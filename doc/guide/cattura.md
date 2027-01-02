@@ -43,13 +43,19 @@ series, 2026-12-25).
   a reason beside a status or a deadline, a day beside those or an estimate, never after today.
 - **A move told in days** («slitta di cinque giorni») comes back as a number, `dueShiftDays`, and the
   app counts the working days (`readDueShift`). Counting across weekends is arithmetic a model can get
-  wrong. A day the notes name wins over it.
+  wrong. A day the notes name wins over it, and a new deadline over one taken away, in one entry or in two.
 - **`changePatch` is the one place that turns a draft into a patch.** In a draft, absent and
   `undefined` both mean «leave it»; in a `FactPatch` a present key clears. Never spread a draft.
 - **`closingSteps` says which open steps a change to «Fatto» closes**, to the screen and to the writer.
   A step that has a row of its own with a status, or that says whom it waits for, is not listed again;
   nothing closes above a step that stays open, or that its own row opens again. Unticking a step keeps
   open those above it, not those below.
+- **A status refused stays as it was** (`staysOpen`, written by `selectedPlan`), of a step or of the task, whatever the
+  status and however it was refused: the row taken out, the control put back, a listed step left open. The plan that reaches
+  the writer no longer holds those rows, and the cascade closed such a step over its closed children
+  (found by the reading of the branch, 2027-01-02). The list of a row taken out goes with it: what it only listed closes, or not, as by hand.
+  The one exception is on the screen: a step whose row is out, or left open in the list of a row that then goes
+  out or leaves «Fatto», is listed, ticked, under a row above it that closes, and closes there.
 - **A row edited back to its «before» is out of the plan**: dimmed, unticked and locked, its fields live.
 - **What holds «Scrivi in archivio»**, each with its sentence: a blank title, an estimate that is not a
   quarter of an hour between 0,25 and 2000, or a «Quando» after today (`unwritableCount`), a note dated
@@ -69,7 +75,9 @@ Changes, new tasks, additions, log entries, the completion cascade, one re-read.
   the place of the day the notes gave the task.
 - **The cascade comes last**: run earlier it would close a task that is about to receive steps. It does
   not enter a task, nor close a parent step, whose status the same proposal gives. `closedByCascade` is
-  the same walk over the snapshot, and the review names the task before the confirmation.
+  the same walk over the snapshot, and the review names the task before the confirmation. Where something
+  that was to keep a task open did not land, a step to add or one to open again, the task does not close by itself:
+  the review had not said it would. Nor does a step close that a failure says «resta aperto».
 - **A row is written only over the state it showed.** Otherwise it is listed by name with the advice to
   look at it and change it by hand, as the sentence above the list says when the rest was written: read again, the same notes can propose
   again the hours already written, because the model does not see the log. A failure never stops the rest, and
@@ -166,7 +174,9 @@ It was not seen whether «finished but for a piece» ever becomes a question, or
   away: the row says «tolta» and offers «Rimetti».
 - **One field of a row is refused by putting it back as it was** («Nessuna» for a priority where there was none): the tick
   takes the whole row. «Leggi le note» pressed again replaces the proposal and its corrections without asking.
-- **A parent step that closes because all its children have is not named before the confirmation**; a task is.
+- **A parent step that closes because all its children have is not named before the confirmation**, not even when a row taken out had listed it; a task is.
+- **A task set to «Fatto» can receive open steps from the same proposal**, and nothing says so: both are on
+  screen, in two sections. Rule 13 asks the model not to, and by hand it is possible too.
 - **Two entries of a reply about one thing that contradict each other**: a field that repeats the archive does not
   undo the other entry's, and a reason or a day goes to whatever the merged row records. Both show on the row.
 - **An estimate equal to the stored one is no change**, also when the stored one is the AI's and the notes

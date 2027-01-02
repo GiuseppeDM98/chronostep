@@ -467,8 +467,8 @@ const lastClosing = (day: DayKey | undefined, closed: Array<QueryDocumentSnapsho
  * The `visited` set terminates a `parentStepId` cycle. Without it the while-loop below never
  * exits, hanging the tab and issuing Firestore reads until something else stops it.
  *
- * @param settled - Steps whose status was given beside this closing, in the same proposal: that
- *   status stands, and the walk ends there.
+ * @param settled - Steps the same proposal speaks for beside this closing: given a status, refused
+ *   one, or said to stay open. That stands, and the walk ends there.
  */
 const completeAncestorSteps = async (
   db: Firestore,
@@ -1217,11 +1217,24 @@ const useTaskStoreState = (): TaskStore => {
 
       const closedSteps: ClosedStep[] = [];
       const begunTasks = new Set<string>();
+      // What was not written and would have kept something open: the task does not close by itself,
+      // because the screen had not said it would, nor does a step the failure says stays open.
+      const halfWritten = new Set<string>();
+      const heldSteps = new Set<string>();
       for (const change of writingOrder(plan.changes)) {
         const outcome = await writeChange(db, uid, change, failures);
         outcome.changed.forEach((id) => changed.add(id));
         if (outcome.hasMovedStep) begunTasks.add(change.taskId);
         if (outcome.closed) closedSteps.push(outcome.closed);
+        const { status } = changePatch(change);
+        if (status === "done") {
+          change.alsoClose
+            .filter((step) => !outcome.changed.includes(step.stepId))
+            .forEach((step) => heldSteps.add(step.stepId));
+        } else if (status && outcome.changed.length === 0) {
+          halfWritten.add(change.taskId);
+          change.above?.forEach((stepId) => heldSteps.add(stepId));
+        }
       }
       for (const taskId of begunTasks) {
         // After every change, because the day is read from the steps, and because a task that has a
@@ -1273,9 +1286,10 @@ const useTaskStoreState = (): TaskStore => {
 
       // Outlines appended to a task that already exists, after whatever is already there.
       for (const addition of plan.additions) {
+        let landed = 0;
         try {
           const startOrder = await nextRootOrder(db, addition.taskId);
-          createdSteps += await writeOutline(
+          landed = await writeOutline(
             db,
             uid,
             addition.taskId,
@@ -1288,6 +1302,10 @@ const useTaskStoreState = (): TaskStore => {
           // By name: the proposal is gone from the screen by the time this is read.
           const titles = addition.steps.map((step) => `«${step.title}»`).join(", ");
           failures.push(`Non sono riuscito ad aggiungere a un task esistente gli step ${titles}.`);
+        }
+        createdSteps += landed;
+        if (landed < addition.steps.length && addition.steps.some((step) => step.status !== "done")) {
+          halfWritten.add(addition.taskId);
         }
       }
 
@@ -1332,12 +1350,21 @@ const useTaskStoreState = (): TaskStore => {
           .filter((change) => changePatch(change).status !== undefined)
           .map((change) => change.stepId ?? change.taskId),
       );
+      // And for what the person refused, the task itself included.
+      const staysOpen = plan.staysOpen ?? [];
+      const settledSteps = new Set([
+        ...Array.from(settledByHand),
+        ...Array.from(heldSteps),
+        ...staysOpen,
+      ]);
       for (const { taskId, parentStepId, day } of closedSteps) {
         if (settledByHand.has(taskId)) continue;
         const above = { via: "capture" as const, day };
         try {
-          await completeAncestorSteps(db, uid, parentStepId, above, settledByHand);
-          await completeTask(db, uid, taskId, above);
+          await completeAncestorSteps(db, uid, parentStepId, above, settledSteps);
+          if (!staysOpen.includes(taskId) && !halfWritten.has(taskId)) {
+            await completeTask(db, uid, taskId, above);
+          }
         } catch {
           // The step is saved. What was left open above it is on screen, and can be closed by hand.
         }

@@ -203,7 +203,7 @@ somebody else has the next move. It is not lateness, and no screen shows it in r
 - The archive is four collections read in one `Promise.all`: one refused read fails them all.
 - Setting a step to «Fatto» completes its parent and its task when nothing else under them is open,
   unless they are «In attesa»; no other edit does. Never auto-reset. In a proposal of Cattura it does not touch what the
-  proposal itself gives a status.
+  proposal itself gives a status, nor what the person refused there (`staysOpen`).
 - `applyCapturePlan` writes a whole reviewed proposal and refreshes **once**: the changes first, in
   `writingOrder`, the completion cascade last, when the steps it adds are there. Do not build a bulk
   write out of repeated `createTask` / `createStep` calls: each one re-reads the entire account, so

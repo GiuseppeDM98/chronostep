@@ -202,6 +202,12 @@ export type CapturePlan = {
    * archive.
    */
   unclear: string[];
+  /**
+   * Ids of the tasks and steps whose proposed status the person refused, or that were left open in
+   * the list of what closes. Only `selectedPlan` sets it, on what is about to be written: the
+   * cascade would close them over their children.
+   */
+  staysOpen?: string[];
 };
 
 /** What the model is allowed to point at: the caller's own tasks and their steps, as they stand. */
@@ -640,13 +646,11 @@ const readChangeDraft = (
   const status = readEnum(raw.status, TASK_STATUSES);
   if (status && status !== target.status) change.status = status;
 
-  if (raw.clearDueDate === true) {
-    if (target.dueDate) change.dueDate = null;
-  } else {
-    // A day the notes name wins over a number of days.
-    const dueDate = readDayKey(raw.dueDate) ?? readDueShift(raw.dueShiftDays, target.dueDate);
-    if (dueDate && dueDate !== target.dueDate) change.dueDate = dueDate;
-  }
+  // A day the notes name wins over a number of days, and a new deadline over one taken away: both in
+  // one entry contradict each other, and only the day would be lost without a trace on the screen.
+  const dueDate = readDayKey(raw.dueDate) ?? readDueShift(raw.dueShiftDays, target.dueDate);
+  if (dueDate && dueDate !== target.dueDate) change.dueDate = dueDate;
+  else if (raw.clearDueDate === true && target.dueDate) change.dueDate = null;
 
   const estimate = readEstimateFields(raw);
   if (estimate.estimateMinutes !== target.estimateMinutes) Object.assign(change, estimate);
@@ -664,12 +668,16 @@ const readChangeDraft = (
   return { change, namesState: status !== undefined || readDayKey(raw.dueDate) !== undefined };
 };
 
-/** Two changes to one target are one row: the later one's DEFINED fields win. */
+/**
+ * Two changes to one target are one row: the later one's DEFINED fields win, but for a deadline taken
+ * away over a new one, as within one entry.
+ */
 const mergeChanges = (a: CaptureChangeDraft, b: CaptureChangeDraft): CaptureChangeDraft => ({
   ...a,
   ...(Object.fromEntries(
     Object.entries(b).filter(([, value]) => value !== undefined),
   ) as Partial<CaptureChangeDraft>),
+  ...(a.dueDate && b.dueDate === null ? { dueDate: a.dueDate } : {}),
 });
 
 /**
@@ -968,6 +976,36 @@ export const closingSteps = (
 };
 
 /**
+ * What the person's no keeps as it is: whatever status a row proposed, taken out with its tick or put
+ * back from its control, and a listed step left open. Written down because the plan that reaches the
+ * writer no longer has those rows, and a closing below would close them. What another kept row
+ * closes is not among them, nor is what a row taken out only listed: the list goes with its row.
+ */
+const refusedClosings = (plan: CapturePlan, excluded: Set<string>): string[] => {
+  const closed = new Set<string>();
+  const refused = new Set<string>();
+  plan.changes.forEach((change, index) => {
+    const isOut = excluded.has(changeKey(index));
+    const { status } = changePatch(change);
+    // On the draft only if the reply proposed one: put back, it repeats the stored status. And a no
+    // about something already closed keeps nothing open.
+    const isRefused = change.status !== undefined && (isOut || status === undefined);
+    const id = change.stepId ?? change.taskId;
+    if (isRefused && change.before.status !== "done") refused.add(id);
+    if (status === "done" && !isOut) closed.add(id);
+    // A tick taken away stands also when the row has moved off «Fatto» since, and its list is gone.
+    change.alsoClose.forEach((entry, entryIndex) => {
+      if (excluded.has(changeStepKey(index, entryIndex))) refused.add(entry.stepId);
+    });
+    closingSteps(plan, excluded, index).forEach((entry) => {
+      if (!entry.kept) refused.add(entry.stepId);
+      else if (!isOut) closed.add(entry.stepId);
+    });
+  });
+  return Array.from(refused).filter((id) => !closed.has(id));
+};
+
+/**
  * Project a plan through the user's exclusions: what is actually going to be written.
  *
  * @param plan - The proposal as edited on screen.
@@ -991,6 +1029,7 @@ export const selectedPlan = (plan: CapturePlan, excluded: Set<string>): CaptureP
   return {
     summary: plan.summary,
     unclear: plan.unclear,
+    staysOpen: refusedClosings(plan, excluded),
     changes: plan.changes
       .map((change, changeIndex) => ({
         ...change,
@@ -1073,8 +1112,9 @@ export const planIsEmpty = (plan: CapturePlan): boolean => {
  * @param plan - The selected plan, from `selectedPlan`.
  */
 export const closedByCascade = (plan: CapturePlan, context: CaptureContext): string[] => {
+  const staysOpen = plan.staysOpen ?? [];
   const closes = (task: Task): boolean => {
-    if (task.status === "done" || task.status === "blocked") return false;
+    if (task.status === "done" || task.status === "blocked" || staysOpen.includes(task.id)) return false;
     const mine = plan.changes.filter((change) => change.taskId === task.id);
     if (mine.some((change) => !change.stepId && changePatch(change).status !== undefined)) return false;
     const addsOpenSteps = plan.additions.some(
@@ -1085,8 +1125,8 @@ export const closedByCascade = (plan: CapturePlan, context: CaptureContext): str
 
     const steps = context.stepsByTask.get(task.id) ?? [];
     const statusOf = new Map(steps.map((step) => [step.id, step.status]));
-    // Steps the proposal gives a status of their own: that one stands.
-    const settled = new Set<string>();
+    // Steps the proposal gives a status of their own, or the person left open: that one stands.
+    const settled = new Set<string>(staysOpen);
     const closedByHand: string[] = [];
     mine.forEach((change) => {
       const { status } = changePatch(change);

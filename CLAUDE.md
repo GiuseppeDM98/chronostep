@@ -14,7 +14,7 @@ that have already caught someone. Keep it concise and actionable.
 ## Current status
 
 **Latest — 2027-01-02. Cattura changes what exists, and estimates.** A sentence can move the status,
-deadline, wait, estimate or priority of a task or a step, each shown as «before → after» and written only
+deadline, wait or estimate of a task or a step, and a task's priority, each shown as «before → after» and written only
 when confirmed. Verified on the emulators, in the four worlds.
 
 - How it works, and its limits: [doc/guide/cattura.md](./doc/guide/cattura.md).
