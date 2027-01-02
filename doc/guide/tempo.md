@@ -79,7 +79,8 @@ show `WorkdayUnreadNote`, which are the pages that **print** hours: a new one is
 changed: the day on screen has lost the hour, and the duration is the minutes rounded to two decimals of an hour. Another day is filed at local
 noon. A `stop` shows the duration only, a `start` neither, since moving them would change how they pair;
 a `stop` whose duration is emptied counts through its pair again, and goes back to its step.
-A note of Cattura dated after today holds «Scrivi in archivio»: a day that has not come is not worked.
+A note of Cattura dated after today holds «Scrivi in archivio»: a day that has not come is not worked. So
+does a duration outside the same 1 minute to 12 hours.
 
 ## Known limits
 
@@ -87,6 +88,12 @@ A note of Cattura dated after today holds «Scrivi in archivio»: a day that has
   2027-01-01 statuses left no record, so those days show only where there is an entry.
 - **Deleting an old `start` can raise the hours of its day.** Its `stop` is left with no minutes of its
   own and takes a share. The same for a `stop` more than twelve hours after its `start`.
+- **An entry already dated in the future counts as worked on that day**, everywhere but in the sentence of
+  Oggi's week. The form and Cattura write none any more; an old one is corrected from its «Giorno».
+- **In the review of Cattura a date half typed, or a «-» for a duration, reads as an empty field**: the
+  browser gives no value, and the note is written without it. Read off the code.
+- **Correcting «Chiuso il» or «Iniziato il» later does not move the day worked**: that is the day of the
+  record, and a correction leaves none. «Era un errore» on the record and a note on the right day do.
 - **An entry is filed under the local day of whoever looks, a status under the day it was recorded.** In
   another time zone one evening can count as two days.
 - **A Timeline filter can show an old `start` under «Qui non risultano giorni di lavoro.»**: the entry

@@ -24,6 +24,7 @@
  * Firestore rules accept, durations at the twelve hours `insights.ts` treats as the longest
  * defensible session. A limit invented here would eventually contradict one enforced elsewhere.
  */
+import { isReadable } from "./courseForm";
 import { dayKeyToLocalDate, localDayKey, type DayKey } from "./dates";
 import type { Step, StepStatus, Task, TaskPriority, TaskStatus } from "./types";
 
@@ -606,4 +607,28 @@ export const blankTitleCount = (plan: CapturePlan): number => {
  * so the screen holds the button as it does for a blank title.
  */
 export const futureLogCount = (plan: CapturePlan, today: DayKey): number =>
-  plan.logs.filter((log) => log.dayKey !== undefined && log.dayKey > today).length;
+  plan.logs.filter((log) => log.dayKey !== undefined && isReadable(log.dayKey) && log.dayKey > today).length;
+
+/**
+ * How many dates of this plan carry a year nobody can have meant: see `isReadable`.
+ *
+ * «26» typed for 2026 would file a note in 1926, a day worked there, and leave a deadline late by
+ * centuries.
+ */
+export const unreadableDateCount = (plan: CapturePlan): number =>
+  [
+    ...plan.tasks.flatMap((task) => [task.dueDate, ...task.steps.map((step) => step.dueDate)]),
+    ...plan.additions.flatMap((addition) => addition.steps.map((step) => step.dueDate)),
+    ...plan.logs.map((log) => log.dayKey),
+  ].filter((day) => day !== undefined && !isReadable(day)).length;
+
+/**
+ * How many notes claim a length no entry can have, by the limits the dialog of an entry has too.
+ *
+ * The field's `min` and `max` stop nothing here, the button sends no form; and stated minutes are
+ * taken before anything is worked out, so «5000» would empty the day of every other task.
+ */
+export const impossibleDurationCount = (plan: CapturePlan): number =>
+  plan.logs.filter(({ durationMinutes }) => durationMinutes !== undefined && !isPossibleDuration(durationMinutes)).length;
+
+export const isPossibleDuration = (minutes: number): boolean => minutes >= 1 && minutes <= MAX_DURATION_MINUTES;

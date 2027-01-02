@@ -891,7 +891,7 @@ a border because each one is a radio button, not a card that holds content.
 - **Refused:** in the two forms of hours (a log entry, «Ore di una giornata») the reason stands beside the
   field, in `bad` at serif tiny, above the hint (`Field`'s `error`); the field takes a `bad` border, which
   gives way to `focus` while it holds the focus, and the reason goes as soon as the field is edited. A
-  note of Cattura dated after today takes the same border, its reason standing above the buttons.
+  date or a duration of Cattura that holds the button takes the same border, its reason standing above it.
 - **Hidden label:** `Field` takes `labelHidden`, which moves the label to `sr-only` and lets the
   control sit directly in its parent's row or grid. For a ruled table of controls where a column
   heading already says what each one is; the label still exists, because the alternative — dropping

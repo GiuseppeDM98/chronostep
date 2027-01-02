@@ -114,7 +114,7 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
 - **The fourth read joins the archive's `Promise.all`**: with the rules of before, no page loads. The rules are
   deployed before the code.
 - **A year of five digits, or of two**, passes the date field. The dialogs of a task, of a step and of a log entry refuse
-  both (`isReadable` in `courseForm.ts`); for a document that holds one of five, `dueDayOf` makes it no day.
+  both (`isReadable` in `courseForm.ts`), and in Cattura one holds «Scrivi in archivio»; for a document that holds one of five, `dueDayOf` makes it no day.
 
 ## Known limits
 

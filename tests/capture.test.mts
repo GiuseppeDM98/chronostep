@@ -22,6 +22,8 @@ import {
   droppedSteps,
   isDayKey,
   futureLogCount,
+  impossibleDurationCount,
+  unreadableDateCount,
   logTimestamp,
   normalizeCapturePlan,
   outlineRows,
@@ -638,7 +640,46 @@ check("una nota di un giorno che non è arrivato tiene fermo il bottone", () => 
   // Unticked, it is not going to be written.
   assert.equal(futureLogCount(selectedPlan(dated("2026-08-28"), new Set([logKey(0)])), "2026-08-27"), 0);
   const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0\}/);
+  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+});
+
+check("un anno di due cifre, o di cinque, tiene fermo il bottone: note, scadenze dei task e degli step", () => {
+  const places: ((plan: CapturePlan, day?: string) => void)[] = [
+    (plan, day) => (plan.logs[0].dayKey = day),
+    (plan, day) => (plan.tasks[0].dueDate = day),
+    (plan, day) => (plan.tasks[0].steps[0].dueDate = day),
+    (plan, day) => (plan.additions[0].steps[0].dueDate = day),
+  ];
+  places.forEach((set, place) => {
+    const count = (day?: string) => {
+      const plan = planWithOutline();
+      set(plan, day);
+      return unreadableDateCount(plan);
+    };
+    for (const day of ["0026-01-05", "20266-01-05"]) assert.equal(count(day), 1, `${place} ${day}`);
+    for (const day of ["2026-01-05", "2031-01-05", undefined]) assert.equal(count(day), 0, `${place} ${day}`);
+  });
+  // Unticked, it is not going to be written.
+  const left = planWithOutline();
+  left.logs[0].dayKey = "0026-01-05";
+  assert.equal(unreadableDateCount(selectedPlan(left, new Set([logKey(0)]))), 0);
+  // One sentence for one date: of a year that cannot be meant nobody says that it has not come.
+  const plan = planWithOutline();
+  plan.logs[0].dayKey = "20270-01-05";
+  assert.equal(futureLogCount(plan, "2026-08-27"), 0);
+});
+
+check("una durata impossibile tiene fermo il bottone, e ogni fermo dice il perché", () => {
+  const count = (minutes?: number) => {
+    const plan = planWithOutline();
+    plan.logs[0].durationMinutes = minutes;
+    return impossibleDurationCount(plan);
+  };
+  for (const minutes of [-30, 0, 721, 5000]) assert.equal(count(minutes), 1, String(minutes));
+  for (const minutes of [1, 90, 720, undefined]) assert.equal(count(minutes), 0, String(minutes));
+  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  for (const held of ["blankTitles", "futureLogs", "unreadableDates", "impossibleDurations"])
+    assert.match(page, new RegExp(`\\{${held} > 0 \\? \\(\\s*<p role="status"`), held);
 });
 
 // ── Istanti: una nota di ieri resta di ieri ─────────────────────────────────
@@ -1235,7 +1276,7 @@ check("mentre le note vengono rilette la proposta a schermo non si può scrivere
   const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
   assert.ok(before(write, "if (read.pending) return;", "applyCapturePlan("));
-  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0\}/);
+  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
 });
 
 check("lo store dà l'archivio solo all'account per cui è stato letto", () => {

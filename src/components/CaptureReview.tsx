@@ -17,6 +17,7 @@ import {
   additionKey,
   additionStepKey,
   droppedSteps,
+  isPossibleDuration,
   logKey,
   outlineRows,
   taskKey,
@@ -26,6 +27,7 @@ import {
   type CaptureStepDraft,
   type CaptureTaskDraft,
 } from "../lib/aiCapture";
+import { isReadable } from "../lib/courseForm";
 import type { DayKey } from "../lib/dates";
 import type { Step, StepStatus, Task, TaskStatus } from "../lib/types";
 import {
@@ -197,6 +199,7 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
                 <DateInput
                   {...props}
                   value={step.dueDate ?? ""}
+                  aria-invalid={(!disabled && !dropped && step.dueDate && !isReadable(step.dueDate)) || undefined}
                   disabled={disabled || dropped}
                   onChange={(event) =>
                     onChange(stepIndex, { dueDate: event.target.value || undefined })
@@ -331,6 +334,7 @@ const CaptureReview = ({
                         <DateInput
                           {...props}
                           value={task.dueDate ?? ""}
+                          aria-invalid={(!dropped && task.dueDate && !isReadable(task.dueDate)) || undefined}
                           disabled={disabled || dropped}
                           onChange={(event) =>
                             onTaskChange(taskIndex, { dueDate: event.target.value || undefined })
@@ -487,6 +491,12 @@ const CaptureReview = ({
                           placeholder="—"
                           className="font-mono text-small"
                           value={log.durationMinutes ?? ""}
+                          aria-invalid={
+                            (written.logs.includes(log) &&
+                              log.durationMinutes !== undefined &&
+                              !isPossibleDuration(log.durationMinutes)) ||
+                            undefined
+                          }
                           disabled={disabled || dropped}
                           onChange={(event) =>
                             onLogChange(logIndex, {
@@ -509,7 +519,8 @@ const CaptureReview = ({
                           {...props}
                           value={log.dayKey ?? ""}
                           max={today}
-                          aria-invalid={(written.logs.includes(log) && log.dayKey > today) || undefined}
+                          aria-invalid={(written.logs.includes(log) && log.dayKey && (log.dayKey > today || !isReadable(log.dayKey))) ||
+                            undefined}
                           disabled={disabled || dropped}
                           onChange={(event) =>
                             onLogChange(logIndex, { dayKey: event.target.value || undefined })
