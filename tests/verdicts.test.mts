@@ -9,6 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { emptyPlan, type CaptureWriteResult } from "../src/lib/aiCapture.ts";
 import {
   nextDecisions,
   readChange,
@@ -22,6 +23,7 @@ import {
   waitingRuns,
   type Run,
   type Waiting,
+  readCapture,
 } from "../src/lib/verdicts.ts";
 import { buildTaskActivity } from "../src/lib/insights.ts";
 import { describeDue } from "../src/lib/workdays.ts";
@@ -1008,7 +1010,7 @@ check("«senza fretta» non si dice se qualcosa scade entro il prossimo giorno l
  * in calendar days: a screen that needs another one adds it here, where it can be seen.
  */
 const BARE_DAYS =
-  /\bgiorn[oi]\b(?!-|\s+(?:lavorativ[oi]|di\s+lavoro|di\s+calendario|della\s+scadenza|più\s+affollato|lavorato)(?![a-zà-ù]))/g;
+  /\bgiorn[oi]\b(?!-|\s+(?:lavorativ[oi]|di\s+lavoro|di\s+calendario|della\s+scadenza|più\s+affollato|lavorato|già\s+passato)(?![a-zà-ù]))/g;
 
 check("nessuna schermata scrive «giorni» senza dire quali", () => {
   const allowed = [
@@ -1020,6 +1022,7 @@ check("nessuna schermata scrive «giorni» senza dire quali", () => {
     "il giorno della scadenza",
     "il giorno più affollato",
     "al giorno lavorato",
+    "Un giorno già passato, o oggi.",
     "`giorno-${group.dayKey}`",
     "Buongiorno",
   ];
@@ -1048,6 +1051,80 @@ check("nessuna schermata scrive «giorni» senza dire quali", () => {
     ),
   );
   assert.deepEqual(raw, []);
+});
+
+// ── Cattura: le modifiche ────────────────────────────────────────────────────
+
+/** A proposal with so many changes (each closing so many steps), tasks, added steps and entries. */
+const proposal = (changes: number, { closing = 0, tasks = 0, steps = 0, logs = 0 } = {}) => ({
+  ...emptyPlan(),
+  changes: Array.from({ length: changes }, (_, index) => ({
+    taskId: `t${index}`,
+    title: "Fenicottero",
+    taskTitle: "Fenicottero",
+    before: { status: "in_progress" as const },
+    status: "done" as const,
+    // The first one closes them all.
+    alsoClose: Array.from({ length: index === 0 ? closing : 0 }, (_, step) => ({ stepId: `s${step}`, title: "Passo", level: 0 })),
+  })),
+  tasks: Array.from({ length: tasks }, (_, index) => ({ ref: `n${index}`, title: "Nuovo", status: "todo" as const, tags: [], steps: [] })),
+  additions: steps > 0 ? [{ taskId: "t0", steps: Array.from({ length: steps }, () => ({ title: "Passo", status: "todo" as const, level: 0 })) }] : [],
+  logs: Array.from({ length: logs }, () => ({ taskId: "t0", message: "Fatto", tags: [] })),
+});
+const proposed = (...args: Parameters<typeof proposal>) => {
+  const { headline, detail } = readCapture({ selected: proposal(...args) });
+  return [headline, detail.map((run) => run.text).join("").split(". Niente è ancora scritto")[0]];
+};
+
+check("Cattura: le modifiche aprono il verdetto, al singolare e al plurale", () => {
+  assert.deepEqual(proposed(1), ["Ne esce una modifica.", "1 modifica"]);
+  assert.deepEqual(proposed(3), ["Ne escono 3 modifiche.", "3 modifiche"]);
+  assert.deepEqual(proposed(1, { closing: 1 }), ["Ne esce una modifica.", "1 modifica, che chiude anche 1 step"]);
+  assert.deepEqual(proposed(2, { closing: 3 }), ["Ne escono 2 modifiche.", "2 modifiche, che chiudono anche 3 step"]);
+  assert.equal(proposed(1, { tasks: 1 })[0], "Ne escono una modifica e un task.");
+  assert.equal(proposed(1, { tasks: 4 })[0], "Ne escono una modifica e 4 task.");
+  assert.equal(proposed(2, { tasks: 1 })[0], "Ne escono 2 modifiche e un task.");
+  assert.equal(proposed(2, { tasks: 4 })[0], "Ne escono 2 modifiche e 4 task.");
+  // Entries and added steps come with the changes, and do not take their place.
+  assert.deepEqual(proposed(1, { logs: 1 }), ["Ne esce una modifica.", "1 modifica, 1 voce di work log"]);
+  assert.deepEqual(proposed(1, { closing: 2, steps: 1, logs: 2 }), ["Ne esce una modifica.", "1 modifica, che chiude anche 2 step; in più 1 step, 2 voci di work log"]);
+  // Without changes, as before.
+  assert.deepEqual(proposed(0, { tasks: 1, steps: 2 }), ["Ne esce un task.", "1 task nuovo, 2 step"]);
+  assert.equal(proposed(0, { steps: 2 })[0], "Ne escono solo step.");
+  assert.equal(proposed(0, { logs: 1 })[0], "Ne escono solo note.");
+});
+
+check("Cattura: «non esce niente» solo quando non c'è niente, e dice perché", () => {
+  const nothing = readCapture({ selected: emptyPlan() });
+  assert.equal(nothing.headline, "Da queste note non esce niente.");
+  assert.match(nothing.detail[0].text, /in archivio è già così/);
+  assert.match(readCapture({ selected: { ...emptyPlan(), unclear: ["Quale?"] } }).detail[0].text, /una modifica o un task\. Sotto trovi perché/);
+  for (const some of [proposal(1), proposal(0, { tasks: 1 }), proposal(0, { steps: 1 }), proposal(0, { logs: 1 })]) {
+    assert.notEqual(readCapture({ selected: some }).headline, nothing.headline);
+  }
+});
+
+check("Cattura: dopo la scrittura si dice che cosa è cambiato, e niente zeri accanto", () => {
+  const said = (counts: Partial<CaptureWriteResult>) => {
+    const written = { changed: 0, createdTasks: 0, createdSteps: 0, createdLogs: 0, failures: [], ...counts };
+    const { headline, sentiment, detail } = readCapture({ written });
+    return [headline, sentiment, detail.map((run) => run.text).join("")];
+  };
+  assert.deepEqual(said({ changed: 1 }), ["Scritto.", "good", "È cambiata 1 cosa in archivio."]);
+  assert.equal(said({ changed: 4 })[2], "Sono cambiate 4 cose in archivio.");
+  assert.equal(said({ changed: 1, createdLogs: 1 })[2], "È cambiata 1 cosa in archivio. In archivio c'è 1 voce di work log in più.");
+  assert.equal(said({ changed: 1, createdLogs: 2 })[2], "È cambiata 1 cosa in archivio. In archivio ci sono 2 voci di work log in più.");
+  assert.equal(said({ changed: 2, createdTasks: 1, createdSteps: 3 })[2], "Sono cambiate 2 cose in archivio. In archivio ci sono 1 task e 3 step in più.");
+  assert.equal(said({ createdTasks: 2, createdSteps: 3, createdLogs: 1 })[2], "In archivio ci sono 2 task e 3 step in più, più 1 voce di work log.");
+  // Something failed.
+  const failures = ["Una."];
+  const rest = " no. Trovi l'elenco qui sotto: quello che manca va rifatto a mano.";
+  assert.equal(said({ changed: 1, failures })[2], `È arrivata 1 modifica, ma 1 cosa${rest}`);
+  assert.equal(said({ changed: 3, createdTasks: 1, createdSteps: 2, failures })[2], `Sono arrivate 3 modifiche, 1 task e 2 step, ma 1 cosa${rest}`);
+  assert.equal(said({ changed: 3, createdSteps: 2, failures })[2], `Sono arrivate 3 modifiche e 2 step, ma 1 cosa${rest}`);
+  assert.equal(said({ createdTasks: 1, failures })[2], `Sono arrivati 1 task e 0 step, ma 1 cosa${rest}`);
+  assert.deepEqual(said({ failures }), ["Non è stato scritto niente.", "bad", "1 cosa non è stata scritta. Trovi perché qui sotto."]);
+  assert.equal(said({ failures: ["Una.", "Due."] })[2], "2 cose non sono state scritte. Trovi perché qui sotto.");
 });
 
 // ── Impostazioni ─────────────────────────────────────────────────────────────

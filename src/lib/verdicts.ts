@@ -19,7 +19,13 @@
  * Ordering matters: the rules are evaluated top to bottom and the first match wins, so the sequence
  * of the `if`s in each builder is the editorial priority of the screen.
  */
-import { planTotals, type CapturePlan, type CaptureWriteResult } from "./aiCapture";
+import {
+  planIsEmpty,
+  planTotals,
+  type CapturePlan,
+  type CaptureWriteResult,
+  type PlanTotals,
+} from "./aiCapture";
 import {
   aOrAd,
   beforeDay,
@@ -1044,6 +1050,89 @@ export type CaptureInput = {
   questions?: number;
 };
 
+/** «a, b e c», with a run list for each. */
+const listRuns = (items: Run[][]): Run[] =>
+  items.flatMap((item, index) => [
+    ...(index === 0 ? [] : [text(index === items.length - 1 ? " e " : ", ")]),
+    ...item,
+  ]);
+
+/** What of a write arrived, when something else did not. */
+const landedRuns = ({ changed, createdTasks, createdSteps }: CaptureWriteResult): Run[] => {
+  const created = [
+    { count: createdTasks, runs: countRuns(createdTasks, "task", "task", "good") },
+    { count: createdSteps, runs: countRuns(createdSteps, "step", "step", "good") },
+  ];
+  if (changed === 0) return [text("Sono arrivati "), ...listRuns(created.map((item) => item.runs))];
+  return [
+    text(changed === 1 ? "È arrivata " : "Sono arrivate "),
+    ...listRuns([
+      countRuns(changed, "modifica", "modifiche", "good"),
+      ...created.filter((item) => item.count > 0).map((item) => item.runs),
+    ]),
+  ];
+};
+
+/** What a write created, without its full stop. Empty when it only changed things that existed. */
+const createdRuns = ({ changed, createdTasks, createdSteps, createdLogs }: CaptureWriteResult): Run[] => {
+  const logs = countRuns(createdLogs, "voce", "voci", "good");
+  if (changed > 0 && createdTasks === 0 && createdSteps === 0) {
+    if (createdLogs === 0) return [];
+    return [
+      text(createdLogs === 1 ? "In archivio c'è " : "In archivio ci sono "),
+      ...logs,
+      text(" di work log in più"),
+    ];
+  }
+  return [
+    text("In archivio ci sono "),
+    ...countRuns(createdTasks, "task", "task", "good"),
+    text(" e "),
+    ...countRuns(createdSteps, "step", "step", "good"),
+    text(" in più"),
+    ...(createdLogs > 0 ? [text(", più "), ...logs, text(" di work log")] : []),
+  ];
+};
+
+/** The sentence a proposal opens with. What changes comes first, whatever steps and entries it brings. */
+const proposalHeadline = ({ changes, tasks, steps }: PlanTotals): string => {
+  const newTasks = tasks === 1 ? "un task" : `${tasks} task`;
+  if (changes > 0) {
+    const edits = changes === 1 ? "una modifica" : `${changes} modifiche`;
+    if (tasks > 0) return `Ne escono ${edits} e ${newTasks}.`;
+    return changes === 1 ? `Ne esce ${edits}.` : `Ne escono ${edits}.`;
+  }
+  if (tasks > 0) return tasks === 1 ? `Ne esce ${newTasks}.` : `Ne escono ${newTasks}.`;
+  return steps > 0 ? "Ne escono solo step." : "Ne escono solo note.";
+};
+
+/** What a proposal holds, counted: the changes, the steps they close, then what is new. */
+const proposalRuns = (totals: PlanTotals): Run[] => {
+  const isClosing = totals.changes > 0 && totals.closedSteps > 0;
+  const changes: Run[] =
+    totals.changes === 0
+      ? []
+      : [
+          ...countRuns(totals.changes, "modifica", "modifiche"),
+          ...(isClosing
+            ? [
+                text(totals.changes === 1 ? ", che chiude anche " : ", che chiudono anche "),
+                ...countRuns(totals.closedSteps, "step", "step"),
+              ]
+            : []),
+        ];
+  const added = [
+    { count: totals.tasks, runs: countRuns(totals.tasks, "task nuovo", "task nuovi") },
+    { count: totals.steps, runs: countRuns(totals.steps, "step", "step") },
+    { count: totals.logs, runs: countRuns(totals.logs, "voce di work log", "voci di work log") },
+  ]
+    .filter((item) => item.count > 0)
+    .flatMap((item, index) => [...(index === 0 ? [] : [text(", ")]), ...item.runs]);
+  // Set apart from the steps being closed, or the steps being added would read as more of those.
+  const joint = changes.length > 0 && added.length > 0 ? [text(isClosing ? "; in più " : ", ")] : [];
+  return [...changes, ...joint, ...added];
+};
+
 /**
  * The verdict on the capture screen.
  *
@@ -1092,15 +1181,24 @@ export const readCapture = (input: CaptureInput): Verdict => {
   }
 
   if (written && written.failures.length > 0) {
+    const landed = written.changed + written.createdTasks + written.createdSteps + written.createdLogs;
+    if (landed === 0) {
+      return {
+        headline: "Non è stato scritto niente.",
+        sentiment: "bad",
+        isSparse: false,
+        detail: [
+          ...countRuns(written.failures.length, "cosa non è stata scritta", "cose non sono state scritte", "bad"),
+          text(". Trovi perché qui sotto."),
+        ],
+      };
+    }
     return {
       headline: "Una parte non è stata scritta.",
       sentiment: "bad",
       isSparse: false,
       detail: [
-        text("Sono arrivati "),
-        ...countRuns(written.createdTasks, "task", "task", "good"),
-        text(" e "),
-        ...countRuns(written.createdSteps, "step", "step", "good"),
+        ...landedRuns(written),
         text(", ma "),
         ...countRuns(written.failures.length, "cosa", "cose", "bad"),
         text(" no. Trovi l'elenco qui sotto: quello che manca va rifatto a mano."),
@@ -1109,19 +1207,18 @@ export const readCapture = (input: CaptureInput): Verdict => {
   }
 
   if (written) {
-    const detail: Run[] = [
-      text("In archivio ci sono "),
-      ...countRuns(written.createdTasks, "task", "task", "good"),
-      text(" e "),
-      ...countRuns(written.createdSteps, "step", "step", "good"),
-      text(" in più"),
-    ];
-    if (written.createdLogs > 0) {
-      detail.push(text(", più "));
-      detail.push(...countRuns(written.createdLogs, "voce", "voci", "good"));
-      detail.push(text(" di work log"));
+    const detail: Run[] = [];
+    if (written.changed > 0) {
+      detail.push(
+        text(written.changed === 1 ? "È cambiata " : "Sono cambiate "),
+        ...countRuns(written.changed, "cosa", "cose", "good"),
+        text(" in archivio"),
+      );
     }
-    detail.push(text(notesKept ? ". Le note sopra restano, se vuoi ripassarle." : "."));
+    const created = createdRuns(written);
+    if (detail.length > 0 && created.length > 0) detail.push(text(". "));
+    detail.push(...created);
+    detail.push(text(notesKept ? ". Le note sono ancora qui sotto, se vuoi ripassarle." : "."));
     return {
       headline: "Scritto.",
       sentiment: "good",
@@ -1147,7 +1244,7 @@ export const readCapture = (input: CaptureInput): Verdict => {
 
   if (selected) {
     const totals = planTotals(selected);
-    if (totals.tasks === 0 && totals.steps === 0 && totals.logs === 0) {
+    if (planIsEmpty(selected)) {
       return {
         headline: "Da queste note non esce niente.",
         sentiment: "neutral",
@@ -1155,25 +1252,14 @@ export const readCapture = (input: CaptureInput): Verdict => {
         detail: [
           text(
             selected.unclear.length > 0
-              ? "Quello che c'era scritto non bastava a costruire un task. Sotto trovi cosa è rimasto ambiguo."
-              : "Nessun task, nessuno step, nessuna nota. Prova a scrivere cosa devi fare, non cosa è successo.",
+              ? "Quello che c'era scritto non bastava a costruire una modifica o un task. Sotto trovi perché."
+              : "Nessuna modifica e niente di nuovo: in archivio è già così, le note non dicono che cosa cambiare, oppure hai tolto tutte le spunte.",
           ),
         ],
       };
     }
 
-    const detail: Run[] = [];
-    if (totals.tasks > 0) {
-      detail.push(...countRuns(totals.tasks, "task nuovo", "task nuovi"));
-    }
-    if (totals.steps > 0) {
-      if (detail.length > 0) detail.push(text(", "));
-      detail.push(...countRuns(totals.steps, "step", "step"));
-    }
-    if (totals.logs > 0) {
-      if (detail.length > 0) detail.push(text(", "));
-      detail.push(...countRuns(totals.logs, "voce di work log", "voci di work log"));
-    }
+    const detail = proposalRuns(totals);
     detail.push(text(". Niente è ancora scritto: togli quello che non ti convince, correggi il resto."));
 
     // Minutes get their own sentence in the warn colour. A note carrying a duration counts in the
@@ -1184,16 +1270,7 @@ export const readCapture = (input: CaptureInput): Verdict => {
       detail.push(text(" di lavoro già fatto: controlla che siano ore vere."));
     }
 
-    const headline =
-      totals.tasks > 0
-        ? totals.tasks === 1
-          ? "Ne esce un task."
-          : `Ne escono ${totals.tasks} task.`
-        : totals.steps > 0
-        ? "Ne escono solo step."
-        : "Ne escono solo note.";
-
-    return { headline, sentiment: "neutral", detail, isSparse: false };
+    return { headline: proposalHeadline(totals), sentiment: "neutral", detail, isSparse: false };
   }
 
   return {
@@ -1202,7 +1279,7 @@ export const readCapture = (input: CaptureInput): Verdict => {
     isSparse: true,
     detail: [
       text(
-        "Incolla gli appunti così come sono — una mail, una lista, due righe scritte di fretta. Ne esce una proposta di task, step e note che leggi e correggi prima che finisca in archivio.",
+        "Incolla gli appunti così come sono — una mail, una lista, due righe scritte di fretta. Ne esce una proposta di modifiche, task, step e note che leggi e correggi prima che finisca in archivio.",
       ),
     ],
   };

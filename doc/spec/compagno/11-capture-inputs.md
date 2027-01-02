@@ -76,7 +76,8 @@ fixed notice beside the button · D44 the session makes the real calls, on a sec
 - **A126 · Reading waits for the dictation to stop.** The last words arrive after «Ferma»: a
   request started before them would leave without them.
 - **A127 · Pictures stay as long as the text they go with** (C7). When part of a proposal was not
-  written they stay, like the text of the box, so the notes can be read again whole. The box asks
+  written they stay, like the text of the box, to see what is still missing. Read again whole, the
+  same notes can propose again what was already written (A229). The box asks
   before closing with a picture attached, as it does with a proposal.
 - **A128 · A strip too long to be read is refused, not shrunk**: when the reduction more than
   halves a picture and leaves its short side under 400 px. A phone screen (1170×2532) passes at

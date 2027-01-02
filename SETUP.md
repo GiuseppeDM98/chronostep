@@ -253,7 +253,8 @@ The application is now running at [http://localhost:3000](http://localhost:3000)
 
 ## 6. Cattura da note (Claude API)
 
-The **Cattura** screen turns pasted notes into proposed tasks, nested steps and work-log entries.
+The **Cattura** screen turns pasted notes into proposed tasks, nested steps, work-log entries and changes
+to tasks that exist.
 It is the only feature in ChronoStep that reaches a server: `/api/ai/capture` holds the Anthropic
 API key, because a key in a browser is a key anyone can read. That route talks to Claude, and to
 Google only to ask whose sign-in token it was sent — it opens no database connection and writes
@@ -298,14 +299,17 @@ Everything in this list, and nothing else:
 - the notes you type;
 - today's date, as your browser has it, so that "by Friday" means your Friday;
 - when it asked questions first: those questions and what you answered;
-- for each of your tasks: its title, status, **due date** and document id;
-- for each of their steps: title, status and document id;
+- for each of your tasks: its title, status, document id, due date, priority, estimate, and who or what
+  it waits for;
+- for each of their steps: title, status, document id and due date;
+- for up to thirty recently closed tasks, to estimate from: title, tags, days worked, hours and
+  estimate;
 - the tags already in use across your tasks and work log.
 
-The model needs the ids and titles to say "add these steps to *that* task" instead of creating a
-duplicate. Work-log **messages** are not sent, and neither are durations. The hint under the input
-on the Cattura screen says the same thing — if you change what `buildContextPayload` sends, change
-both.
+The model needs the ids and titles to say "add these steps to *that* task", or "close that one",
+instead of creating a duplicate. Work-log **messages** are not sent, nor the duration of a single
+entry: a closed task travels with its total. The hint under the input on the Cattura screen says the
+same thing — if you change what `buildCapturePayload` sends, change both.
 
 ### 6.5 If it does not work
 

@@ -343,7 +343,8 @@ export const readTermOffers = (
 - `CaptureContextPayload` gains `vocabulary: VocabularyEntry[]`, and the signature becomes
   `buildCapturePayload(tasks, steps, workLogs, worked, focusTaskId, vocabulary)`: a sixth argument,
   `VocabularyEntry[]`. `useCapture` passes `readVocabulary(settings.vocabulary)`, or `[]` when
-  `!isLoaded || loadError`. In the route, `readRequest` sets
+  `!isLoaded || loadError` (since 09 a request waits for the settings to be read or to have failed, so what is left
+  is `loadError`). In the route, `readRequest` sets
   `vocabulary: readVocabulary(rawContext.vocabulary)`: it is the caller's text.
 - `serializeCaptureContext` prints `formatVocabularyForPrompt(payload.vocabulary ?? [])` and a
   blank line first, before the focus line and the archive. The block is written before the early

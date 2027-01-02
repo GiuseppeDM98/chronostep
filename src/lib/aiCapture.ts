@@ -1,13 +1,13 @@
 /**
  * The capture plan: what the model is allowed to propose, and how that proposal is made safe.
  *
- * The AI never writes anything. It returns a PLAN — new tasks, steps to hang under them, steps for
- * a task that already exists, notes for the work log — and every one of those items is written by
+ * The AI never writes anything. It returns a PLAN — changes to what exists, new tasks, steps to hang
+ * under them, steps for a task that already exists, notes for the work log — and every one of those items is written by
  * the client afterwards, through the ordinary store, under the ordinary Firestore rules. This
  * module is the seam between the two: it holds the plan's shape, and it is where a raw model
  * response becomes something the app is willing to act on.
  *
- * Three decisions here are load-bearing.
+ * These decisions are load-bearing.
  *
  * **Nesting is an outline, not a tree.** A step carries a `level` (0, 1, 2) and its parent is the
  * nearest preceding step one level shallower — exactly how a person writes an indented list. A
@@ -20,13 +20,20 @@
  * no explanation. Checking it here means the proposal on screen is the proposal that can be
  * written.
  *
+ * **What a change starts from is read here, from the caller's own snapshot.** Nothing the model says
+ * about the current state is kept: «In corso → In attesa» is a promise about the archive, and a model
+ * that misread it would promise something false.
+ *
  * **Every bound in this file has a reason outside it.** Titles are capped at the length the
  * Firestore rules accept, durations at the twelve hours `insights.ts` treats as the longest
  * defensible session. A limit invented here would eventually contradict one enforced elsewhere.
  */
 import { isReadable } from "./courseForm";
 import { dayKeyToLocalDate, localDayKey, type DayKey } from "./dates";
-import type { Step, StepStatus, Task, TaskPriority, TaskStatus } from "./types";
+import type { FactPatch } from "./facts";
+import { stepsInTreeOrder } from "./stepTree";
+import type { EstimateSource, Step, StepStatus, Task, TaskPriority, TaskStatus } from "./types";
+import { addWorkdays, dueDayOf, isWorkday, shiftDay } from "./workdays";
 
 export { logTimestamp } from "./dates";
 
@@ -47,9 +54,18 @@ const MAX_LOGS = 30;
 const MAX_DURATION_MINUTES = 12 * 60;
 const MAX_SUMMARY_LENGTH = 400;
 const MAX_UNCLEAR_ITEMS = 6;
+const MAX_CHANGES = 30;
+/** The bounds of `parseEstimate` in facts.ts: a quarter of an hour to 2000 hours. */
+const MIN_ESTIMATE_MINUTES = 15;
+const MAX_ESTIMATE_MINUTES = 2000 * 60;
+/** The lengths of the same two fields in the dialogs (`CourseFields`). */
+const MAX_WAITING_LENGTH = 200;
+const MAX_REASON_LENGTH = 500;
+/** Two hundred and sixty working days are a year. */
+const MAX_DUE_SHIFT = 260;
 
 const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done", "blocked"];
-const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done"];
+const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done", "blocked"];
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high"];
 
 // ─── The plan ────────────────────────────────────────────────────────────────
@@ -60,6 +76,10 @@ export type CaptureStepDraft = {
   description?: string;
   status: StepStatus;
   dueDate?: DayKey;
+  estimateMinutes?: number;
+  estimateBy?: EstimateSource;
+  /** Kept only when the step is proposed «In attesa». */
+  waitingFor?: string;
   level: number;
 };
 
@@ -79,6 +99,13 @@ export type CaptureTaskDraft = {
   priority?: TaskPriority;
   tags: string[];
   dueDate?: DayKey;
+  estimateMinutes?: number;
+  estimateBy?: EstimateSource;
+  /** This and `remindOn` are kept only when the task is proposed «In attesa». */
+  waitingFor?: string;
+  remindOn?: DayKey;
+  /** The day it was started or finished, when the notes say it was not today. Never on a task «Da fare». */
+  day?: DayKey;
   steps: CaptureStepDraft[];
 };
 
@@ -115,45 +142,105 @@ export type CaptureLogDraft = {
   dayKey?: DayKey;
 };
 
+/**
+ * A change to something that exists. Every «before» is read from the caller's snapshot at
+ * normalisation time; nothing the model says about the current state is kept.
+ */
+export type CaptureChangeDraft = {
+  taskId: string;
+  /** Set when the change is about a step of that task. */
+  stepId?: string;
+  /** What is shown as the row's name. From the snapshot. */
+  title: string;
+  taskTitle: string;
+  before: {
+    status: TaskStatus;
+    dueDate?: DayKey;
+    estimateMinutes?: number;
+    priority?: TaskPriority;
+    waitingFor?: string;
+    remindOn?: DayKey;
+  };
+  status?: TaskStatus;
+  /** A day sets the deadline; `null` removes it; absent leaves it. */
+  dueDate?: DayKey | null;
+  estimateMinutes?: number;
+  estimateBy?: EstimateSource;
+  /** Tasks only. */
+  priority?: TaskPriority;
+  waitingFor?: string;
+  remindOn?: DayKey;
+  /**
+   * The day it happened, when the notes say it was not today. Never in the future. Present only
+   * beside a status, a deadline or an estimate: nothing else leaves a dated record.
+   */
+  day?: DayKey;
+  /** Present only beside a status or a deadline, the two records that carry a reason. */
+  reason?: string;
+  /**
+   * The open steps of the task, or the open ones below the step, in tree order. Filled here for
+   * every change whatever its status, never by the model; what a change to «Fatto» really closes
+   * is `closingSteps`' to say. `level` counts the LISTED steps above.
+   */
+  alsoClose: Array<{ stepId: string; title: string; level: number }>;
+  /** The steps above this one, when the change is about a step: none of them closes while it is open. */
+  above?: string[];
+};
+
 export type CapturePlan = {
   /** One sentence, in Italian, saying what the model understood. Not a verdict — a receipt. */
   summary: string;
+  changes: CaptureChangeDraft[];
   tasks: CaptureTaskDraft[];
   additions: CaptureAdditionDraft[];
   logs: CaptureLogDraft[];
   /**
    * What the person should know before confirming: what the notes did not say clearly enough to
    * act on, and was left out, and what was set on an assumption — a date given as expected is set
-   * and named here as an estimate. Shown under the proposal; never written to the archive.
+   * and named here as an estimate. Then what the model's own estimates lean on; and first, in the
+   * app's words, what is already as the notes say. Shown under the proposal; never written to the
+   * archive.
    */
   unclear: string[];
 };
 
-/** What the model is allowed to point at: the caller's own tasks and their steps. */
+/** What the model is allowed to point at: the caller's own tasks and their steps, as they stand. */
 export type CaptureContext = {
   taskIds: Set<string>;
   stepIdsByTask: Map<string, Set<string>>;
+  tasksById: Map<string, Task>;
+  stepsById: Map<string, Step>;
+  /** Each task's steps in tree order, for `alsoClose`. */
+  stepsByTask: Map<string, Step[]>;
 };
 
 export const emptyPlan = (): CapturePlan => ({
   summary: "",
+  changes: [],
   tasks: [],
   additions: [],
   logs: [],
   unclear: [],
 });
 
-/** Build the ownership context from a snapshot. The only source of "which ids are mine". */
+/** Build the context from a snapshot. The only source of "which ids are mine", and of every «before». */
 export const buildCaptureContext = (tasks: Task[], steps: Step[]): CaptureContext => {
-  const taskIds = new Set(tasks.map((task) => task.id));
-  const stepIdsByTask = new Map<string, Set<string>>();
-  steps.forEach((step) => {
-    if (!taskIds.has(step.taskId)) return;
-    const bucket = stepIdsByTask.get(step.taskId) ?? new Set<string>();
-    bucket.add(step.id);
-    stepIdsByTask.set(step.taskId, bucket);
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const owned = steps.filter((step) => tasksById.has(step.taskId));
+  const stepsByTask = new Map<string, Step[]>();
+  owned.forEach((step) => {
+    stepsByTask.set(step.taskId, [...(stepsByTask.get(step.taskId) ?? []), step]);
   });
-  return { taskIds, stepIdsByTask };
+  stepsByTask.forEach((mine, taskId) => stepsByTask.set(taskId, stepsInTreeOrder(mine)));
+  return {
+    taskIds: new Set(tasksById.keys()),
+    stepIdsByTask: new Map(
+      Array.from(stepsByTask, ([taskId, mine]) => [taskId, new Set(mine.map((step) => step.id))]),
+    ),
+    tasksById,
+    stepsById: new Map(owned.map((step) => [step.id, step])),
+    stepsByTask,
+  };
 };
 
 // ─── Field-level normalization ───────────────────────────────────────────────
@@ -205,6 +292,28 @@ const readDuration = (value: unknown): number | undefined => {
   return minutes;
 };
 
+const readEstimate = (value: unknown): number | undefined => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const minutes = Math.round(value / 15) * 15;
+  return minutes >= MIN_ESTIMATE_MINUTES && minutes <= MAX_ESTIMATE_MINUTES ? minutes : undefined;
+};
+
+/** An estimate with who gave it: the person, when the notes state the figure, or the model. */
+const readEstimateFields = (
+  raw: Record<string, unknown>,
+): Pick<CaptureTaskDraft, "estimateMinutes" | "estimateBy"> => {
+  const estimateMinutes = readEstimate(raw.estimateMinutes);
+  return estimateMinutes === undefined
+    ? {}
+    : { estimateMinutes, estimateBy: raw.estimateStated === true ? "me" : "ai" };
+};
+
+/** A stated day for a fact: real, and not after today. */
+const readPastDay = (value: unknown, today: DayKey): DayKey | undefined => {
+  const day = readDayKey(value);
+  return day && day <= today ? day : undefined;
+};
+
 // ─── Item-level normalization ────────────────────────────────────────────────
 
 /**
@@ -241,11 +350,14 @@ const readStepDrafts = (value: unknown): CaptureStepDraft[] => {
     );
     previousLevel = level;
 
+    const status = readEnum(raw.status, STEP_STATUSES) ?? "todo";
     drafts.push({
       title,
       description: readString(raw.description, MAX_DESCRIPTION_LENGTH),
-      status: readEnum(raw.status, STEP_STATUSES) ?? "todo",
+      status,
       dueDate: readDayKey(raw.dueDate),
+      ...readEstimateFields(raw),
+      waitingFor: status === "blocked" ? readString(raw.waitingFor, MAX_WAITING_LENGTH) : undefined,
       level,
     });
   });
@@ -258,17 +370,24 @@ const taskRefFor = (modelIndex: number) => `t${modelIndex}`;
 const readTaskDraft = (
   raw: Record<string, unknown>,
   modelIndex: number,
+  today: DayKey,
 ): CaptureTaskDraft | undefined => {
   const title = readString(raw.title, MAX_TITLE_LENGTH);
   if (!title) return undefined;
+  const status = readEnum(raw.status, TASK_STATUSES) ?? "todo";
+  const isWaiting = status === "blocked";
   return {
     ref: taskRefFor(modelIndex),
     title,
     description: readString(raw.description, MAX_DESCRIPTION_LENGTH),
-    status: readEnum(raw.status, TASK_STATUSES) ?? "todo",
+    status,
     priority: readEnum(raw.priority, PRIORITIES),
     tags: readTags(raw.tags),
     dueDate: readDayKey(raw.dueDate),
+    ...readEstimateFields(raw),
+    waitingFor: isWaiting ? readString(raw.waitingFor, MAX_WAITING_LENGTH) : undefined,
+    remindOn: isWaiting ? readDayKey(raw.remindOn) : undefined,
+    day: status === "todo" ? undefined : readPastDay(raw.day, today),
     steps: readStepDrafts(raw.steps),
   };
 };
@@ -334,6 +453,283 @@ const readObjectArray = (value: unknown, limit: number): Record<string, unknown>
         )
     : [];
 
+// ─── Changes to what exists ──────────────────────────────────────────────────
+
+/**
+ * The open steps a change to «Fatto» would close: all of a task's, or those below one step.
+ *
+ * @param steps - The task's steps, already in tree order.
+ */
+const openSteps = (steps: Step[], belowStepId?: string): CaptureChangeDraft["alsoClose"] => {
+  const depth = new Map<string, number>();
+  steps.forEach((entry) => {
+    const above = entry.parentStepId ? depth.get(entry.parentStepId) : undefined;
+    depth.set(entry.id, above === undefined ? 0 : above + 1);
+  });
+  const depthOf = (entry: Step) => depth.get(entry.id) ?? 0;
+
+  let inside = steps;
+  if (belowStepId) {
+    const start = steps.findIndex((entry) => entry.id === belowStepId);
+    const rest = steps.slice(start + 1);
+    const end = rest.findIndex((entry) => depthOf(entry) <= depthOf(steps[start]));
+    inside = end === -1 ? rest : rest.slice(0, end);
+  }
+
+  // Depths of the listed steps the walk is inside of. A closed step is not listed and does not
+  // count: an open step below it is drawn under the nearest open one.
+  const trail: number[] = [];
+  const listed: CaptureChangeDraft["alsoClose"] = [];
+  inside.forEach((entry) => {
+    while (trail.length > 0 && trail[trail.length - 1] >= depthOf(entry)) trail.pop();
+    if (entry.status === "done") return;
+    listed.push({ stepId: entry.id, title: entry.title, level: trail.length });
+    trail.push(depthOf(entry));
+  });
+  return listed;
+};
+
+/**
+ * What a change writes on the task or step. Presence of a key decides in `deriveFacts`, so a key
+ * is here only when its value is defined and differs from the «before»: a copied `undefined` would
+ * clear a deadline nobody mentioned. `null` stays: it is the deadline being removed.
+ */
+export const changePatch = (change: CaptureChangeDraft): FactPatch => {
+  const { before } = change;
+  const patch: FactPatch = {};
+  if (change.status !== undefined && change.status !== before.status) patch.status = change.status;
+  if (change.dueDate !== undefined && change.dueDate !== (before.dueDate ?? null)) {
+    patch.dueDate = change.dueDate;
+  }
+  if (change.estimateMinutes !== undefined && change.estimateMinutes !== before.estimateMinutes) {
+    patch.estimateMinutes = change.estimateMinutes;
+    patch.estimateBy = change.estimateBy ?? "me";
+  }
+  // Waiting fields mean something only on a job that is, or is becoming, «In attesa».
+  if ((patch.status ?? before.status) === "blocked") {
+    // Blank is a field left empty, not a name taken away.
+    const waitingFor = change.waitingFor?.trim();
+    if (waitingFor && waitingFor !== before.waitingFor) patch.waitingFor = waitingFor;
+    if (change.remindOn !== undefined && change.remindOn !== before.remindOn) {
+      patch.remindOn = change.remindOn;
+    }
+  }
+  return patch;
+};
+
+/** The priority a change writes, or undefined when it leaves it. No record goes with it. */
+export const changedPriority = (change: CaptureChangeDraft): TaskPriority | undefined =>
+  change.priority !== change.before.priority ? change.priority : undefined;
+
+/** Whether a change still says something else from what is stored: edited back, it does not. */
+export const changesSomething = (change: CaptureChangeDraft): boolean =>
+  Object.keys(changePatch(change)).length > 0 || changedPriority(change) !== undefined;
+
+/** Whether a change leaves a record a stated day would be the day of. */
+export const isDatedChange = (change: CaptureChangeDraft): boolean => {
+  const patch = changePatch(change);
+  return "status" in patch || "dueDate" in patch || "estimateMinutes" in patch;
+};
+
+/** Whether a change leaves a record that carries a reason: an estimate's does not. */
+export const isReasonedChange = (change: CaptureChangeDraft): boolean => {
+  const patch = changePatch(change);
+  return "status" in patch || "dueDate" in patch;
+};
+
+/** What a change is about: a task, or a step of it. */
+const targetKey = ({ taskId, stepId }: Pick<CaptureChangeDraft, "taskId" | "stepId">) =>
+  `${taskId}|${stepId ?? ""}`;
+
+/**
+ * The changes in the order they can be written in without one of them undoing what another showed.
+ *
+ * First what moves no status: a step whose deadline alone changes can also be closed by the row of
+ * its task, and once closed it is no longer as its own row showed it. Then the steps, then the
+ * tasks, because a task that leaves «Da fare» takes its start from the steps that began before it.
+ */
+export const writingOrder = (changes: CaptureChangeDraft[]): CaptureChangeDraft[] => {
+  const rank = (change: CaptureChangeDraft) =>
+    changePatch(change).status === undefined ? 0 : change.stepId ? 1 : 2;
+  return [...changes].sort((a, b) => rank(a) - rank(b));
+};
+
+/** Whether the stored task or step is still what the row showed as its «before». */
+export const stillAsShown = (
+  before: CaptureChangeDraft["before"],
+  stored: Task | Step,
+): boolean =>
+  stored.status === before.status &&
+  stored.dueDate === before.dueDate &&
+  stored.estimateMinutes === before.estimateMinutes &&
+  stored.waitingFor === before.waitingFor &&
+  stored.remindOn === before.remindOn &&
+  ("priority" in stored ? stored.priority : undefined) === before.priority;
+
+/**
+ * The deadline after a move the notes gave as a number of days: working days from the stored one,
+ * earlier when negative. Undefined when there is no stored deadline to count from.
+ */
+const readDueShift = (value: unknown, stored: string | undefined): DayKey | undefined => {
+  const due = dueDayOf(stored);
+  if (!due || typeof value !== "number" || !Number.isInteger(value)) return undefined;
+  if (value === 0 || Math.abs(value) > MAX_DUE_SHIFT) return undefined;
+  if (value > 0) return addWorkdays(due, value);
+  let day = due;
+  for (let left = -value; left > 0; ) {
+    day = shiftDay(day, -1);
+    if (isWorkday(day)) left -= 1;
+  }
+  return day;
+};
+
+/** The steps above one, from its parent up. */
+const stepsAbove = (step: Step, context: CaptureContext): string[] => {
+  const above: string[] = [];
+  let parent = step.parentStepId;
+  // `includes` ends a `parentStepId` cycle.
+  while (parent && parent !== step.id && !above.includes(parent)) {
+    above.push(parent);
+    parent = context.stepsById.get(parent)?.parentStepId;
+  }
+  return above;
+};
+
+/** One entry of the reply, with whether it names a state the thing is then in: «è finito», «scade il 20». */
+type ReadChange = { change: CaptureChangeDraft; namesState: boolean };
+
+/**
+ * One entry, field by field, against the caller's snapshot. What its fields mean together is
+ * `settleChange`'s to say, once every entry about the same target has been read.
+ */
+const readChangeDraft = (
+  raw: Record<string, unknown>,
+  context: CaptureContext,
+  today: DayKey,
+): ReadChange | undefined => {
+  const taskId = typeof raw.taskId === "string" ? raw.taskId : "";
+  const task = context.tasksById.get(taskId);
+  if (!task) return undefined;
+
+  const rawStepId = typeof raw.stepId === "string" ? raw.stepId : "";
+  // A step id that is not one of this task's drops the whole change: applied to the task instead,
+  // «la bozza è pronta» would close the job.
+  if (rawStepId && !context.stepIdsByTask.get(taskId)?.has(rawStepId)) return undefined;
+  const step = rawStepId ? context.stepsById.get(rawStepId) : undefined;
+  const target = step ?? task;
+
+  const change: CaptureChangeDraft = {
+    taskId,
+    stepId: step?.id,
+    title: target.title,
+    taskTitle: task.title,
+    before: {
+      status: target.status,
+      dueDate: target.dueDate,
+      estimateMinutes: target.estimateMinutes,
+      priority: step ? undefined : task.priority,
+      waitingFor: target.waitingFor,
+      remindOn: target.remindOn,
+    },
+    reason: readString(raw.reason, MAX_REASON_LENGTH),
+    day: readPastDay(raw.day, today),
+    alsoClose: openSteps(context.stepsByTask.get(taskId) ?? [], step?.id),
+    above: step ? stepsAbove(step, context) : undefined,
+  };
+
+  const status = readEnum(raw.status, TASK_STATUSES);
+  if (status && status !== target.status) change.status = status;
+
+  if (raw.clearDueDate === true) {
+    if (target.dueDate) change.dueDate = null;
+  } else {
+    // A day the notes name wins over a number of days.
+    const dueDate = readDayKey(raw.dueDate) ?? readDueShift(raw.dueShiftDays, target.dueDate);
+    if (dueDate && dueDate !== target.dueDate) change.dueDate = dueDate;
+  }
+
+  const estimate = readEstimateFields(raw);
+  if (estimate.estimateMinutes !== target.estimateMinutes) Object.assign(change, estimate);
+
+  if (!step) {
+    const priority = readEnum(raw.priority, PRIORITIES);
+    if (priority && priority !== task.priority) change.priority = priority;
+  }
+
+  const waitingFor = readString(raw.waitingFor, MAX_WAITING_LENGTH);
+  if (waitingFor !== target.waitingFor) change.waitingFor = waitingFor;
+  const remindOn = readDayKey(raw.remindOn);
+  if (remindOn !== target.remindOn) change.remindOn = remindOn;
+
+  return { change, namesState: status !== undefined || readDayKey(raw.dueDate) !== undefined };
+};
+
+/** Two changes to one target are one row: the later one's DEFINED fields win. */
+const mergeChanges = (a: CaptureChangeDraft, b: CaptureChangeDraft): CaptureChangeDraft => ({
+  ...a,
+  ...(Object.fromEntries(
+    Object.entries(b).filter(([, value]) => value !== undefined),
+  ) as Partial<CaptureChangeDraft>),
+});
+
+/**
+ * Keep of a change only the fields its others allow: whom it waits for while it waits, a reason and
+ * a day beside a record that carries them. Undefined when nothing of what is stored would change.
+ */
+const settleChange = (read: CaptureChangeDraft): CaptureChangeDraft | undefined => {
+  const isWaiting = (read.status ?? read.before.status) === "blocked";
+  const change = {
+    ...read,
+    waitingFor: isWaiting ? read.waitingFor : undefined,
+    remindOn: isWaiting ? read.remindOn : undefined,
+  };
+  if (!changesSomething(change)) return undefined;
+  return {
+    ...change,
+    reason: isReasonedChange(change) ? change.reason : undefined,
+    day: isDatedChange(change) ? change.day : undefined,
+  };
+};
+
+/** The changes of a reply, one row per target, and a sentence for each thing that is already so. */
+const readChanges = (
+  value: unknown,
+  context: CaptureContext,
+  today: DayKey,
+): { changes: CaptureChangeDraft[]; alreadySo: string[] } => {
+  // Merged before what they mean together is judged: «in attesa» in one entry and «di Rossi» in the
+  // next are one change, and the second alone would mean nothing. Each field has already been held
+  // against the archive: an entry that repeats what is stored does not undo the one before it.
+  const byTarget = new Map<string, ReadChange>();
+  readObjectArray(value, MAX_CHANGES).forEach((raw) => {
+    const read = readChangeDraft(raw, context, today);
+    if (!read) return;
+    const key = targetKey(read.change);
+    const earlier = byTarget.get(key);
+    byTarget.set(
+      key,
+      earlier
+        ? {
+            change: mergeChanges(earlier.change, read.change),
+            namesState: earlier.namesState || read.namesState,
+          }
+        : read,
+    );
+  });
+
+  const changes: CaptureChangeDraft[] = [];
+  const alreadySo: string[] = [];
+  byTarget.forEach(({ change, namesState }) => {
+    const settled = settleChange(change);
+    if (settled) changes.push(settled);
+    // «Il catalogo è finito» about a job already closed: nothing to write, but worth a sentence.
+    else if (namesState) {
+      alreadySo.push(`«${change.title}» in archivio è già così: non c'è niente da cambiare.`);
+    }
+  });
+  return { changes, alreadySo };
+};
+
 /**
  * Turn a raw model response into a plan this app is willing to act on.
  *
@@ -342,20 +738,30 @@ const readObjectArray = (value: unknown, limit: number): Record<string, unknown>
  * repaired into a guess. A malformed response therefore yields a smaller plan, never a wrong one.
  *
  * @param raw - Whatever came back from the model, already JSON-parsed.
- * @param context - The caller's own task and step ids, from `buildCaptureContext`.
+ * @param context - The caller's own tasks and steps, from `buildCaptureContext`.
+ * @param today - The day the notes were read on: nothing that happened is dated after it.
  */
-export const normalizeCapturePlan = (raw: unknown, context: CaptureContext): CapturePlan => {
+export const normalizeCapturePlan = (
+  raw: unknown,
+  context: CaptureContext,
+  today: DayKey,
+): CapturePlan => {
   if (typeof raw !== "object" || raw === null) return emptyPlan();
   const source = raw as Record<string, unknown>;
 
   // Tasks first: a note may point at one of them, and it can only do so once they are known.
   const tasks = readObjectArray(source.tasks, MAX_TASKS)
-    .map(readTaskDraft)
+    .map((entry, index) => readTaskDraft(entry, index, today))
     .filter((draft): draft is CaptureTaskDraft => draft !== undefined);
   const proposedRefs = new Set(tasks.map((task) => task.ref));
+  const { changes, alreadySo } = readChanges(source.changes, context, today);
+  const unclear = (Array.isArray(source.unclear) ? source.unclear : [])
+    .map((entry) => readString(entry, MAX_SUMMARY_LENGTH))
+    .filter((entry): entry is string => entry !== undefined);
 
   return {
     summary: readString(source.summary, MAX_SUMMARY_LENGTH) ?? "",
+    changes,
     tasks,
     additions: readObjectArray(source.additions, MAX_TASKS)
       .map((entry) => readAdditionDraft(entry, context))
@@ -363,12 +769,7 @@ export const normalizeCapturePlan = (raw: unknown, context: CaptureContext): Cap
     logs: readObjectArray(source.logs, MAX_LOGS)
       .map((entry) => readLogDraft(entry, context, proposedRefs))
       .filter((draft): draft is CaptureLogDraft => draft !== undefined),
-    unclear: Array.isArray(source.unclear)
-      ? source.unclear
-          .map((entry) => readString(entry, MAX_SUMMARY_LENGTH))
-          .filter((entry): entry is string => entry !== undefined)
-          .slice(0, MAX_UNCLEAR_ITEMS)
-      : [],
+    unclear: [...alreadySo, ...unclear].slice(0, MAX_UNCLEAR_ITEMS),
   };
 };
 
@@ -454,6 +855,9 @@ export const additionKey = (additionIndex: number) => `add:${additionIndex}`;
 export const additionStepKey = (additionIndex: number, stepIndex: number) =>
   `add:${additionIndex}:step:${stepIndex}`;
 export const logKey = (logIndex: number) => `log:${logIndex}`;
+export const changeKey = (index: number) => `change:${index}`;
+export const changeStepKey = (index: number, stepIndex: number) =>
+  `change:${index}:close:${stepIndex}`;
 
 /**
  * For each step, whether it will be left out of the write.
@@ -499,11 +903,76 @@ const keepSelectedSteps = (
   return steps.filter((_, index) => !dropped[index]);
 };
 
+/** One listed step under a change to «Fatto». `index` is its place in `alsoClose`, for its key. */
+export type ClosingStep = {
+  index: number;
+  stepId: string;
+  title: string;
+  level: number;
+  /** Whether it will be closed. */
+  kept: boolean;
+};
+
+/**
+ * The steps to list under a change, and which of them it closes.
+ *
+ * Empty unless the change's CURRENT status is «Fatto»: the control can be moved either way after
+ * the proposal arrived. A step with a kept row of its own that gives it a status, or says whom it waits
+ * for, is not listed again, nor is what that row lists. A step does not close over one below it that stays open.
+ */
+export const closingSteps = (
+  plan: CapturePlan,
+  excluded: Set<string>,
+  changeIndex: number,
+): ClosingStep[] => {
+  const change = plan.changes[changeIndex];
+  if (changePatch(change).status !== "done") return [];
+
+  const listed = new Set(change.alsoClose.map((entry) => entry.stepId));
+  // Steps another kept row already speaks for, and whether that row closes them. Such a row is
+  // always further down the tree, so asking it the same question ends.
+  const spokenFor = new Map<string, boolean>();
+  // What stands above a step that its own row leaves open, or opens again: a closed step is not
+  // listed, and only its row says that it will not be closed any more.
+  const heldOpen = new Set<string>();
+  plan.changes.forEach((other, index) => {
+    if (index === changeIndex || !other.stepId) return;
+    const patch = changePatch(other);
+    // Whom it waits for is said only of what goes on waiting: closed, it would lose the name.
+    const isWaiting = "waitingFor" in patch || "remindOn" in patch;
+    const status = patch.status ?? (isWaiting ? "blocked" : undefined);
+    if (!status || excluded.has(changeKey(index))) return;
+    if (status !== "done") other.above?.forEach((stepId) => heldOpen.add(stepId));
+    if (!listed.has(other.stepId)) return;
+    spokenFor.set(other.stepId, status === "done");
+    closingSteps(plan, excluded, index).forEach((entry) => spokenFor.set(entry.stepId, entry.kept));
+  });
+
+  const staysOpen = (index: number): boolean => {
+    const { stepId } = change.alsoClose[index];
+    return spokenFor.has(stepId)
+      ? !spokenFor.get(stepId)
+      : excluded.has(changeStepKey(changeIndex, index));
+  };
+
+  return change.alsoClose
+    .map((entry, index) => {
+      let kept = !staysOpen(index) && !heldOpen.has(entry.stepId);
+      for (let below = index + 1; below < change.alsoClose.length; below += 1) {
+        if (change.alsoClose[below].level <= entry.level) break;
+        if (staysOpen(below)) kept = false;
+      }
+      return { ...entry, index, kept };
+    })
+    .filter((entry) => !spokenFor.has(entry.stepId));
+};
+
 /**
  * Project a plan through the user's exclusions: what is actually going to be written.
  *
  * @param plan - The proposal as edited on screen.
- * @param excluded - Keys from `taskKey` / `taskStepKey` / `additionKey` / `additionStepKey` / `logKey`.
+ * @param excluded - Keys from `taskKey` / `taskStepKey` / `additionKey` / `additionStepKey` / `logKey`
+ *   / `changeKey` / `changeStepKey`.
  */
 export const selectedPlan = (plan: CapturePlan, excluded: Set<string>): CapturePlan => {
   const tasks = plan.tasks
@@ -522,6 +991,15 @@ export const selectedPlan = (plan: CapturePlan, excluded: Set<string>): CaptureP
   return {
     summary: plan.summary,
     unclear: plan.unclear,
+    changes: plan.changes
+      .map((change, changeIndex) => ({
+        ...change,
+        alsoClose: closingSteps(plan, excluded, changeIndex)
+          .filter((entry) => entry.kept)
+          .map(({ stepId, title, level }) => ({ stepId, title, level })),
+      }))
+      // A row edited back to what is stored is not a change any more.
+      .filter((change, changeIndex) => !excluded.has(changeKey(changeIndex)) && changesSomething(change)),
     tasks,
     additions: plan.additions
       .map((addition, additionIndex) => ({
@@ -547,6 +1025,8 @@ export const selectedPlan = (plan: CapturePlan, excluded: Set<string>): CaptureP
  * both a hook and a pure module need belongs under neither of them.
  */
 export type CaptureWriteResult = {
+  /** Things that existed and were changed: the rows of the proposal, and the steps closed with them. */
+  changed: number;
   createdTasks: number;
   createdSteps: number;
   createdLogs: number;
@@ -555,6 +1035,10 @@ export type CaptureWriteResult = {
 };
 
 export type PlanTotals = {
+  /** Rows that change something that exists. */
+  changes: number;
+  /** Open steps those rows close with them. */
+  closedSteps: number;
   tasks: number;
   steps: number;
   logs: number;
@@ -564,6 +1048,10 @@ export type PlanTotals = {
 
 /** What a plan amounts to, for the verdict and for the confirmation copy. */
 export const planTotals = (plan: CapturePlan): PlanTotals => ({
+  changes: plan.changes.length,
+  closedSteps: plan.changes
+    .filter((change) => changePatch(change).status === "done")
+    .reduce((sum, change) => sum + change.alsoClose.length, 0),
   tasks: plan.tasks.length,
   steps:
     plan.tasks.reduce((sum, task) => sum + task.steps.length, 0) +
@@ -574,7 +1062,63 @@ export const planTotals = (plan: CapturePlan): PlanTotals => ({
 
 export const planIsEmpty = (plan: CapturePlan): boolean => {
   const totals = planTotals(plan);
-  return totals.tasks === 0 && totals.steps === 0 && totals.logs === 0;
+  return totals.changes === 0 && totals.tasks === 0 && totals.steps === 0 && totals.logs === 0;
+};
+
+/**
+ * The titles of the tasks a confirmation would close with nobody having named them, because the last
+ * open step closes. The store's cascade decides it again on what is stored then: this is the same
+ * walk over the snapshot, so that the person is told before and not after.
+ *
+ * @param plan - The selected plan, from `selectedPlan`.
+ */
+export const closedByCascade = (plan: CapturePlan, context: CaptureContext): string[] => {
+  const closes = (task: Task): boolean => {
+    if (task.status === "done" || task.status === "blocked") return false;
+    const mine = plan.changes.filter((change) => change.taskId === task.id);
+    if (mine.some((change) => !change.stepId && changePatch(change).status !== undefined)) return false;
+    const addsOpenSteps = plan.additions.some(
+      (addition) =>
+        addition.taskId === task.id && addition.steps.some((step) => step.status !== "done"),
+    );
+    if (addsOpenSteps) return false;
+
+    const steps = context.stepsByTask.get(task.id) ?? [];
+    const statusOf = new Map(steps.map((step) => [step.id, step.status]));
+    // Steps the proposal gives a status of their own: that one stands.
+    const settled = new Set<string>();
+    const closedByHand: string[] = [];
+    mine.forEach((change) => {
+      const { status } = changePatch(change);
+      if (!change.stepId || !status) return;
+      statusOf.set(change.stepId, status);
+      settled.add(change.stepId);
+      if (status !== "done") return;
+      closedByHand.push(change.stepId);
+      change.alsoClose.forEach((entry) => statusOf.set(entry.stepId, "done"));
+    });
+    if (closedByHand.length === 0) return false;
+
+    const parentOf = new Map(steps.map((step) => [step.id, step.parentStepId]));
+    closedByHand.forEach((stepId) => {
+      // `visited` ends a `parentStepId` cycle, as in the store.
+      const visited = new Set<string>();
+      let above = parentOf.get(stepId);
+      while (above && statusOf.has(above) && !visited.has(above)) {
+        visited.add(above);
+        if (statusOf.get(above) === "blocked" || settled.has(above)) return;
+        const parent = above;
+        const isDone = steps
+          .filter((step) => step.parentStepId === parent)
+          .every((step) => statusOf.get(step.id) === "done");
+        if (!isDone) return;
+        statusOf.set(parent, "done");
+        above = parentOf.get(parent);
+      }
+    });
+    return steps.every((step) => statusOf.get(step.id) === "done");
+  };
+  return Array.from(context.tasksById.values()).filter(closes).map((task) => task.title);
 };
 
 /**
@@ -620,6 +1164,12 @@ export const unreadableDateCount = (plan: CapturePlan): number =>
     ...plan.tasks.flatMap((task) => [task.dueDate, ...task.steps.map((step) => step.dueDate)]),
     ...plan.additions.flatMap((addition) => addition.steps.map((step) => step.dueDate)),
     ...plan.logs.map((log) => log.dayKey),
+    ...plan.changes.flatMap((change) => {
+      const { dueDate, remindOn } = changePatch(change);
+      return [dueDate ?? undefined, remindOn ?? undefined];
+    }),
+    ...plan.tasks.filter((task) => task.status === "blocked").map((task) => task.remindOn),
+    ...statedDays(plan),
   ].filter((day) => day !== undefined && !isReadable(day)).length;
 
 /**
@@ -632,3 +1182,36 @@ export const impossibleDurationCount = (plan: CapturePlan): number =>
   plan.logs.filter(({ durationMinutes }) => durationMinutes !== undefined && !isPossibleDuration(durationMinutes)).length;
 
 export const isPossibleDuration = (minutes: number): boolean => minutes >= 1 && minutes <= MAX_DURATION_MINUTES;
+
+/** Fifteen minutes to 2000 hours, by the quarter hour; nothing at all leaves the field out. */
+export const isWritableEstimate = (minutes: number | undefined): boolean =>
+  minutes === undefined ||
+  (minutes >= MIN_ESTIMATE_MINUTES && minutes <= MAX_ESTIMATE_MINUTES && minutes % 15 === 0);
+
+/** A day a fact can have happened on; nothing at all means today. */
+export const isWritableDay = (day: DayKey | undefined, today: DayKey): boolean =>
+  day === undefined || day <= today;
+
+/** The days a plan says things happened on, of the rows that will use them. */
+const statedDays = (plan: CapturePlan): DayKey[] =>
+  [
+    ...plan.changes.filter(isDatedChange).map((change) => change.day),
+    ...plan.tasks.filter((task) => task.status !== "todo").map((task) => task.day),
+  ].filter((day) => day !== undefined);
+
+/**
+ * How many fields of the selected plan cannot be written as they stand: an estimate out of its
+ * bounds, a day that has not come. A year nobody can have meant is `unreadableDateCount`'s to say.
+ */
+export const unwritableCount = (plan: CapturePlan, today: DayKey): number => {
+  const estimates = [
+    ...plan.changes,
+    ...plan.tasks,
+    ...plan.tasks.flatMap((task) => task.steps),
+    ...plan.additions.flatMap((addition) => addition.steps),
+  ].filter((row) => !isWritableEstimate(row.estimateMinutes));
+  return (
+    estimates.length +
+    statedDays(plan).filter((day) => isReadable(day) && !isWritableDay(day, today)).length
+  );
+};

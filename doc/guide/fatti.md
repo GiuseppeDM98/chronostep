@@ -36,18 +36,20 @@ will ever give it one.
   the task gets none**: it began on a day nobody knows, and the day of the next move would make it
   read shorter than it was. The same when it is the task itself that is moved out of «Da fare».
   «Iniziato il» gives it one by hand.
-- **The cascade** closes a parent step, and the task, when the last open piece under them is set to
-  «Fatto» — and only then: retitling or moving a step closes nothing. It never closes what is «In
-  attesa». The day is the day of that step, or a later one if another piece closed later: a task
+- **The cascade** closes a parent step when its last open child is set to «Fatto», and the task when no step of its
+  is open — and only then: retitling or moving a step closes nothing. It never closes what is «In
+  attesa». From a proposal of Cattura it runs after everything else is written, and leaves alone what the
+  proposal gives a status ([cattura.md](./cattura.md)). The day is the day of that step, or a later one if another piece closed later: a task
   does not end before its own steps. What was still «Da fare» with no start takes the start of the first of them, at any
   level under it, or none when one has no date.
 - **The day given beside a status** is the day of that record alone: «Chiuso il» with «Fatto»; «Iniziato
   il» with a move from «Da fare» to «In corso», when there was no start yet. A
   deadline moved in the same save was moved on the day of the save. `context.day`, which the dialogs never
-  send, is for a caller that states one day for the whole change.
+  send, is one day for the whole change: Cattura sends it, when the notes say the thing was not today.
 - **Of all these fields a dialog sends only what was touched**, the status and the deadline included. The writer compares
   with what is stored now, so a form left open while another window moved the deadline would move it
-  back and record a change that nobody made. A field that exists only in one status brings the status
+  back and record a change that nobody made. Cattura sends what differs from the state it showed, and nothing of a
+  row whose task or step has changed since. A field that exists only in one status brings the status
   with it.
 
 ## The record (`Change`, collection `changes`)
@@ -114,7 +116,7 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
 - **The fourth read joins the archive's `Promise.all`**: with the rules of before, no page loads. The rules are
   deployed before the code.
 - **A year of five digits, or of two**, passes the date field. The dialogs of a task, of a step and of a log entry refuse
-  both (`isReadable` in `courseForm.ts`), and in Cattura one holds «Scrivi in archivio»; for a document that holds one of five, `dueDayOf` makes it no day.
+  both (`isReadable` in `courseForm.ts`), and in Cattura one holds «Scrivi in archivio», in any date of a proposal; for a document that holds one of five, `dueDayOf` makes it no day.
 
 ## Known limits
 
@@ -127,7 +129,7 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
   would start today).
 - With no connection a change to a task or a step fails with a sentence, since it reads before it writes
   (only the renumbering of the siblings, sent after a step is saved, waits);
-  a new task, step or log entry waits in memory. The steps Cattura adds to a task that exists fail too.
+  a new task, step or log entry waits in memory. The steps Cattura adds to a task that exists, and its changes, fail too.
 - A start already given does not move back when a later step states an earlier day, unless the steps close
   the task, or a parent step, on a day before that start: it then takes the earliest start of theirs, or
   none when one of theirs is not known. Nor does it go when
@@ -136,6 +138,8 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
   a task that had none by then gets none, until the parent too is given a day by hand.
 - A start emptied by hand on a task «Da fare» comes back at the next change of status of a dated step.
 - A parent step moved out of «Da fare» by hand starts that day, whatever its children say.
+- The cascade asks the children of a parent step, not what is under them: a parent can close over a grandchild left
+  open under a closed child. The task stays open, because it asks every step.
 - Two windows that change the same task at the same instant can leave a record with the older «before».
 - A tab open on the code of before writes statuses and deadlines with no facts, and deletes a task
   leaving its records behind, until it is reloaded.

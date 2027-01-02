@@ -13,9 +13,9 @@
  * most once: the reply to the answers is a proposal, or an error that leaves the answers in place.
  *
  * The proposal is never written on arrival. Everything comes back ticked, so when nothing is asked
- * the path is still two clicks, but the button that commits it says what it is about to do first. That matters
- * most for the work-log notes: a duration written here is counted in the monthly report exactly
- * like any other.
+ * the path is still two clicks, but the button that commits it says what it is about to do first. That
+ * matters most for what it changes, a task closed or a deadline moved that were already there, and
+ * for the work-log notes, whose duration is counted in the monthly report like any other.
  */
 "use client";
 
@@ -31,13 +31,16 @@ import { useAiAccess } from "../../hooks/useAiAccess";
 import { useAuth } from "../../hooks/useAuth";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
+import { useWorked } from "../../hooks/useWorked";
 import {
   blankTitleCount,
   futureLogCount,
   buildCaptureContext,
+  closedByCascade,
   normalizeCapturePlan,
   planIsEmpty,
   selectedPlan,
+  type CaptureChangeDraft,
   type CaptureLogDraft,
   type CapturePlan,
   type CaptureStepDraft,
@@ -45,6 +48,7 @@ import {
   type CaptureWriteResult,
   impossibleDurationCount,
   unreadableDateCount,
+  unwritableCount,
 } from "../../lib/aiCapture";
 import { createPending } from "../../lib/aiAccess";
 import {
@@ -56,53 +60,9 @@ import {
   type CaptureQuestion,
   type InterviewEntry,
 } from "../../lib/aiInterview";
-import { MAX_NOTES_LENGTH, type CaptureContextPayload } from "../../lib/aiPrompt";
+import { MAX_NOTES_LENGTH, buildCapturePayload } from "../../lib/aiPrompt";
 import { formatDayKey, todayKey } from "../../lib/dates";
 import { readCapture, type CaptureAccess } from "../../lib/verdicts";
-import type { Step, Task, WorkLog } from "../../lib/types";
-
-/**
- * The archive as the request carries it: enough for the model to recognise what the notes refer to,
- * and nothing else. Open tasks first, because a note about finished work is the rarer case.
- */
-const buildContextPayload = (
-  tasks: Task[],
-  steps: Step[],
-  workLogs: WorkLog[],
-): CaptureContextPayload => {
-  const stepsByTask = new Map<string, Step[]>();
-  steps.forEach((step) => {
-    const bucket = stepsByTask.get(step.taskId) ?? [];
-    bucket.push(step);
-    stepsByTask.set(step.taskId, bucket);
-  });
-
-  const ordered = [...tasks].sort((a, b) => {
-    const openA = a.status === "done" ? 1 : 0;
-    const openB = b.status === "done" ? 1 : 0;
-    if (openA !== openB) return openA - openB;
-    return b.updatedAt.localeCompare(a.updatedAt);
-  });
-
-  const tags = new Set<string>();
-  tasks.forEach((task) => task.tags?.forEach((tag) => tags.add(tag)));
-  workLogs.forEach((log) => log.tags.forEach((tag) => tags.add(tag)));
-
-  return {
-    tasks: ordered.map((task) => ({
-      id: task.id,
-      title: task.title,
-      status: task.status,
-      dueDate: task.dueDate,
-      steps: (stepsByTask.get(task.id) ?? []).map((step) => ({
-        id: step.id,
-        title: step.title,
-        status: step.status,
-      })),
-    })),
-    tags: Array.from(tags),
-  };
-};
 
 /** The write each account has going, whichever page started it. See `createPending`. */
 const writes = createPending<CaptureWriteResult>();
@@ -124,7 +84,10 @@ const CapturePage = () => {
   const { user } = useAuth();
   const { tasks, steps, workLogs, isHydrated, loadError, refresh, applyCapturePlan } =
     useTaskStore();
+  const worked = useWorked();
   const now = useNow();
+  // The request carries the archive, and the hours of the closed tasks with it.
+  const canAsk = isHydrated && worked.hoursKnown;
 
   const [notes, setNotes] = useState("");
   const [plan, setPlan] = useState<CapturePlan | null>(null);
@@ -159,8 +122,9 @@ const CapturePage = () => {
   /**
    * Bumped on every fresh proposal and used as the review's React key.
    *
-   * The tag field is uncontrolled — it has to be, see the comment on it — so a new plan arriving
-   * into the same mounted rows would leave the previous proposal's tags sitting in the inputs.
+   * The tags and the estimates are uncontrolled — they have to be, see the comments on them — and a
+   * row decides which of its lines to show once, so a new plan arriving into the same mounted rows
+   * would leave the previous proposal's values and lines in place.
    * Remounting the subtree is the honest way to say "this is a different proposal".
    */
   const [planSerial, setPlanSerial] = useState(0);
@@ -264,6 +228,11 @@ const CapturePage = () => {
     () => (plan ? selectedPlan(plan, excluded) : undefined),
     [plan, excluded],
   );
+  const context = useMemo(() => buildCaptureContext(tasks, steps), [tasks, steps]);
+  const closing = useMemo(
+    () => (selected ? closedByCascade(selected, context) : []),
+    [selected, context],
+  );
 
   const access = useAiAccess();
   // "unreachable" means the check itself failed, not that the answer was no: the controls stay
@@ -309,6 +278,18 @@ const CapturePage = () => {
       else next.add(key);
       return next;
     });
+
+  const patchChange = (changeIndex: number, patch: Partial<CaptureChangeDraft>) =>
+    setPlan((current) =>
+      current
+        ? {
+            ...current,
+            changes: current.changes.map((change, index) =>
+              index === changeIndex ? { ...change, ...patch } : change,
+            ),
+          }
+        : current,
+    );
 
   const patchTask = (taskIndex: number, patch: Partial<CaptureTaskDraft>) =>
     setPlan((current) =>
@@ -419,7 +400,7 @@ const CapturePage = () => {
           // The day is the caller's, not the server's: "entro venerdì" has to resolve against the
           // calendar the user is looking at.
           today,
-          context: buildContextPayload(tasks, steps, workLogs),
+          context: buildCapturePayload(tasks, steps, workLogs, worked),
           ...(asked ? { interview: asked } : {}),
         }),
       }).catch((error) => {
@@ -466,7 +447,7 @@ const CapturePage = () => {
 
       // Normalized HERE, against this account's real ids, rather than trusting what came back
       // through the route. See the module comment in src/lib/aiCapture.ts.
-      setPlan(normalizeCapturePlan(payload.plan, buildCaptureContext(tasks, steps)));
+      setPlan(normalizeCapturePlan(payload.plan, context, todayKey(now)));
       setPlanNotes(sourceNotes);
       setExcluded(new Set());
       // After questions, the button that was pressed is about to disappear with them: the review
@@ -519,6 +500,7 @@ const CapturePage = () => {
   const blankTitles = selected ? blankTitleCount(selected) : 0;
   const unreadableDates = selected ? unreadableDateCount(selected) : 0;
   const impossibleDurations = selected ? impossibleDurationCount(selected) : 0;
+  const unwritable = selected ? unwritableCount(selected, todayKey(now)) : 0;
   const futureLogs = selected ? futureLogCount(selected, todayKey(now)) : 0;
 
   const handleWrite = async () => {
@@ -526,6 +508,7 @@ const CapturePage = () => {
     // and one written meanwhile would either take the new one down with it or be proposed twice.
     if (read.pending) return;
     if (!user || !selected || planIsEmpty(selected) || blankTitleCount(selected) > 0) return;
+    if (unwritableCount(selected, todayKey(now)) > 0) return;
     const startedBy = user.uid;
     const outcome: { value?: CaptureWriteResult } = {};
     // Known above the page from its first moment: see `createPending`.
@@ -593,7 +576,7 @@ const CapturePage = () => {
             <Field
               label="Note da trasformare"
               labelHidden
-              hint="Alla Claude API vengono inviati: le note che scrivi qui, le risposte che dai alle domande che può farti prima della proposta, la data di oggi, e — perché possa riconoscere un task invece di duplicarlo — titolo, stato e identificativo dei tuoi task e dei loro step, la scadenza dei task, più i tag che usi già. Le note del work log non vengono inviate. Niente viene scritto finché non lo confermi."
+              hint="Alla Claude API vengono inviati: le note che scrivi qui, le risposte che dai alle domande che può farti prima della proposta, la data di oggi, e — perché possa riconoscere un task e proporre una stima — titolo, stato, identificativo, scadenza, priorità e stima dei tuoi task, con chi o che cosa aspettano; titolo, stato, identificativo e scadenza dei loro step; titolo, tag, giorni di lavoro, ore e stima degli ultimi task chiusi; e i tag che usi già. Le note del work log non vengono inviate. Niente viene scritto finché non lo confermi."
             >
               {(props) => (
                 <TextArea
@@ -623,7 +606,7 @@ const CapturePage = () => {
               pending={read.pending && !interview}
               pendingLabel="Leggo…"
               disabled={
-                !isHydrated ||
+                !canAsk ||
                 notes.trim().length === 0 ||
                 write.pending ||
                 resuming ||
@@ -635,6 +618,13 @@ const CapturePage = () => {
             <span data-numeric className="font-mono text-tiny text-ink-muted">
               {notes.length}/{MAX_NOTES_LENGTH}
             </span>
+            {/* Its hours go with the notes, and they wait for the settings: said only to whoever has
+                written something, or it would flash at every opening. */}
+            {notes.trim() && isHydrated && !worked.hoursKnown ? (
+              <span role="status" className="font-prose text-small text-ink-muted">
+                Aspetto le tue impostazioni: servono per le ore dei task chiusi.
+              </span>
+            ) : null}
             {resuming ? (
               <span role="status" className="font-prose text-small text-ink-muted">
                 Sto ancora scrivendo in archivio la proposta di prima: l'esito arriva qui.
@@ -696,9 +686,9 @@ const CapturePage = () => {
                 onClick={() => void handleContinue(false)}
                 pending={read.pending && !skipping}
                 pendingLabel="Preparo la proposta…"
-                // Held while the archive is still being read, like «Leggi le note»: the request
-                // carries it. If that first read failed, the note at the top of the screen says so.
-                disabled={!isHydrated || answered === 0 || read.pending}
+                // Held like «Leggi le note», while what the request carries is still being read. If
+                // the read of the archive failed, the note at the top of the screen says so.
+                disabled={!canAsk || answered === 0 || read.pending}
               >
                 Continua con le risposte
               </Button>
@@ -706,7 +696,7 @@ const CapturePage = () => {
                 onClick={() => void handleContinue(true)}
                 pending={read.pending && skipping}
                 pendingLabel="Preparo la proposta…"
-                disabled={!isHydrated || read.pending}
+                disabled={!canAsk || read.pending}
               >
                 Salta le domande
               </Button>
@@ -733,8 +723,9 @@ const CapturePage = () => {
               Non è stato scritto
             </h2>
             <ul data-cs="rows" className="mt-3 border-t border-line">
-              {written.failures.map((failure) => (
-                <li key={failure} className="border-b border-line py-3">
+              {/* By position: two steps of the same name fail with the same sentence. */}
+              {written.failures.map((failure, index) => (
+                <li key={index} className="border-b border-line py-3">
                   <p className="max-w-measure font-prose text-base text-ink [overflow-wrap:anywhere]">{failure}</p>
                 </li>
               ))}
@@ -775,9 +766,11 @@ const CapturePage = () => {
               disabled={write.pending}
               today={todayKey(now)}
               written={selected}
+              closing={closing}
               tasksById={tasksById}
               stepsById={stepsById}
               onToggle={toggle}
+              onChangeChange={patchChange}
               onTaskChange={patchTask}
               onTaskStepChange={patchTaskStep}
               onAdditionStepChange={patchAdditionStep}
@@ -802,6 +795,14 @@ const CapturePage = () => {
                 {blankTitles === 1
                   ? "Una riga è rimasta senza titolo. Riempila, oppure toglile la spunta: senza titolo non si può scrivere."
                   : `${blankTitles} righe sono rimaste senza titolo. Riempile, oppure toglile la spunta: senza titolo non si possono scrivere.`}
+              </p>
+            ) : null}
+
+            {unwritable > 0 ? (
+              <p role="status" className="mt-8 max-w-measure font-prose text-base text-bad">
+                {unwritable === 1
+                  ? "Un campo non si può scrivere così: correggilo, oppure togli la spunta alla sua riga."
+                  : `${unwritable} campi non si possono scrivere così: correggili, oppure togli la spunta alle loro righe.`}
               </p>
             ) : null}
 
@@ -835,7 +836,7 @@ const CapturePage = () => {
                 onClick={() => void handleWrite()}
                 pending={write.pending}
                 pendingLabel="Scrivo…"
-                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0 || futureLogs > 0 || unreadableDates > 0 || impossibleDurations > 0}
+                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0 || unwritable > 0 || futureLogs > 0 || unreadableDates > 0 || impossibleDurations > 0}
               >
                 Scrivi in archivio
               </Button>

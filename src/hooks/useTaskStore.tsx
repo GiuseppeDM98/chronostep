@@ -42,10 +42,16 @@ import type {
   WorkLog,
 } from "../lib/types";
 import {
+  changedPriority,
+  changePatch,
   logTimestamp,
   resolveOutline,
+  stillAsShown,
+  writingOrder,
+  type CaptureChangeDraft,
   type CapturePlan,
   type CaptureStepDraft,
+  type CaptureTaskDraft,
   type CaptureWriteResult,
 } from "../lib/aiCapture";
 import { belongsTo } from "../lib/aiAccess";
@@ -460,17 +466,21 @@ const lastClosing = (day: DayKey | undefined, closed: Array<QueryDocumentSnapsho
  *
  * The `visited` set terminates a `parentStepId` cycle. Without it the while-loop below never
  * exits, hanging the tab and issuing Firestore reads until something else stops it.
+ *
+ * @param settled - Steps whose status was given beside this closing, in the same proposal: that
+ *   status stands, and the walk ends there.
  */
 const completeAncestorSteps = async (
   db: Firestore,
   userId: string,
   parentStepId: string | undefined,
   context: Omit<FactContext, "today">,
+  settled: Set<string> = new Set(),
 ): Promise<void> => {
   let currentStepId = parentStepId;
   const visited = new Set<string>();
 
-  while (currentStepId && !visited.has(currentStepId)) {
+  while (currentStepId && !visited.has(currentStepId) && !settled.has(currentStepId)) {
     visited.add(currentStepId);
 
     const stepSnapshot = await getDocFromServer(doc(db, "steps", currentStepId));
@@ -564,6 +574,105 @@ const settleAboveStep = async (
   await completeTask(db, userId, step.taskId, above);
 };
 
+/** A step a proposal closed by name: where the completion cascade starts from, and on which day. */
+type ClosedStep = { taskId: string; parentStepId?: string; day?: DayKey };
+
+/** What a change that could not be written leaves undone, by name. */
+const changeFailure = (change: CaptureChangeDraft): string => {
+  const left = changePatch(change).status === "done" ? change.alsoClose.length : 0;
+  if (left === 0) return `Non sono riuscito a cambiare «${change.title}».`;
+  return `Non sono riuscito a chiudere «${change.title}», e ${
+    left === 1 ? "il suo step resta aperto" : `i suoi ${left} step restano aperti`
+  }.`;
+};
+
+/**
+ * Write one confirmed change, and after it the open steps it closes with it.
+ *
+ * Only over the state the proposal showed: a task moved meanwhile, in another window, is not
+ * written over on the strength of a «before» that is no longer true.
+ *
+ * @param failures - Appended to, one sentence per thing that did not land.
+ * @returns The ids of what was changed; whether a step left «Da fare»; and the step it closed, when
+ *   the change was about one.
+ */
+const writeChange = async (
+  db: Firestore,
+  userId: string,
+  change: CaptureChangeDraft,
+  failures: string[],
+): Promise<{ changed: string[]; hasMovedStep: boolean; closed?: ClosedStep }> => {
+  const { taskId, stepId, day } = change;
+  const patch = changePatch(change);
+  let parentStepId: string | undefined;
+
+  try {
+    let stored: Task | Step;
+    if (stepId) {
+      const step = toStepModel(await getDocFromServer(doc(db, "steps", stepId)));
+      parentStepId = step.parentStepId;
+      stored = step;
+    } else {
+      stored = toTaskModel(await getDocFromServer(doc(db, "tasks", taskId)));
+    }
+    if (!stillAsShown(change.before, stored)) {
+      failures.push(`«${change.title}» è cambiato nel frattempo: guardalo e cambialo a mano.`);
+      return { changed: [], hasMovedStep: false };
+    }
+    const priority = changedPriority(change);
+    await writeWithFacts(
+      db,
+      userId,
+      stepId ? { kind: "step", id: stepId } : { kind: "task", id: taskId },
+      patch,
+      priority ? { priority } : {},
+      { via: "capture", day, reason: change.reason },
+    );
+  } catch {
+    failures.push(changeFailure(change));
+    return { changed: [], hasMovedStep: false };
+  }
+
+  const changed = [stepId ?? taskId];
+  let hasMovedStep = stepId !== undefined && patch.status !== undefined && patch.status !== "todo";
+  for (const step of patch.status === "done" ? change.alsoClose : []) {
+    try {
+      const stored = toStepModel(await getDocFromServer(doc(db, "steps", step.stepId)));
+      // Closed meanwhile by somebody else: it is as the person asked, and keeps the day it has.
+      if (stored.status !== "done") {
+        await writeWithFacts(
+          db,
+          userId,
+          { kind: "step", id: step.stepId },
+          { status: "done" },
+          {},
+          { via: "capture", day },
+        );
+        hasMovedStep = true;
+      }
+      changed.push(step.stepId);
+    } catch {
+      failures.push(`Non sono riuscito a chiudere lo step «${step.title}».`);
+    }
+  }
+
+  return {
+    changed,
+    hasMovedStep,
+    closed: stepId && patch.status === "done" ? { taskId, parentStepId, day } : undefined,
+  };
+};
+
+/** The facts of something a proposal creates. What the draft does not say is null, which writes nothing. */
+const draftFacts = (draft: CaptureTaskDraft | CaptureStepDraft): FactPatch => ({
+  status: draft.status,
+  dueDate: draft.dueDate ?? null,
+  estimateMinutes: draft.estimateMinutes ?? null,
+  estimateBy: draft.estimateBy,
+  waitingFor: draft.waitingFor ?? null,
+  remindOn: "remindOn" in draft ? draft.remindOn ?? null : null,
+});
+
 /**
  * Write one proposed outline under a task, parents before children.
  *
@@ -571,6 +680,7 @@ const settleAboveStep = async (
  *   `nextRootOrder(...)` for a task that already has steps.
  * @param writtenAt - The instant every document of the proposal shares as its creation.
  * @param failures - Appended to, one sentence per step that did not land.
+ * @param day - The day the notes gave for the task these steps are born with, when it is not today.
  * @returns How many steps were written.
  *
  * Sequential rather than parallel because a child needs its parent's generated id, and because a
@@ -585,6 +695,7 @@ const writeOutline = async (
   rootStartOrder: number,
   writtenAt: string,
   failures: string[],
+  day?: DayKey,
 ): Promise<number> => {
   const resolved = resolveOutline(drafts, rootStartOrder);
   const idByIndex = new Map<number, string>();
@@ -615,8 +726,8 @@ const writeOutline = async (
           createdAt: writtenAt,
           updatedAt: writtenAt,
         },
-        { status: draft.status, dueDate: draft.dueDate ?? null },
-        { via: "capture" },
+        draftFacts(draft),
+        { via: "capture", day },
       );
       idByIndex.set(index, stepId);
       created += 1;
@@ -1082,8 +1193,8 @@ const useTaskStoreState = (): TaskStore => {
   );
 
   /**
-   * Write a reviewed capture plan: new tasks with their outlines, outlines appended to tasks that
-   * already exist, and notes for the work log.
+   * Write a reviewed capture plan: changes to what exists, new tasks with their outlines, outlines
+   * appended to tasks that already exist, and notes for the work log.
    *
    * Two things separate this from calling `createTask` and `createStep` in a loop, and both are the
    * reason it exists. It refreshes ONCE at the end — every individual create re-reads the whole
@@ -1098,9 +1209,26 @@ const useTaskStoreState = (): TaskStore => {
       const now = new Date();
       const nowIso = now.toISOString();
       const failures: string[] = [];
+      // A set, because a step can have a row of its own and close with its task: it is one thing.
+      const changed = new Set<string>();
       let createdTasks = 0;
       let createdSteps = 0;
       let createdLogs = 0;
+
+      const closedSteps: ClosedStep[] = [];
+      const begunTasks = new Set<string>();
+      for (const change of writingOrder(plan.changes)) {
+        const outcome = await writeChange(db, uid, change, failures);
+        outcome.changed.forEach((id) => changed.add(id));
+        if (outcome.hasMovedStep) begunTasks.add(change.taskId);
+        if (outcome.closed) closedSteps.push(outcome.closed);
+      }
+      for (const taskId of begunTasks) {
+        // After every change, because the day is read from the steps, and because a task that has a
+        // row of its own takes its start there, from the day the notes gave it too. A start the task
+        // did not get is not one of the things that were not written, and can be given by hand.
+        await startTaskFromStep(db, uid, taskId, "capture").catch(() => undefined);
+      }
 
       // The id Firestore generated for each proposed task, keyed by the handle its notes point at.
       const idByRef = new Map<string, string>();
@@ -1108,6 +1236,8 @@ const useTaskStoreState = (): TaskStore => {
       // New tasks, each with its own outline hanging off the id Firestore just generated.
       for (const draft of plan.tasks) {
         let taskId: string | undefined;
+        // A day is the day something happened: of a task put back to «Da fare» nothing has.
+        const day = draft.status === "todo" ? undefined : draft.day;
         try {
           taskId = await createWithFacts(
             db,
@@ -1121,8 +1251,8 @@ const useTaskStoreState = (): TaskStore => {
               createdAt: nowIso,
               updatedAt: nowIso,
             },
-            { status: draft.status, dueDate: draft.dueDate ?? null },
-            { via: "capture" },
+            draftFacts(draft),
+            { via: "capture", day },
           );
           idByRef.set(draft.ref, taskId);
           createdTasks += 1;
@@ -1137,7 +1267,7 @@ const useTaskStoreState = (): TaskStore => {
           );
         }
         if (taskId) {
-          createdSteps += await writeOutline(db, uid, taskId, draft.steps, 1, nowIso, failures);
+          createdSteps += await writeOutline(db, uid, taskId, draft.steps, 1, nowIso, failures, day);
         }
       }
 
@@ -1193,13 +1323,33 @@ const useTaskStoreState = (): TaskStore => {
         }
       }
 
+      // What stands above a closed step closes last, once every step this proposal adds is there: a
+      // task that has just received work stays open. Not in a task whose own status the proposal
+      // changes: what closes there was on the screen, and a step unticked stays open.
+      // The same for a parent step that has a status of its own there: «In corso» was promised.
+      const settledByHand = new Set(
+        plan.changes
+          .filter((change) => changePatch(change).status !== undefined)
+          .map((change) => change.stepId ?? change.taskId),
+      );
+      for (const { taskId, parentStepId, day } of closedSteps) {
+        if (settledByHand.has(taskId)) continue;
+        const above = { via: "capture" as const, day };
+        try {
+          await completeAncestorSteps(db, uid, parentStepId, above, settledByHand);
+          await completeTask(db, uid, taskId, above);
+        } catch {
+          // The step is saved. What was left open above it is on screen, and can be closed by hand.
+        }
+      }
+
       // The writes happened. A re-read that fails is not one of the things that were not
       // written — listed among them it read «Una parte non è stata scritta» over a plan that was
       // all in the archive, and invited doing it again. It is `loadError`, which the capture
       // screen shows with «Riprova» like every other.
       await rereadAfterWrite();
 
-      return { createdTasks, createdSteps, createdLogs, failures };
+      return { changed: changed.size, createdTasks, createdSteps, createdLogs, failures };
     },
     [db, ensureCanWrite, rereadAfterWrite],
   );

@@ -19,6 +19,12 @@ import { createLostSaves, describeFailure, describeLostSave, lostSaveLabel, lost
 import {
   blankTitleCount,
   buildCaptureContext,
+  changeKey,
+  changePatch,
+  changeStepKey,
+  closedByCascade,
+  closingSteps,
+  emptyPlan,
   droppedSteps,
   isDayKey,
   futureLogCount,
@@ -27,6 +33,7 @@ import {
   logTimestamp,
   normalizeCapturePlan,
   outlineRows,
+  planIsEmpty,
   planTotals,
   resolveOutline,
   selectedPlan,
@@ -34,6 +41,10 @@ import {
   taskStepKey,
   additionStepKey,
   logKey,
+  stillAsShown,
+  unwritableCount,
+  writingOrder,
+  type CaptureChangeDraft,
   type CapturePlan,
   type CaptureStepDraft,
 } from "../src/lib/aiCapture.ts";
@@ -60,13 +71,17 @@ import {
 } from "../src/lib/aiInterview.ts";
 import {
   CAPTURE_JSON_SCHEMA,
+  buildCapturePayload,
   buildCaptureSystemPrompt,
   buildCaptureUserMessage,
+  serializeCaptureContext,
 } from "../src/lib/aiPrompt.ts";
 import { DeadlineError, describeRejection, readPlanReply, withDeadline } from "../src/lib/aiReply.ts";
 import { instantDayKey } from "../src/lib/dates.ts";
 import { readCapture } from "../src/lib/verdicts.ts";
+import { stepsInTreeOrder } from "../src/lib/stepTree.ts";
 import type { Step, Task } from "../src/lib/types.ts";
+import type { Worked } from "../src/lib/worked.ts";
 
 const results: Array<{ name: string; ok: boolean; detail?: string }> = [];
 const check = (name: string, run: () => void) => {
@@ -122,6 +137,9 @@ const MY_STEP: Step = {
 
 const OTHER_STEP: Step = { ...MY_STEP, id: "step-other", taskId: "task-other" };
 
+/** The day the notes of this suite are read on. A Thursday. */
+const TODAY = "2026-08-27";
+
 /** Only `MINE` and its step are the caller's; `OTHER` is deliberately left out. */
 const context = buildCaptureContext([MINE], [MY_STEP, OTHER_STEP]);
 
@@ -138,6 +156,7 @@ check("uno step da aggiungere a un task altrui viene scartato", () => {
   const plan = normalizeCapturePlan(
     { additions: [{ taskId: OTHER.id, steps: [step()] }] },
     context,
+    TODAY,
   );
   assert.equal(plan.additions.length, 0);
 });
@@ -146,6 +165,7 @@ check("uno step da aggiungere a un task proprio viene tenuto", () => {
   const plan = normalizeCapturePlan(
     { additions: [{ taskId: MINE.id, steps: [step()] }] },
     context,
+    TODAY,
   );
   assert.equal(plan.additions.length, 1);
   assert.equal(plan.additions[0].taskId, MINE.id);
@@ -155,6 +175,7 @@ check("una nota su un task altrui viene scartata", () => {
   const plan = normalizeCapturePlan(
     { logs: [{ taskId: OTHER.id, message: "Due ore su questo" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.logs.length, 0);
 });
@@ -163,6 +184,7 @@ check("una nota che punta a uno step di un altro task perde lo step, non la nota
   const plan = normalizeCapturePlan(
     { logs: [{ taskId: MINE.id, stepId: OTHER_STEP.id, message: "Fatto" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.logs.length, 1);
   assert.equal(plan.logs[0].stepId, undefined);
@@ -172,6 +194,7 @@ check("una nota che punta a uno step del proprio task lo conserva", () => {
   const plan = normalizeCapturePlan(
     { logs: [{ taskId: MINE.id, stepId: MY_STEP.id, message: "Fatto" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.logs[0].stepId, MY_STEP.id);
 });
@@ -189,6 +212,7 @@ check("una nota può agganciarsi a un task proposto nello stesso piano", () => {
       logs: [{ newTaskIndex: 0, message: "Due ore di revisione", durationMinutes: 120 }],
     },
     context,
+    TODAY,
   );
   assert.equal(plan.logs.length, 1);
   assert.equal(plan.logs[0].taskId, undefined);
@@ -199,6 +223,7 @@ check("una nota che punta a un task proposto inesistente viene scartata", () => 
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Uno solo" }], logs: [{ newTaskIndex: 3, message: "Fatto" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.logs.length, 0);
 });
@@ -210,6 +235,7 @@ check("una nota che punta a un task proposto senza titolo cade con lui", () => {
       logs: [{ newTaskIndex: 0, message: "Fatto sul primo" }],
     },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks.length, 1);
   assert.equal(
@@ -226,6 +252,7 @@ check("l'indice del modello non slitta quando un task viene scartato", () => {
       logs: [{ newTaskIndex: 1, message: "Fatto sul secondo" }],
     },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks.length, 1);
   assert.equal(plan.logs.length, 1);
@@ -239,6 +266,7 @@ check("un taskId reale batte l'indice, se ci sono tutti e due", () => {
       logs: [{ taskId: MINE.id, newTaskIndex: 0, message: "Fatto" }],
     },
     context,
+    TODAY,
   );
   assert.equal(plan.logs[0].taskId, MINE.id);
   assert.equal(plan.logs[0].taskRef, undefined);
@@ -251,6 +279,7 @@ check("escludere il task proposto porta via la nota che ci apparteneva", () => {
       logs: [{ newTaskIndex: 0, message: "Due ore", durationMinutes: 120 }],
     },
     context,
+    TODAY,
   );
   const selected = selectedPlan(plan, new Set([taskKey(0)]));
   assert.equal(selected.tasks.length, 0);
@@ -265,6 +294,7 @@ check("escludere un ALTRO task non tocca la nota", () => {
       logs: [{ newTaskIndex: 1, message: "Fatto sul secondo" }],
     },
     context,
+    TODAY,
   );
   const selected = selectedPlan(plan, new Set([taskKey(0)]));
   assert.equal(selected.tasks.length, 1);
@@ -278,6 +308,7 @@ check("uno stato inventato diventa todo", () => {
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", status: "urgentissimo" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks[0].status, "todo");
 });
@@ -286,6 +317,7 @@ check("una priorità inventata sparisce invece di essere scritta", () => {
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", priority: "altissima" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks[0].priority, undefined);
 });
@@ -294,6 +326,7 @@ check("un task senza titolo non è un task", () => {
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "   " }, { title: "Questo sì" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks.length, 1);
   assert.equal(plan.tasks[0].title, "Questo sì");
@@ -305,6 +338,7 @@ check("il 31 febbraio non è una scadenza", () => {
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", dueDate: "2026-02-31" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks[0].dueDate, undefined);
 });
@@ -313,6 +347,7 @@ check("una scadenza in formato instant viene rifiutata, non reinterpretata", () 
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", dueDate: "2026-08-27T00:00:00.000Z" }] },
     context,
+    TODAY,
   );
   assert.equal(plan.tasks[0].dueDate, undefined);
 });
@@ -328,6 +363,7 @@ check("i tag si de-duplicano ignorando le maiuscole e si fermano a otto", () => 
       ],
     },
     context,
+    TODAY,
   );
   const tags = plan.tasks[0].tags;
   assert.equal(tags.filter((tag) => tag.toLowerCase() === "rossi").length, 1);
@@ -348,7 +384,8 @@ check("una durata impossibile non entra nel report", () => {
     const plan = normalizeCapturePlan(
       { logs: [{ taskId: MINE.id, message: "Fatto", durationMinutes: input }] },
       context,
-    );
+    TODAY,
+  );
     assert.equal(
       plan.logs[0].durationMinutes,
       expected,
@@ -359,7 +396,7 @@ check("una durata impossibile non entra nel report", () => {
 
 check("una risposta che non è un oggetto produce un piano vuoto, non un errore", () => {
   for (const raw of [null, undefined, "una frase", 42, []]) {
-    const plan = normalizeCapturePlan(raw, context);
+    const plan = normalizeCapturePlan(raw, context, TODAY);
     assert.equal(plan.tasks.length, 0);
     assert.equal(plan.additions.length, 0);
     assert.equal(plan.logs.length, 0);
@@ -435,6 +472,7 @@ check("la numerazione mostrata è quella della schermata task", () => {
 const planWithOutline = (): CapturePlan => ({
   summary: "",
   unclear: [],
+  changes: [],
   additions: [
     {
       taskId: MINE.id,
@@ -468,6 +506,7 @@ check("un outline che parte annidato viene appiattito già in normalizzazione", 
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", steps: [step({ title: "A", level: 1 }), step({ title: "B", level: 1 })] }] },
     context,
+    TODAY,
   );
   assert.deepEqual(
     plan.tasks[0].steps.map((entry) => entry.level),
@@ -486,6 +525,7 @@ check("un salto di livello viene chiuso in normalizzazione, non solo alla scritt
       ],
     },
     context,
+    TODAY,
   );
   assert.deepEqual(
     plan.tasks[0].steps.map((entry) => entry.level),
@@ -504,6 +544,7 @@ check("uno step senza titolo non approfondisce l'outline che lo segue", () => {
       ],
     },
     context,
+    TODAY,
   );
   assert.deepEqual(
     plan.tasks[0].steps.map((entry) => `${entry.title}@${entry.level}`),
@@ -527,6 +568,7 @@ check("il livello disegnato e il livello scritto sono lo stesso livello", () => 
       ],
     },
     context,
+    TODAY,
   );
   const steps = plan.tasks[0].steps;
   const rows = outlineRows(steps);
@@ -541,6 +583,7 @@ check("dopo la normalizzazione, escludere un genitore porta via il figlio anche 
   const plan = normalizeCapturePlan(
     { tasks: [{ title: "Un task", steps: [step({ title: "A", level: 1 }), step({ title: "B", level: 1 })] }] },
     context,
+    TODAY,
   );
   const selected = selectedPlan(plan, new Set([taskStepKey(0, 0)]));
   assert.deepEqual(selected.tasks[0].steps.map((entry) => entry.title), []);
@@ -640,7 +683,7 @@ check("una nota di un giorno che non è arrivato tiene fermo il bottone", () => 
   // Unticked, it is not going to be written.
   assert.equal(futureLogCount(selectedPlan(dated("2026-08-28"), new Set([logKey(0)])), "2026-08-27"), 0);
   const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| unwritable > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
 });
 
 check("un anno di due cifre, o di cinque, tiene fermo il bottone: note, scadenze dei task e degli step", () => {
@@ -678,7 +721,7 @@ check("una durata impossibile tiene fermo il bottone, e ogni fermo dice il perch
   for (const minutes of [-30, 0, 721, 5000]) assert.equal(count(minutes), 1, String(minutes));
   for (const minutes of [1, 90, 720, undefined]) assert.equal(count(minutes), 0, String(minutes));
   const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
-  for (const held of ["blankTitles", "futureLogs", "unreadableDates", "impossibleDurations"])
+  for (const held of ["blankTitles", "unwritable", "futureLogs", "unreadableDates", "impossibleDurations"])
     assert.match(page, new RegExp(`\\{${held} > 0 \\? \\(\\s*<p role="status"`), held);
 });
 
@@ -722,14 +765,14 @@ check("senza indicazione di accesso la schermata si comporta come prima", () => 
 
 check("una scrittura parziale lo dice prima di dire cosa è andato bene", () => {
   const verdict = readCapture({
-    written: { createdTasks: 2, createdSteps: 3, createdLogs: 0, failures: ["Uno step è saltato."] },
+    written: { changed: 0, createdTasks: 2, createdSteps: 3, createdLogs: 0, failures: ["Uno step è saltato."] },
   });
   assert.equal(verdict.sentiment, "bad");
 });
 
 check("una scrittura riuscita non finge di essere un problema", () => {
   const verdict = readCapture({
-    written: { createdTasks: 2, createdSteps: 3, createdLogs: 1, failures: [] },
+    written: { changed: 0, createdTasks: 2, createdSteps: 3, createdLogs: 1, failures: [] },
   });
   assert.equal(verdict.sentiment, "good");
 });
@@ -758,8 +801,8 @@ check("ogni titolo è una frase che finisce con un punto", () => {
   const samples = [
     readCapture({}),
     readCapture({ selected: planWithOutline() }),
-    readCapture({ written: { createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] } }),
-    readCapture({ written: { createdTasks: 0, createdSteps: 0, createdLogs: 0, failures: ["No."] } }),
+    readCapture({ written: { changed: 0, createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] } }),
+    readCapture({ written: { changed: 0, createdTasks: 0, createdSteps: 0, createdLogs: 0, failures: ["No."] } }),
     readCapture({ questions: 1 }),
     readCapture({ questions: 4 }),
   ];
@@ -1160,7 +1203,7 @@ check("al modello le risposte arrivano dopo le note, e una mancante è detta man
   assert.match(formatted, /- Chi rimonta\? → \(non risposta\)/);
   assert.equal(formatInterviewForPrompt([]), "");
 
-  const context = { tasks: [], tags: [] };
+  const context = { tasks: [], tags: [], closed: [] };
   const first = buildCaptureUserMessage("Il 28 traslocano l'archivio.", context);
   const second = buildCaptureUserMessage("Il 28 traslocano l'archivio.", context, [
     { question: "Entro quando?", answer: "Entro il 30" },
@@ -1192,7 +1235,7 @@ check("le regole su date e priorità sono nel prompt, in tutti e due i giri", ()
     // The owner's own case: the expected end is the task's date even when a later piece has none.
     assert.match(prompt, /a task whose expected end names one\s+day is never left without a date/);
     assert.match(prompt, /The day the work starts on is never its deadline, unless the notes say it ends that day too/);
-    assert.match(prompt, /Priority is the one field you judge rather than read/);
+    assert.match(prompt, /Priority is a field you judge rather than read/);
   }
 });
 
@@ -1207,9 +1250,9 @@ check("al secondo giro, dove risposta e note non concordano vale la risposta, e 
 check("un task incerto si chiede al primo giro, e solo al secondo se ne crea uno nuovo", () => {
   const first = buildCaptureSystemPrompt("2026-12-25");
   const second = buildCaptureSystemPrompt("2026-12-25", true);
-  assert.match(first, /if you are not sure which task the note means, ask \(rule 13\)/);
-  assert.ok(!first.includes("create a new one and say so in"));
-  assert.match(second, /create a new one and say so in\s+`unclear`/);
+  assert.match(first, /if you are not sure which one the note means, ask \(rule 17\)/);
+  assert.doesNotMatch(first, /A piece of NEW work becomes a new task/);
+  assert.match(second, /A piece of NEW work becomes a new task/);
   // An expected date is set, not asked about: the owner wanted the 30th written anyway.
   assert.match(first, /an expected date that names one day is said, not open/);
   // A skipped deadline falls back on the expected end, never on whatever date comes last.
@@ -1263,6 +1306,508 @@ check("ogni pagina riparte da zero quando entra un account diverso, e solo allor
   assert.match(providers, /<TaskStoreProvider>\s*<AccountBoundary>\{children\}<\/AccountBoundary>\s*<\/TaskStoreProvider>/);
 });
 
+// ── Changes to what exists ──────────────────────────────────────────────────
+//
+// An invented warehouse. `magazzino` has five steps, two of them closed, nested three deep:
+//   scaffali (open) ─ misurare (done) ─ segnare (open)
+//   etichette (open)
+//   verniciare (done)
+
+const JOB: Task = { ...MINE, id: "magazzino", title: "Magazzino", dueDate: "2026-01-09", priority: "low" };
+const jobStep = (id: string, status: Step["status"], order: number, parentStepId?: string, extra: Partial<Step> = {}): Step => ({
+  ...MY_STEP, id, taskId: JOB.id, title: id, status, order, parentStepId, ...extra,
+});
+const JOB_STEPS = [
+  // Out of order on purpose: `order` is scoped to siblings.
+  jobStep("verniciare", "done", 3),
+  jobStep("segnare", "todo", 1, "misurare"),
+  jobStep("etichette", "todo", 2),
+  jobStep("misurare", "done", 1, "scaffali"),
+  jobStep("scaffali", "in_progress", 1),
+];
+const WAITING: Task = { ...MINE, id: "contratto", title: "Contratto", status: "blocked", waitingFor: "lo studio", remindOn: "2026-09-01" };
+const UNDATED: Task = { ...MINE, id: "listino", title: "Listino", status: "done", estimateMinutes: 480 };
+const jobs = buildCaptureContext([JOB, WAITING, UNDATED, MINE], [...JOB_STEPS, MY_STEP, OTHER_STEP]);
+
+const readChanges = (...changes: Array<Record<string, unknown>>) => normalizeCapturePlan({ changes }, jobs, TODAY);
+const onlyChange = (change: Record<string, unknown>) => readChanges(change).changes[0];
+
+check("gli step si leggono nell'ordine dell'albero, ognuno una volta, anche con un padre che manca o in cerchio", () => {
+  assert.deepEqual(stepsInTreeOrder(JOB_STEPS).map((entry) => entry.id), ["scaffali", "misurare", "segnare", "etichette", "verniciare"]);
+  const odd = [jobStep("a", "todo", 1, "b"), jobStep("b", "todo", 1, "a"), jobStep("orfano", "todo", 2, "sparito"), jobStep("primo", "todo", 1)];
+  assert.deepEqual(stepsInTreeOrder(odd).map((entry) => entry.id), ["primo", "orfano", "a", "b"]);
+});
+
+check("una modifica a cose altrui, o con uno step di un altro task, non arriva a schermo", () => {
+  const foreign = readChanges({ taskId: OTHER.id, status: "done" });
+  assert.deepEqual([foreign.changes, foreign.unclear], [[], []]);
+  // Applied to the task instead, «la bozza è pronta» would close the whole job.
+  assert.equal(readChanges({ taskId: JOB.id, stepId: MY_STEP.id, status: "done" }).changes.length, 0);
+  assert.equal(readChanges({ taskId: JOB.id, stepId: "segnare", status: "done" }).changes.length, 1);
+});
+
+check("di una modifica resta solo ciò che è del dominio", () => {
+  assert.equal(readChanges({ taskId: JOB.id, status: "finitissimo" }).changes.length, 0);
+  assert.equal(readChanges({ taskId: JOB.id, dueDate: "2026-02-31" }).changes.length, 0);
+  assert.equal(readChanges({ taskId: JOB.id, priority: "altissima" }).changes.length, 0);
+  assert.equal(readChanges({ taskId: JOB.id, estimateMinutes: 0 }).changes.length, 0);
+  assert.equal(readChanges({ taskId: JOB.id, estimateMinutes: 3000 * 60 }).changes.length, 0);
+  const past = (day: string) => onlyChange({ taskId: JOB.id, status: "done", day }).day;
+  assert.equal(past("2026-08-28"), undefined, "domani non è ancora successo");
+  assert.equal(past(TODAY), TODAY);
+  assert.equal(past("2026-08-20"), "2026-08-20");
+  // A step has no priority.
+  assert.equal(readChanges({ taskId: JOB.id, stepId: "segnare", priority: "high" }).changes.length, 0);
+});
+
+check("una modifica che non cambia niente non è una riga, e lo dice una frase", () => {
+  const same = readChanges({ taskId: UNDATED.id, status: "done" });
+  assert.equal(same.changes.length, 0);
+  assert.deepEqual(same.unclear, ["«Listino» in archivio è già così: non c'è niente da cambiare."]);
+  assert.equal(readChanges({ taskId: JOB.id, dueDate: "2026-01-09" }).unclear.length, 1);
+  // Whom a job waits for means nothing when it waits for nobody, and is not worth a sentence.
+  const idle = readChanges({ taskId: JOB.id, waitingFor: "Bianchi" });
+  assert.deepEqual([idle.changes, idle.unclear], [[], []]);
+  // Not said of something the same reply changes in another way, and said before the model's own doubts.
+  assert.deepEqual(readChanges({ taskId: UNDATED.id, status: "done" }, { taskId: UNDATED.id, priority: "high" }).unclear, []);
+  const many = normalizeCapturePlan({ changes: [{ taskId: UNDATED.id, status: "done" }], unclear: ["1", "2", "3", "4", "5", "6"] }, jobs, TODAY);
+  assert.equal(many.unclear.length, 6);
+  assert.match(many.unclear[0], /^«Listino»/);
+});
+
+check("il «prima» è quello dell'archivio, qualunque cosa dica il modello", () => {
+  const change = onlyChange({
+    taskId: WAITING.id, status: "done", title: "Altro", before: { status: "todo", remindOn: "2020-01-01" },
+  });
+  assert.equal(change.title, "Contratto");
+  assert.deepEqual(change.before, {
+    status: "blocked", dueDate: undefined, estimateMinutes: undefined, priority: undefined, waitingFor: "lo studio", remindOn: "2026-09-01",
+  });
+  const step = onlyChange({ taskId: JOB.id, stepId: "segnare", status: "in_progress" });
+  assert.deepEqual([step.title, step.taskTitle, step.before.status, step.before.priority], ["segnare", "Magazzino", "todo", undefined]);
+});
+
+check("togliere una scadenza è null; dove non ce n'è, non è una modifica", () => {
+  assert.equal(onlyChange({ taskId: JOB.id, clearDueDate: true }).dueDate, null);
+  assert.equal(readChanges({ taskId: WAITING.id, clearDueDate: true }).changes.length, 0);
+});
+
+check("una scadenza spostata di un numero di giorni si conta in giorni lavorativi, dall'archivio", () => {
+  // The ninth of January 2026 is a Friday.
+  const moved = (dueShiftDays: unknown, more = {}) => onlyChange({ taskId: JOB.id, dueShiftDays, ...more })?.dueDate;
+  assert.equal(moved(5), "2026-01-16");
+  assert.equal(moved(1), "2026-01-12");
+  assert.equal(moved(-1), "2026-01-08");
+  assert.equal(moved(-5), "2026-01-02");
+  for (const none of [0, 2.5, 400, -400, "5", null]) assert.equal(moved(none), undefined, String(none));
+  assert.equal(onlyChange({ taskId: WAITING.id, dueShiftDays: 5 }), undefined, "non c'è un giorno da cui contare");
+  // A day the notes name wins over a count.
+  assert.equal(moved(5, { dueDate: "2026-02-02" }), "2026-02-02");
+});
+
+check("una stima porta chi l'ha data, al quarto d'ora", () => {
+  const read = (estimateMinutes: number, estimateStated?: boolean) => {
+    const { estimateMinutes: minutes, estimateBy } = onlyChange({ taskId: JOB.id, estimateMinutes, estimateStated });
+    return [minutes, estimateBy];
+  };
+  assert.deepEqual(read(480, false), [480, "ai"]);
+  assert.deepEqual(read(480), [480, "ai"], "nel dubbio non è la sua parola");
+  assert.deepEqual(read(480, true), [480, "me"]);
+  assert.equal(read(50)[0], 45);
+  assert.equal(read(53)[0], 60);
+  // The same readers, on what is new.
+  const plan = normalizeCapturePlan(
+    { tasks: [{ title: "Nuovo", estimateMinutes: 121, estimateStated: true, steps: [{ title: "Uno", estimateMinutes: 30 }, { title: "Due", estimateMinutes: 7 }] }] },
+    jobs,
+    TODAY,
+  );
+  assert.deepEqual([plan.tasks[0].estimateMinutes, plan.tasks[0].estimateBy], [120, "me"]);
+  assert.deepEqual(plan.tasks[0].steps.map((entry) => [entry.estimateMinutes, entry.estimateBy]), [[30, "ai"], [undefined, undefined]]);
+});
+
+check("motivo e giorno restano solo accanto a ciò che lascia un fatto che li porta", () => {
+  const read = (fields: Record<string, unknown>) => {
+    const change = onlyChange({ taskId: WAITING.id, reason: "perché sì", day: "2026-08-20", ...fields });
+    return [change.reason, change.day];
+  };
+  assert.deepEqual(read({ status: "done" }), ["perché sì", "2026-08-20"]);
+  assert.deepEqual(read({ dueDate: "2026-09-30" }), ["perché sì", "2026-08-20"]);
+  assert.deepEqual(read({ estimateMinutes: 60 }), [undefined, "2026-08-20"]);
+  assert.deepEqual(read({ priority: "high" }), [undefined, undefined]);
+  assert.deepEqual(read({ waitingFor: "Bianchi" }), [undefined, undefined]);
+});
+
+check("un task nuovo porta il suo giorno e chi aspetta solo quando il suo stato li regge", () => {
+  const read = (status: string, day = "2026-08-20") => {
+    const raw = { title: "Nuovo", status, day, waitingFor: "Bianchi", remindOn: "2026-09-02", steps: [{ title: "Uno", status, waitingFor: "Rossi" }] };
+    const [task] = normalizeCapturePlan({ tasks: [raw] }, jobs, TODAY).tasks;
+    return [task.day, task.waitingFor, task.remindOn, task.steps[0].status, task.steps[0].waitingFor];
+  };
+  assert.deepEqual(read("blocked"), ["2026-08-20", "Bianchi", "2026-09-02", "blocked", "Rossi"]);
+  assert.deepEqual(read("done"), ["2026-08-20", undefined, undefined, "done", undefined]);
+  assert.deepEqual(read("todo"), [undefined, undefined, undefined, "todo", undefined]);
+  assert.equal(read("done", "2026-08-28")[0], undefined);
+});
+
+check("changePatch scrive solo ciò che ha un valore ed è diverso da prima", () => {
+  const base = onlyChange({ taskId: JOB.id, priority: "high" });
+  const patch = changePatch({ ...base, dueDate: undefined, status: undefined, waitingFor: undefined });
+  assert.deepEqual(Object.keys(patch), [], "una chiave presente e vuota cancellerebbe il campo");
+  const cleared = changePatch({ ...base, dueDate: null });
+  assert.ok("dueDate" in cleared && cleared.dueDate === null);
+  assert.ok(!("status" in changePatch({ ...base, status: base.before.status })));
+  // Whom it waits for is written only on what is, or is becoming, «In attesa»; spaces are not a name.
+  assert.deepEqual(changePatch({ ...base, waitingFor: "Bianchi" }), {});
+  assert.deepEqual(changePatch({ ...base, status: "blocked", waitingFor: " Bianchi " }), { status: "blocked", waitingFor: "Bianchi" });
+  assert.deepEqual(changePatch({ ...base, status: "blocked", waitingFor: "  " }), { status: "blocked" });
+  assert.deepEqual(changePatch({ ...base, estimateMinutes: 60, estimateBy: "ai" }), { estimateMinutes: 60, estimateBy: "ai" });
+});
+
+check("due modifiche alla stessa cosa sono una riga, e la seconda non svuota la prima", () => {
+  const plan = readChanges(
+    { taskId: JOB.id, status: "done", day: "2026-08-20", reason: "finito prima" },
+    { taskId: JOB.id, dueDate: "2026-09-30" },
+  );
+  assert.equal(plan.changes.length, 1);
+  const [change] = plan.changes;
+  assert.deepEqual([change.status, change.day, change.reason, change.dueDate], ["done", "2026-08-20", "finito prima", "2026-09-30"]);
+  assert.equal(change.alsoClose.length, 3);
+  // A task and one of its steps are two things.
+  assert.equal(readChanges({ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "segnare", status: "done" }).changes.length, 2);
+});
+
+check("due voci sulla stessa cosa si giudicano insieme, non una per volta", () => {
+  // «In attesa» in one entry, whom in the next: read alone, the second would mean nothing.
+  const split = readChanges({ taskId: JOB.id, status: "blocked" }, { taskId: JOB.id, waitingFor: "Rossi", remindOn: "2026-09-02", day: "2026-08-20" });
+  assert.deepEqual(changePatch(split.changes[0]), { status: "blocked", waitingFor: "Rossi", remindOn: "2026-09-02" });
+  assert.equal(split.changes[0].day, "2026-08-20");
+  // Closed by the later one, it waits for nobody.
+  const closed = readChanges({ taskId: JOB.id, status: "blocked", waitingFor: "Rossi" }, { taskId: JOB.id, status: "done" });
+  assert.deepEqual([closed.changes[0].status, closed.changes[0].waitingFor], ["done", undefined]);
+});
+
+check("nessuna riga disfa ciò che un'altra ha mostrato: prima chi non cambia stato, poi gli step, poi i task", () => {
+  const plan = readChanges(
+    { taskId: JOB.id, status: "done" },
+    { taskId: JOB.id, stepId: "scaffali", status: "blocked" },
+    { taskId: JOB.id, stepId: "etichette", dueDate: "2026-09-30" },
+    { taskId: UNDATED.id, priority: "high" },
+  );
+  const before = plan.changes.map((change) => change.title);
+  assert.deepEqual(writingOrder(plan.changes).map((change) => change.title), ["etichette", "Listino", "scaffali", "Magazzino"]);
+  assert.deepEqual(plan.changes.map((change) => change.title), before, "le righe a schermo restano dove sono: le loro chiavi sono posizioni");
+});
+
+const closes = (change: CaptureChangeDraft) => change.alsoClose.map((entry) => `${entry.stepId}@${entry.level}`);
+
+check("sotto una modifica ci sono gli step aperti, nell'ordine dell'albero e al livello dell'elenco", () => {
+  // «segnare» hangs off a closed step: it is drawn under the nearest open one, one level in.
+  assert.deepEqual(closes(onlyChange({ taskId: JOB.id, status: "done" })), ["scaffali@0", "segnare@1", "etichette@0"]);
+  assert.deepEqual(closes(onlyChange({ taskId: JOB.id, stepId: "scaffali", status: "done" })), ["segnare@0"]);
+  assert.deepEqual(closes(onlyChange({ taskId: JOB.id, stepId: "etichette", status: "done" })), []);
+  // Filled whatever the status: the control can be moved to «Fatto» afterwards.
+  assert.equal(onlyChange({ taskId: JOB.id, status: "blocked" }).alsoClose.length, 3);
+});
+
+/** «index:kept» of each listed step. */
+const listed = (plan: CapturePlan, excluded: string[] = [], index = 0) =>
+  closingSteps(plan, new Set(excluded), index).map((entry) => `${entry.stepId}${entry.kept ? "" : " resta"}`);
+
+check("gli step si chiudono con il loro task solo finché il controllo dice «Fatto»", () => {
+  const plan = readChanges({ taskId: JOB.id, status: "done" });
+  assert.deepEqual(listed(plan), ["scaffali", "segnare", "etichette"]);
+  assert.deepEqual(listed({ ...plan, changes: [{ ...plan.changes[0], status: "in_progress" }] }), []);
+  const parked = readChanges({ taskId: JOB.id, status: "blocked" });
+  assert.deepEqual(listed(parked), []);
+  assert.deepEqual(listed({ ...parked, changes: [{ ...parked.changes[0], status: "done" }] }), ["scaffali", "segnare", "etichette"]);
+});
+
+check("uno step non si chiude sopra uno che resta aperto, e i suoi fratelli sì", () => {
+  const plan = readChanges({ taskId: JOB.id, status: "done" });
+  assert.deepEqual(listed(plan, [changeStepKey(0, 1)]), ["scaffali resta", "segnare resta", "etichette"]);
+  assert.deepEqual(listed(plan, [changeStepKey(0, 2)]), ["scaffali", "segnare", "etichette resta"]);
+});
+
+check("uno step con una riga sua non è elenco anche sotto il suo task, finché quella riga è spuntata", () => {
+  const plan = readChanges({ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "etichette", status: "done" });
+  assert.deepEqual(listed(plan), ["scaffali", "segnare"]);
+  assert.deepEqual(listed(plan, [changeKey(1)]), ["scaffali", "segnare", "etichette"]);
+  // Parked by its own row, it holds open the listed step above it.
+  const parked = readChanges({ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "segnare", status: "blocked" });
+  assert.deepEqual(listed(parked), ["scaffali resta", "etichette"]);
+  // «misurare» is closed, so it is not listed: opened again by its own row, it holds «scaffali» open.
+  const reopened = readChanges({ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "misurare", status: "in_progress" });
+  assert.deepEqual(listed(reopened), ["scaffali resta", "segnare", "etichette"]);
+  assert.deepEqual(listed(reopened, [changeKey(1)]), ["scaffali", "segnare", "etichette"]);
+  // Closed, a step waits for nobody: a row that says whom it waits for keeps it out of the list, and
+  // open. One that moves its deadline does not: that survives the closing.
+  const waits = buildCaptureContext([JOB], JOB_STEPS.map((entry) => (entry.id === "segnare" ? { ...entry, status: "blocked", waitingFor: "Rossi" } : entry)));
+  const beside = (fields: Record<string, unknown>) =>
+    normalizeCapturePlan({ changes: [{ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "segnare", ...fields }] }, waits, TODAY);
+  assert.deepEqual(listed(beside({ status: "blocked", waitingFor: "Bianchi" })), ["scaffali resta", "etichette"]);
+  assert.deepEqual(listed(beside({ remindOn: "2026-09-02" })), ["scaffali resta", "etichette"]);
+  assert.deepEqual(listed(beside({ remindOn: "2026-09-02" }), [changeKey(1)]), ["scaffali", "segnare", "etichette"]);
+  assert.deepEqual(listed(beside({ dueDate: "2026-09-02" })), ["scaffali", "segnare", "etichette"]);
+  // What a step's own row lists is spoken for too.
+  const above = readChanges({ taskId: JOB.id, status: "done" }, { taskId: JOB.id, stepId: "scaffali", status: "done" });
+  assert.deepEqual(listed(above), ["etichette"]);
+  assert.deepEqual(listed(above, [], 1), ["segnare"]);
+});
+
+check("ciò che si scrive è ciò che è rimasto spuntato, step compresi", () => {
+  const plan = readChanges({ taskId: JOB.id, status: "done" }, { taskId: UNDATED.id, priority: "high" });
+  const totals = (excluded: string[] = []) => {
+    const { changes, closedSteps } = planTotals(selectedPlan(plan, new Set(excluded)));
+    return [changes, closedSteps];
+  };
+  assert.deepEqual(totals(), [2, 3]);
+  assert.deepEqual(totals([changeKey(0)]), [1, 0]);
+  assert.deepEqual(totals([changeStepKey(0, 2)]), [2, 2]);
+  const kept = selectedPlan(plan, new Set([changeStepKey(0, 1)])).changes[0];
+  assert.deepEqual(kept.alsoClose.map((entry) => entry.stepId), ["etichette"]);
+  // Edited back to what is stored, a row is out of the plan without being unticked.
+  const undone = { ...plan, changes: [{ ...plan.changes[0], status: JOB.status }, plan.changes[1]] };
+  assert.deepEqual(selectedPlan(undone, new Set()).changes.map((change) => change.title), ["Listino"]);
+  assert.equal(planIsEmpty({ ...emptyPlan(), changes: plan.changes }), false);
+  assert.equal(planIsEmpty(emptyPlan()), true);
+});
+
+check("il task che si chiuderebbe da solo è nominato prima", () => {
+  const closing = (plan: CapturePlan, context = jobs) => closedByCascade(selectedPlan(plan, new Set()), context);
+  const last = [{ taskId: JOB.id, stepId: "scaffali", status: "done" }, { taskId: JOB.id, stepId: "etichette", status: "done" }];
+  assert.deepEqual(closing(readChanges(...last)), ["Magazzino"]);
+  assert.deepEqual(closing(readChanges(last[0])), [], "ne resta uno aperto");
+  const withAddition = (status: string) =>
+    normalizeCapturePlan({ changes: last, additions: [{ taskId: JOB.id, steps: [{ title: "Ancora", status }] }] }, jobs, TODAY);
+  assert.deepEqual(closing(withAddition("todo")), []);
+  assert.deepEqual(closing(withAddition("done")), ["Magazzino"]);
+  // A status of its own in the same proposal: what closes there is already on the screen.
+  assert.deepEqual(closing(readChanges(...last, { taskId: JOB.id, status: "blocked" })), []);
+  assert.deepEqual(closing(readChanges(...last, { taskId: JOB.id, priority: "high" })), ["Magazzino"]);
+  const inContext = (task: Partial<Task>, steps: Step[]) => buildCaptureContext([{ ...JOB, ...task }], steps);
+  assert.deepEqual(closing(readChanges(...last), inContext({ status: "blocked" }, JOB_STEPS)), [], "chi aspetta non si chiude da solo");
+  // The last open sub-step closes its parent, and the parent the job.
+  const family = (parent: Step["status"]) => [jobStep("padre", parent, 1), jobStep("figlio", "todo", 1, "padre"), jobStep("fratello", "done", 2, "padre")];
+  const child = (context: typeof jobs) => closing(normalizeCapturePlan({ changes: [{ taskId: JOB.id, stepId: "figlio", status: "done" }] }, context, TODAY), context);
+  assert.deepEqual(child(inContext({}, family("in_progress"))), ["Magazzino"]);
+  assert.deepEqual(child(inContext({}, family("blocked"))), []);
+  // A parent the same proposal says is under way stays under way, and the job with it.
+  const todo = inContext({}, family("todo"));
+  const begun = normalizeCapturePlan({ changes: [{ taskId: JOB.id, stepId: "figlio", status: "done" }, { taskId: JOB.id, stepId: "padre", status: "in_progress" }] }, todo, TODAY);
+  assert.deepEqual(closing(begun, todo), []);
+});
+
+check("una riga vale solo sopra lo stato che ha mostrato: conta ognuno dei sei campi", () => {
+  const { before } = onlyChange({ taskId: WAITING.id, status: "done" });
+  assert.equal(stillAsShown(before, { ...WAITING, title: "Un altro titolo" }), true);
+  const moved: Array<Partial<Task>> = [
+    { status: "todo" }, { dueDate: "2026-10-01" }, { estimateMinutes: 60 }, { waitingFor: "Bianchi" }, { remindOn: undefined }, { priority: "high" },
+  ];
+  for (const field of moved) assert.equal(stillAsShown(before, { ...WAITING, ...field }), false, JSON.stringify(field));
+  const step = onlyChange({ taskId: JOB.id, stepId: "segnare", status: "done" });
+  assert.equal(stillAsShown(step.before, JOB_STEPS[1]), true);
+});
+
+check("una stima impossibile o un giorno che deve venire tengono fermo il bottone", () => {
+  const count = (fields: Partial<CaptureChangeDraft>) =>
+    unwritableCount({ ...emptyPlan(), changes: [{ ...onlyChange({ taskId: JOB.id, status: "done" }), ...fields }] }, TODAY);
+  for (const estimateMinutes of [0, -120, 66, 120015, NaN]) assert.equal(count({ estimateMinutes }), 1, String(estimateMinutes));
+  for (const estimateMinutes of [15, 480, 120000, undefined]) assert.equal(count({ estimateMinutes }), 0, String(estimateMinutes));
+  assert.equal(count({ day: "2026-08-28" }), 1);
+  assert.equal(count({ day: TODAY }), 0);
+  assert.equal(count({ day: "2026-08-28", estimateMinutes: 0 }), 2);
+  // A day nothing would be recorded on is not written, so it holds nothing.
+  assert.equal(count({ status: JOB.status, priority: "high", day: "2026-08-28" }), 0);
+  // New tasks and steps, wherever they are.
+  const plan = planWithOutline();
+  plan.tasks[0] = { ...plan.tasks[0], status: "done", day: "2026-08-28", estimateMinutes: 1 };
+  plan.tasks[0].steps[0] = { ...plan.tasks[0].steps[0], estimateMinutes: 2 };
+  plan.additions[0].steps[0] = { ...plan.additions[0].steps[0], estimateMinutes: 3 };
+  assert.equal(unwritableCount(plan, TODAY), 4);
+  plan.tasks[0].status = "todo";
+  assert.equal(unwritableCount(plan, TODAY), 3, "un task ancora da fare non ha un giorno");
+});
+
+check("un anno impossibile tiene fermo il bottone anche nelle modifiche e nei giorni di un task nuovo", () => {
+  const ODD = "0026-01-05";
+  const count = (fields: Partial<CaptureChangeDraft>) =>
+    unreadableDateCount({ ...emptyPlan(), changes: [{ ...onlyChange({ taskId: JOB.id, status: "blocked" }), ...fields }] });
+  assert.equal(count({ dueDate: ODD }), 1);
+  assert.equal(count({ remindOn: ODD }), 1);
+  assert.equal(count({ day: ODD }), 1);
+  assert.equal(count({ dueDate: null, remindOn: "2026-09-01", day: TODAY }), 0);
+  assert.equal(count({ status: "done", remindOn: ODD }), 0, "fuori da «In attesa» quel campo non c'è");
+  // One sentence for one date.
+  const later = { ...emptyPlan(), changes: [{ ...onlyChange({ taskId: JOB.id, status: "done" }), day: "20270-01-05" }] };
+  assert.deepEqual([unwritableCount(later, TODAY), unreadableDateCount(later)], [0, 1]);
+  const plan = planWithOutline();
+  plan.tasks[0] = { ...plan.tasks[0], status: "blocked", remindOn: ODD, day: ODD };
+  assert.equal(unreadableDateCount(plan), 2);
+});
+
+check("una risposta fatta di sole modifiche è una proposta, non una domanda mancata", () => {
+  const edits = { tasks: [], additions: [], logs: [], changes: [{ taskId: JOB.id, status: "done" }] };
+  const ask = [rawQuestion("Quale?", ["Questo", "Quello"])];
+  assert.equal(readCaptureOutcome(edits, false).kind, "plan");
+  assert.equal(readCaptureOutcome({ ...edits, questions: ask }, true).kind, "plan");
+  assert.equal(readCaptureOutcome({ ...edits, questions: [rawQuestion("Sola?", ["Una"])] }, false).kind, "plan");
+  assert.equal(readCaptureOutcome({ ...edits, questions: ask }, false).kind, "questions");
+});
+
+// ── What the model is shown ─────────────────────────────────────────────────
+
+const times = <T,>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index));
+/** `worked` as `buildWorked` gives it, for the only part the payload reads. */
+const workedOn = (byTask: Array<[string, { stated: number; attributed: number; days: number }]>): Worked => ({
+  byDay: new Map(), byStep: new Map(), uncovered: new Map(), byTask: new Map(byTask),
+});
+
+check("l'archivio si taglia prima di partire, non quando arriva", () => {
+  const closedJobs = times(35, (index) => ({ ...UNDATED, id: `chiuso-${index}`, title: `Chiuso ${index}`, estimateMinutes: undefined, closedOn: `2026-06-${String((index % 30) + 1).padStart(2, "0")}` }));
+  const open = times(70, (index) => ({ ...JOB, id: `aperto-${index}`, tags: [`tag-${index}`] }));
+  const steps = times(40, (index) => jobStep(`passo-${index}`, "todo", 40 - index, undefined, { taskId: "aperto-0" }));
+  const worked = workedOn(closedJobs.slice(0, 34).map((task) => [task.id, { stated: 0, attributed: 600, days: 2 }]));
+  const payload = buildCapturePayload([...closedJobs, ...open], steps, [], worked);
+  assert.equal(payload.tasks.length, 60);
+  assert.ok(payload.tasks.every((task) => task.id.startsWith("aperto")), "i task aperti vengono prima");
+  assert.equal(payload.closed.length, 30);
+  assert.equal(payload.tags.length, 40);
+  const first = payload.tasks.find((task) => task.id === "aperto-0");
+  assert.equal(first?.steps.length, 30);
+  assert.equal(first?.steps[0].id, "passo-39", "nell'ordine dell'albero, non in quello di lettura");
+  // Newest first, and never one nobody worked on.
+  assert.equal(payload.closed[0].title, "Chiuso 29");
+  assert.ok(!payload.closed.some((task) => task.title === "Chiuso 34"));
+  assert.ok(!JSON.stringify(payload.closed).includes("chiuso-"), "un task chiuso qui non ha un id a cui puntare");
+});
+
+check("di un task chiuso partono giorni, ore e stima, anche quella dei suoi step", () => {
+  const done = { ...UNDATED, estimateMinutes: undefined, tags: ["interno"] };
+  const parts = [jobStep("x", "done", 1, undefined, { taskId: done.id, estimateMinutes: 60 }), jobStep("y", "done", 2, undefined, { taskId: done.id, estimateMinutes: 90 })];
+  const payload = buildCapturePayload([done], parts, [], workedOn([[done.id, { stated: 60, attributed: 120, days: 4 }]]));
+  assert.deepEqual(payload.closed, [{ title: "Listino", tags: ["interno"], days: 4, hours: "circa 3h", estimate: "2h 30m" }]);
+  assert.equal(buildCapturePayload([done], parts, [], workedOn([])).closed.length, 0);
+});
+
+check("il modello legge priorità, stima, chi si aspetta, le scadenze degli step e i task chiusi", () => {
+  const payload = buildCapturePayload(
+    [{ ...JOB, estimateMinutes: 480 }, WAITING],
+    [jobStep("segnare", "todo", 1, undefined, { dueDate: "2026-09-04" })],
+    [],
+    workedOn([]),
+  );
+  const text = serializeCaptureContext(payload);
+  assert.ok(text.includes("- [magazzino] Magazzino (in_progress · scadenza 2026-01-09) · priorità bassa · stima 8h\n"), text);
+  assert.ok(text.includes("    · [segnare] segnare (todo) · scadenza 2026-09-04"));
+  assert.ok(text.includes("- [contratto] Contratto (blocked) · in attesa di lo studio"));
+  assert.ok(!text.includes("TASK CHIUSI DI RECENTE"), "senza task chiusi il titolo non c'è");
+  const closed = (fields: Partial<(typeof payload.closed)[number]>) => ({ title: "Archivio", tags: [], days: 4, hours: "", ...fields });
+  const withClosed = (list: typeof payload.closed) => serializeCaptureContext({ ...payload, closed: list });
+  assert.ok(withClosed([closed({ tags: ["interno"], hours: "circa 26h", estimate: "20h" })]).endsWith(
+    "\n\nTASK CHIUSI DI RECENTE (per stimare):\n- Archivio · #interno · 4 giorni di lavoro · circa 26h · stimato 20h"));
+  assert.ok(withClosed([closed({ days: 1 })]).endsWith("- Archivio · 1 giorno di lavoro"));
+  assert.equal(withClosed(times(35, () => closed({}))).match(/- Archivio/g)?.length, 30);
+});
+
+check("le regole sulle modifiche sono nel prompt, in tutti e due i giri", () => {
+  const first = buildCaptureSystemPrompt("2026-12-25");
+  const second = buildCaptureSystemPrompt("2026-12-25", true);
+  for (const prompt of [first, second]) {
+    assert.match(prompt, /^4\. When the notes concern a task or a step listed in the archive, do not create a duplicate/m);
+    assert.match(prompt, /^13\. `changes` is for what the notes say HAPPENED to something in the archive/m);
+    assert.match(prompt, /A change of status is not also a log entry/);
+    // Said by the model, it would deny what the screen shows right under the row.
+    assert.match(prompt, /neither add changes for them nor speak\s+of them in `unclear`: the app lists them by itself/);
+    assert.match(prompt, /finished but for a piece the notes say is still to do is not finished/);
+    assert.match(prompt, /word\s+for a piece of work is «task»: never call one «lavoro»/);
+    assert.match(prompt, /^14\. «Finito», «chiuso», «fatto», «consegnato» are `done`/m);
+    assert.match(prompt, /«Pronto», «in attesa», «aspetto» are\s+`blocked`/);
+    assert.match(prompt, /«Mandato» and «inviato»\s+depend on the work/);
+    assert.match(prompt, /was to send that very thing, it is `done`;\s+otherwise it is `blocked`, waiting for whoever received it/);
+    assert.match(prompt, /When what was sent is the work of\s+the whole task and the sending is one of its steps, propose both changes:\s+that step is `done`,\s+and the task is `blocked`, waiting for\s+whoever received the work/);
+    assert.match(prompt, /When a\s+step was to send\s+something else, only that step is `done`/);
+    assert.match(prompt, /Only a step the notes say something of its own about has a change of its own/);
+    assert.match(prompt, /^15\. A moved deadline goes in `dueDate` as the NEW day/m);
+    assert.match(prompt, /put the number in `dueShiftDays`[^.]*\. Those are working days, Monday to Friday/);
+    assert.match(prompt, /^16\. Estimate the hours a NEW task or step will take/m);
+    assert.doesNotMatch(prompt, /\(rule 13\)/);
+  }
+  assert.match(first, /ask \(rule 17\); never\s+change or extend something on a guess/);
+  assert.doesNotMatch(second, /\(rule 17\)/);
+  assert.match(second, /a change is left\s+out and named in `unclear`/);
+});
+
+check("la revisione non scrive una cosa e ne mostra un'altra", () => {
+  // Read from the source: no suite mounts a component. The field holds what was typed until the
+  // proposal is gone, so a figure that is not a quarter of an hour is refused and not rounded.
+  const row = readFileSync(new URL("../src/components/CaptureRow.tsx", import.meta.url), "utf8");
+  assert.match(row, /const readTyped = [^}]*parseHours\(typed\)[^}]*\?\? NaN;/);
+  assert.ok(!row.includes("parseEstimate"));
+  const changes = readFileSync(new URL("../src/components/CaptureChanges.tsx", import.meta.url), "utf8");
+  // A row edited back to what is stored is not written, so it is not ticked.
+  assert.ok(changes.includes("const isUnchanged = !changesSomething(change);"));
+  assert.ok(changes.includes("checked={!isOut && !isUnchanged}"));
+  assert.ok(changes.includes("disabled={disabled || (isUnchanged && !isOut)}"), "esclusa e invariata insieme non si potrebbe più rimettere");
+  // A priority proposed where there was none can be refused alone.
+  assert.ok(changes.includes('{before.priority ? null : <option value="">Nessuna</option>}'));
+  assert.match(changes, /const closing = closingSteps\(plan, excluded, changeIndex\);/);
+  // «resta com'è» is not said of a step that another row of the same proposal closes.
+  assert.match(changes, /excluded\.has\(changeKey\(index\)\)\s*\? \[\]\s*: closingSteps\(plan, excluded, index\)\s*\.filter\(\(entry\) => entry\.kept\)/);
+  assert.ok(changes.includes("isClosing={change.stepId !== undefined && closingIds.has(change.stepId)}"));
+  assert.ok(changes.includes('isClosing ? null : "resta com\'è"'));
+});
+
+check("lo schema delle modifiche chiede ogni campo", () => {
+  const { properties, required } = CAPTURE_JSON_SCHEMA.properties.changes.items;
+  assert.deepEqual([...required].sort(), Object.keys(properties).sort());
+  const task = CAPTURE_JSON_SCHEMA.properties.tasks.items;
+  assert.deepEqual([...task.required].sort(), Object.keys(task.properties).sort());
+  assert.deepEqual([...task.properties.steps.items.required].sort(), Object.keys(task.properties.steps.items.properties).sort());
+  assert.ok(CAPTURE_JSON_SCHEMA.required.includes("changes"));
+});
+
+check("la riga sotto le note nomina tutto ciò che parte", () => {
+  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  const hint = page.slice(page.indexOf('hint="Alla Claude API'), page.indexOf('"', page.indexOf('hint="Alla Claude API') + 6));
+  for (const sent of ["priorità e stima dei tuoi task", "con chi o che cosa aspettano", "scadenza dei loro step", "ore e stima degli ultimi task chiusi", "i tag che usi già"]) {
+    assert.ok(hint.includes(sent), sent);
+  }
+  // It waits for the hours, or the closed tasks would leave without theirs.
+  assert.ok(page.includes("const canAsk = isHydrated && worked.hoursKnown;"));
+  assert.equal(page.match(/!canAsk/g)?.length, 3);
+  const route = readFileSync(new URL("../src/app/api/ai/capture/route.ts", import.meta.url), "utf8");
+  assert.match(route, /closed: Array\.isArray\(rawContext\.closed\)\s*\? [^:]*\s*: \[\],/);
+});
+
+check("una modifica si scrive solo sopra ciò che mostrava, e la cascata viene per ultima", () => {
+  const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
+  const from = store.indexOf("const writeChange = async (");
+  const change = store.slice(from, store.indexOf("\n};", from));
+  assert.ok(before(change, "if (!stillAsShown(change.before, stored)) {", "await writeWithFacts("));
+  assert.ok(before(change, "return { changed: [], hasMovedStep: false };", "await writeWithFacts("));
+  // Not «rileggi le note»: read again, the same notes can propose again the hours already written,
+  // and the sentence above the list says that what is missing is redone by hand.
+  assert.ok(change.includes("è cambiato nel frattempo: guardalo e cambialo a mano.`"));
+  assert.ok(!store.includes("rileggi le note"));
+  const apply = store.slice(store.indexOf("  const applyCapturePlan = useCallback"));
+  assert.ok(before(apply, "for (const change of writingOrder(plan.changes)) {", "await writeChange(db, uid, change, failures);"));
+  // The start of a task is read from its steps, once every row is written: its own row comes first,
+  // and the day the notes gave it must not find a start already there.
+  assert.ok(before(apply, "await writeChange(db, uid, change, failures);", "await startTaskFromStep(db, uid, taskId, \"capture\")"));
+  assert.ok(before(apply, "await startTaskFromStep(", "await createWithFacts("));
+  assert.ok(!change.includes("startTaskFromStep("));
+  const cascade = apply.indexOf("await completeAncestorSteps(");
+  assert.ok(cascade > apply.lastIndexOf("await writeOutline("), "prima di aver aggiunto gli step chiuderebbe un task che ne ha appena ricevuti");
+  assert.ok(cascade > apply.lastIndexOf("await addDoc("));
+  assert.ok(apply.indexOf("await completeTask(") > cascade);
+  assert.ok(apply.indexOf("await completeTask(") < apply.indexOf("await rereadAfterWrite()"));
+  assert.ok(before(apply, "if (settledByHand.has(taskId)) continue;", "await completeAncestorSteps("));
+  assert.ok(apply.includes("await completeAncestorSteps(db, uid, parentStepId, above, settledByHand);"));
+  assert.ok(store.includes("while (currentStepId && !visited.has(currentStepId) && !settled.has(currentStepId)) {"));
+  assert.ok(!apply.includes("settleAboveStep(") && !change.includes("settleAboveStep("));
+  assert.ok(!change.includes("refresh") && apply.match(/await rereadAfterWrite\(\)/g)?.length === 1);
+});
+
 check("la pagina di Cattura toglie gli errori a ogni cambio di account, uscita compresa", () => {
   const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
   const effect = source.slice(source.indexOf("inFlight.current?.abort();"), source.indexOf("}, [uid]);"));
@@ -1276,7 +1821,7 @@ check("mentre le note vengono rilette la proposta a schermo non si può scrivere
   const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
   assert.ok(before(write, "if (read.pending) return;", "applyCapturePlan("));
-  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| unwritable > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
 });
 
 check("lo store dà l'archivio solo all'account per cui è stato letto", () => {
@@ -1365,7 +1910,7 @@ check("una rilettura fallita non fa risultare fallita la scrittura, e ogni lettu
   assert.ok(!reread.includes("throw"));
   // Cattura too: a re-read that failed is not one of the things that were not written.
   const capture = store.slice(store.indexOf("  const applyCapturePlan = useCallback"));
-  assert.ok(capture.includes("await rereadAfterWrite();\n\n      return { createdTasks, createdSteps, createdLogs, failures };"));
+  assert.ok(capture.includes("await rereadAfterWrite();\n\n      return { changed: changed.size, createdTasks, createdSteps, createdLogs, failures };"));
   assert.ok(!capture.includes("non sono riuscito a rileggere"));
   // «Riprova» does not throw, and the ledger is actually kept.
   assert.ok(store.includes("const refresh = useCallback(async () => {\n    await refreshState().catch(() => undefined);"));
@@ -1537,12 +2082,12 @@ check("una scrittura di Cattura si conosce sopra le pagine, e la toglie solo chi
   }
   assert.ok(source.includes("{slowWrite && write.pending ? (") && source.includes("{slowWrite && !write.pending ? ("));
   assert.ok(source.includes("const left = SLOW_WRITE_MS - (Date.now() - (writes.since(uid) ?? Date.now()));"));
-  // «Le note sopra restano» is said only where it is true: written from this page, notes there.
+  // «Le note sono ancora qui sotto» is said only where it is true: written from this page, notes there.
   const said = (notesKept: boolean) =>
-    readCapture({ written: { createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] }, notesKept })
+    readCapture({ written: { changed: 0, createdTasks: 1, createdSteps: 0, createdLogs: 0, failures: [] }, notesKept })
       .detail.map((run) => run.text ?? "").join("");
-  assert.ok(said(true).includes("Le note sopra restano"));
-  assert.ok(!said(false).includes("Le note sopra restano"));
+  assert.ok(said(true).includes("Le note sono ancora qui sotto"));
+  assert.ok(!said(false).includes("Le note sono ancora qui sotto"));
   assert.ok(source.includes('notesKept: writtenHere && notes.trim() !== "" && notes.trim() === planNotes.trim(),'));
   assert.ok(source.includes("setPlanNotes(sourceNotes);"));
   assert.ok(before(write, "setWrittenHere(true);", "setWritten(outcome.value);"));

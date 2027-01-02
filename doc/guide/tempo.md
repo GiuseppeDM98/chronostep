@@ -31,7 +31,7 @@ add up to less than the task.
 
 | Counts | Does not |
 |---|---|
-| «In corso», «In attesa» or «Fatto», set by hand on a task or a step | Back to «Da fare»; a deadline, an estimate, a title, a priority, a tag |
+| «In corso», «In attesa» or «Fatto», set by hand on a task or a step, or by a confirmed change of Cattura, on the day the notes gave | Back to «Da fare»; a deadline, an estimate, a title, a priority, a tag |
 | A note, a mark («Ci ho lavorato oggi»), a `stop` of the old timer | A `start` alone: it says a session was opened. One that states its own duration counts |
 | | What nobody did by hand: a task or a step created in any status (`cause: "created"`), what the cascade closed (`cause: "cascade"`) |
 | | A record marked «Era un errore» |
@@ -71,7 +71,8 @@ Call `useWorked()`, then `workedInScope`, `totalInScope` or `workedByTag` with a
 Never `buildTaskActivity` for a total, never `formatMinutes` on a screen. In a sentence the hours go
 through `hoursRuns`; in a row, a cell or a heading through `HoursLabel`, or `HoursOrDash` where a
 blank would look like something missing. `test:worked` lists the files that call `useWorked()` and those that
-show `WorkdayUnreadNote`, which are the pages that **print** hours: a new one is added there.
+show `WorkdayUnreadNote`, which are the pages that **print** hours: a new one is added there. Cattura is in the first
+list alone: it sends the hours of the closed tasks, and prints none.
 
 ## The form of an entry
 
@@ -80,7 +81,7 @@ changed: the day on screen has lost the hour, and the duration is the minutes ro
 noon. A `stop` shows the duration only, a `start` neither, since moving them would change how they pair;
 a `stop` whose duration is emptied counts through its pair again, and goes back to its step.
 A note of Cattura dated after today holds «Scrivi in archivio»: a day that has not come is not worked. So
-does a duration outside the same 1 minute to 12 hours.
+does a duration outside the same 1 minute to 12 hours, and a «Quando» after today, on a change or on a new task.
 
 ## Known limits
 
@@ -91,7 +92,8 @@ does a duration outside the same 1 minute to 12 hours.
 - **An entry already dated in the future counts as worked on that day**, everywhere but in the sentence of
   Oggi's week. The form and Cattura write none any more; an old one is corrected from its «Giorno».
 - **In the review of Cattura a date half typed, or a «-» for a duration, reads as an empty field**: the
-  browser gives no value, and the note is written without it. Read off the code.
+  browser gives no value, and the note is written without it. In the deadline of a change an empty field takes the
+  deadline away, and the row says «tolta».
 - **Correcting «Chiuso il» or «Iniziato il» later does not move the day worked**: that is the day of the
   record, and a correction leaves none. «Era un errore» on the record and a note on the right day do.
 - **An entry is filed under the local day of whoever looks, a status under the day it was recorded.** In
@@ -100,7 +102,7 @@ does a duration outside the same 1 minute to 12 hours.
   is there, the work is on the day of its `stop`.
 - **If the settings arrive after the archive, the hours appear a moment later** and the sentence grows by
   a line. Not seen in 80 openings on an idle machine; seen with seven browsers at once. If they never
-  answer, the hours stay out and no note says why.
+  answer, the hours stay out and no note says why; only Cattura, which waits for them to send the notes, says so.
 - **A mark whose re-read failed twice leaves the button there**: a second press writes a second mark,
   which changes no day and no hour.
 - The read-only account reads its hours on the eight-hour day.
