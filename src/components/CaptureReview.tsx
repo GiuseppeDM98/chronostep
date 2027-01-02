@@ -7,12 +7,13 @@
  * read-only: every proposed row can be corrected in place or dropped, and everything arrives ticked
  * so the path with no questions asked stays two clicks — read the notes, write the plan.
  *
- * Dropping a step drops what is nested under it. That rule lives in `selectedPlan`, not here, so
- * what the screen shows and what the writer writes cannot drift apart.
+ * Dropping a proposed step drops what is nested under it, and leaving open a step that exists keeps
+ * open what stands above it. Both rules live in `aiCapture.ts`, not here, so what the screen shows
+ * and what the writer writes cannot drift apart.
  */
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useState } from "react";
 import {
   additionKey,
   additionStepKey,
@@ -22,6 +23,7 @@ import {
   outlineRows,
   taskKey,
   taskStepKey,
+  type CaptureChangeDraft,
   type CaptureLogDraft,
   type CapturePlan,
   type CaptureStepDraft,
@@ -30,6 +32,8 @@ import {
 import { isReadable } from "../lib/courseForm";
 import type { DayKey } from "../lib/dates";
 import type { Step, StepStatus, Task, TaskStatus } from "../lib/types";
+import CaptureChanges, { DayField, PRIORITIES } from "./CaptureChanges";
+import { EstimateControl, Labelled, Row, Section, Toggle } from "./CaptureRow";
 import {
   DateInput,
   Field,
@@ -40,65 +44,10 @@ import {
 } from "./controls";
 
 const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done", "blocked"];
-const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done"];
-const PRIORITIES: Array<{ value: NonNullable<CaptureTaskDraft["priority"]>; label: string }> = [
-  { value: "high", label: "Alta" },
-  { value: "medium", label: "Media" },
-  { value: "low", label: "Bassa" },
-];
+const STEP_STATUSES: StepStatus[] = ["todo", "in_progress", "done", "blocked"];
 
 /** `MAX_DURATION_MINUTES` in aiCapture.ts, as the bound of the control that edits it. */
 const MAX_DURATION_MINUTES = 12 * 60;
-
-// ─── Primitives ──────────────────────────────────────────────────────────────
-
-/**
- * The include/exclude control.
- *
- * A checkbox, unstyled beyond its accent colour: it is already a square in the form language of
- * this interface, and its unchecked state has to read as "this will not be written" without a
- * legend.
- */
-const Toggle = ({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: () => void;
-}) => {
-  const id = useId();
-  return (
-    <>
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="mt-2 h-4 w-4 shrink-0 accent-ink"
-      />
-    </>
-  );
-};
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section data-cs="section" className="mt-10">
-    <h2 className="cs-label text-ink-muted">{title}</h2>
-    <ul data-cs="rows" className="mt-3 border-t border-line">{children}</ul>
-  </section>
-);
-
-/** A row whose content is greyed once it has been dropped, so the list keeps its shape. */
-const Row = ({ dropped, children }: { dropped: boolean; children: ReactNode }) => (
-  <li className={`border-b border-line py-3 ${dropped ? "opacity-50" : ""}`}>{children}</li>
-);
 
 // ─── Steps ───────────────────────────────────────────────────────────────────
 
@@ -208,10 +157,123 @@ const StepRows = ({ steps, disabled, keyOf, excluded, onToggle, onChange }: Step
               )}
             </Field>
             </div>
+            <div className="sm:w-32">
+              <EstimateControl
+                label="Stima dello step, in ore"
+                minutes={step.estimateMinutes}
+                by={step.estimateBy}
+                stacked
+                disabled={disabled || dropped}
+                onChange={(patch) => onChange(stepIndex, patch)}
+              />
+            </div>
+            {step.status === "blocked" ? (
+              <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:pl-[4.25rem]">
+                <span aria-hidden="true" className="cs-label text-ink-muted">
+                  In attesa di
+                </span>
+                <div className="min-w-0 flex-1 basis-40 sm:max-w-sm">
+                  <Field label="Chi o che cosa aspetta lo step" labelHidden>
+                    {(props) => (
+                      <TextInput
+                        {...props}
+                        value={step.waitingFor ?? ""}
+                        maxLength={200}
+                        disabled={disabled || dropped}
+                        onChange={(event) =>
+                          onChange(stepIndex, { waitingFor: event.target.value || undefined })
+                        }
+                      />
+                    )}
+                  </Field>
+                </div>
+              </div>
+            ) : null}
           </li>
         );
       })}
     </ul>
+  );
+};
+
+// ─── A new task's course ─────────────────────────────────────────────────────
+
+type TaskCourseProps = {
+  task: CaptureTaskDraft;
+  today: DayKey;
+  disabled: boolean;
+  onChange: (patch: Partial<CaptureTaskDraft>) => void;
+};
+
+/** What a new task is estimated at, whom it waits for, and the day it was started or finished. */
+const TaskCourse = ({ task, today, disabled, onChange }: TaskCourseProps) => {
+  // Whether the proposal gave a day, asked once: an emptied field stays where it is.
+  const [hasDay] = useState(task.day !== undefined);
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <Labelled label="Stima">
+        <EstimateControl
+          label="Stima del task, in ore"
+          minutes={task.estimateMinutes}
+          by={task.estimateBy}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </Labelled>
+      {task.status === "blocked" ? (
+        <>
+          <Labelled label="In attesa di">
+            <div className="w-56 min-w-0">
+              <Field label="Chi o che cosa aspetta il task" labelHidden>
+                {(props) => (
+                  <TextInput
+                    {...props}
+                    value={task.waitingFor ?? ""}
+                    maxLength={200}
+                    disabled={disabled}
+                    onChange={(event) => onChange({ waitingFor: event.target.value || undefined })}
+                  />
+                )}
+              </Field>
+            </div>
+          </Labelled>
+          <Labelled label="Risentire il">
+            <div className="w-44 min-w-0">
+              <Field label="Risentire il" labelHidden>
+                {(props) => (
+                  <DateInput
+                    {...props}
+                    value={task.remindOn ?? ""}
+                    aria-invalid={
+                      (!disabled && task.remindOn && !isReadable(task.remindOn)) || undefined
+                    }
+                    disabled={disabled}
+                    onChange={(event) => onChange({ remindOn: event.target.value || undefined })}
+                  />
+                )}
+              </Field>
+            </div>
+          </Labelled>
+        </>
+      ) : null}
+      {hasDay ? (
+        <Labelled label="Quando">
+          <div className="w-44 min-w-0">
+            <DayField
+              day={task.day}
+              today={today}
+              disabled={disabled || task.status === "todo"}
+              onChange={(day) => onChange({ day })}
+            />
+          </div>
+          {task.status === "todo" || !task.day ? (
+            <span className="font-prose text-small text-ink-muted">
+              {task.status === "todo" ? "non serve: è ancora da fare" : "oggi"}
+            </span>
+          ) : null}
+        </Labelled>
+      ) : null}
+    </div>
   );
 };
 
@@ -226,9 +288,12 @@ export type CaptureReviewProps = {
   today: DayKey;
   /** What will be written, from `selectedPlan`: a note of a task left out is not in it. */
   written: CapturePlan;
+  /** The tasks that would close by themselves, from `closedByCascade`. */
+  closing: string[];
   tasksById: Map<string, Task>;
   stepsById: Map<string, Step>;
   onToggle: (key: string) => void;
+  onChangeChange: (changeIndex: number, patch: Partial<CaptureChangeDraft>) => void;
   onTaskChange: (taskIndex: number, patch: Partial<CaptureTaskDraft>) => void;
   onTaskStepChange: (
     taskIndex: number,
@@ -249,15 +314,30 @@ const CaptureReview = ({
   disabled,
   today,
   written,
+  closing,
   tasksById,
   stepsById,
   onToggle,
+  onChangeChange,
   onTaskChange,
   onTaskStepChange,
   onAdditionStepChange,
   onLogChange,
 }: CaptureReviewProps) => (
   <>
+    {plan.changes.length > 0 ? (
+      <CaptureChanges
+        plan={plan}
+        excluded={excluded}
+        disabled={disabled}
+        today={today}
+        closing={closing}
+        stepsById={stepsById}
+        onToggle={onToggle}
+        onChange={onChangeChange}
+      />
+    ) : null}
+
     {plan.tasks.length > 0 ? (
       <Section title="Task nuovi">
         {plan.tasks.map((task, taskIndex) => {
@@ -350,7 +430,7 @@ const CaptureReview = ({
                           className="font-mono text-small"
                           placeholder="tag, separati, da virgola"
                           /*
-                            The only uncontrolled field on this screen, and it has to be. The stored
+                            Uncontrolled, and it has to be. The stored
                             value is an array; deriving `value` from it on every keystroke normalised
                             the separator away before the next render, so typing a comma put it in
                             the DOM and React took it straight back out — a second tag could never be
@@ -373,6 +453,13 @@ const CaptureReview = ({
                       )}
                     </Field>
                   </div>
+
+                  <TaskCourse
+                    task={task}
+                    today={today}
+                    disabled={disabled || dropped}
+                    onChange={(patch) => onTaskChange(taskIndex, patch)}
+                  />
 
                   {task.steps.length > 0 ? (
                     <StepRows
@@ -470,14 +557,12 @@ const CaptureReview = ({
                       />
                     )}
                   </Field>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                     {/*
-                      The duration is the one field on this screen that changes a number somebody
-                      will read back as fact, so it is spelled out rather than shown as a figure.
+                      Minutes that will be read back as fact, so the field is named and its unit is
+                      said: the estimates on this same screen are in hours.
                     */}
-                    <span className="cs-label text-ink-muted">
-                      Durata
-                    </span>
+                    <Labelled label="Durata">
                     {/* The width is the box's, not the control's: see the comment on the step rows. */}
                     <div className="w-24">
                     <Field label="Durata in minuti" labelHidden>
@@ -509,9 +594,9 @@ const CaptureReview = ({
                       )}
                     </Field>
                     </div>
-                    <span className="cs-label text-ink-muted">
-                      Giorno
-                    </span>
+                    <span className="font-prose text-small text-ink-muted">minuti</span>
+                    </Labelled>
+                    <Labelled label="Giorno">
                     <div className="w-44">
                     <Field label="Giorno della nota" labelHidden>
                       {(props) => (
@@ -529,6 +614,7 @@ const CaptureReview = ({
                       )}
                     </Field>
                     </div>
+                    </Labelled>
                   </div>
                 </div>
               </div>

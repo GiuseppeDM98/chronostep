@@ -45,7 +45,8 @@ inventing one.
   or a tag opens the detail of what sits underneath, and the filtered view can be linked to.
 - **Cattura (capture from notes).** You paste your notes exactly as they are and a proposal comes
   out: tasks with their fields, nested steps, steps to attach to a task that already exists,
-  work-log entries. When the notes leave open something that would change the proposal — a date
+  work-log entries — and **changes to what is already there**: finished, ready, moved, urgent, each
+  shown as before → after. It also estimates the hours, and says when the figure is its own. When the notes leave open something that would change the proposal — a date
   that could be two days, a job named without saying what it is — it asks first: a few questions,
   once, each with ready answers and a free one, all of them skippable. The proposal is corrected
   row by row and does not touch the archive until you confirm it. It needs a Claude API key; without one the screen says so and the rest of the app is
@@ -121,7 +122,7 @@ npm run test:verdicts # the verdict engine, including that it can deliver bad ne
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
 npm run test:facts    # what a change of status, deadline or estimate stamps and records, and what a history adds up to
 npm run test:worked   # which days count as worked, how the hours of a day are shared and read
-npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
+npm run test:capture  # what gets rejected out of what the AI answers, what a change starts from and closes, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
 `test:rules` tries the attacks (a second account attempting to read, hijack or delete the first
@@ -251,7 +252,9 @@ chronostep/
 │   │   ├── WorkdayUnreadNote.tsx # when the length of the day could not be read
 │   │   ├── CourseFields.tsx    # waiting, estimate and dates in the dialogs
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
-│   │   └── CaptureReview.tsx   # the proposal, before it becomes data
+│   │   ├── CaptureReview.tsx   # the proposal, before it becomes data
+│   │   ├── CaptureChanges.tsx  # its first section: what changes of what exists
+│   │   └── CaptureRow.tsx      # the pieces its rows are made of
 │   ├── hooks/                  # auth, store, theme, settings, clock, AI access
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
@@ -262,8 +265,9 @@ chronostep/
 │       ├── dates.ts            # the two species of date
 │       ├── workdays.ts         # distances between days, Monday to Friday
 │       ├── insights.ts         # what each log entry states, old sessions paired
-│       ├── aiCapture.ts        # plan shape, normalisation, outline
-│       ├── aiPrompt.ts         # JSON schema and system prompt
+│       ├── stepTree.ts         # a task's steps in the order the tree reads
+│       ├── aiCapture.ts        # plan shape, normalisation, outline, changes
+│       ├── aiPrompt.ts         # JSON schema, system prompt, what of the archive is sent
 │       ├── aiReply.ts          # reading Claude's answer, naming its refusals
 │       ├── aiInterview.ts      # questions before a proposal, and their answers
 │       ├── aiAccess.ts         # "no" versus "could not ask"

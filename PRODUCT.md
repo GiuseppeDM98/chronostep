@@ -73,13 +73,18 @@ The calendar decides whether something is late, but for what is waiting for some
 
 **Cattura (capture from notes).** The first draft of a task can be written by the Claude API
 from pasted notes: out come tasks with their fields filled in, nested steps, steps to attach to
-a task that already exists, and work-log entries. It is not an assistant and it is not a chat —
+a task that already exists, and work-log entries. **It also changes what exists**: the status, the
+deadline, whom a task waits for, its estimate and its priority, each shown as «before → after». It never
+deletes, renames, re-tags or rewrites a description. It may estimate the hours of a piece of work from
+the closed tasks that resemble it: in the proposal such a figure says «stima dell'AI» until he edits it, and
+on a task's page the sentence says so too, when the estimate is the task's own and not the sum of its steps'. One the
+notes state is his. It is not an assistant and it is not a chat —
 it is a pass from text to proposal, with at most one stop on the way: when the notes leave open
 something that would change the proposal, it asks a few questions first, once, each with ready
 answers, and every one of them can be left alone. **The proposal is not data**: it arrives fully ticked
 and editable, and becomes part of the record only when the user presses the button. That matters
-most for the minutes: a note carrying a duration is taken as stated hours, before anything is worked
-out, and this is the last screen where it can be refused (principle 4).
+most for what it closes or moves, steps included, and for the minutes: a note carrying a duration is taken
+as stated hours, before anything is worked out, and this is the last screen where it can be refused (principle 4).
 
 **Technical.**
 - Next.js App Router; every page is a client component. No server actions, and **exactly one server

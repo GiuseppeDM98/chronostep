@@ -139,7 +139,7 @@ export const readCaptureOutcome = (parsed: unknown, alreadyAsked: boolean): Capt
   if (questions.length > 0) {
     return { kind: "questions", note: cleanText(source.summary, 600), questions };
   }
-  const proposes = isFilled(source.tasks) || isFilled(source.additions) || isFilled(source.logs);
+  const proposes = [source.changes, source.tasks, source.additions, source.logs].some(isFilled);
   if (isFilled(source.questions) && !proposes) return { kind: "unusable" };
   return { kind: "plan", plan: parsed };
 };

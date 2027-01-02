@@ -890,8 +890,10 @@ a border because each one is a radio button, not a card that holds content.
 - **Placeholder:** `ink-muted` at full opacity.
 - **Refused:** in the two forms of hours (a log entry, «Ore di una giornata») the reason stands beside the
   field, in `bad` at serif tiny, above the hint (`Field`'s `error`); the field takes a `bad` border, which
-  gives way to `focus` while it holds the focus, and the reason goes as soon as the field is edited. A
-  date or a duration of Cattura that holds the button takes the same border, its reason standing above it.
+  gives way to `focus` while it holds the focus, and the reason goes as soon as the field is edited. In
+  Cattura an estimate and a «Quando» say it beside the field, as it is typed, and above the buttons too;
+  a date with an impossible year, a note's day still to come and a duration take the border, their
+  reason above the buttons only.
 - **Hidden label:** `Field` takes `labelHidden`, which moves the label to `sr-only` and lets the
   control sit directly in its parent's row or grid. For a ruled table of controls where a column
   heading already says what each one is; the label still exists, because the alternative — dropping
@@ -899,7 +901,7 @@ a border because each one is a radio button, not a card that holds content.
 - **Checkbox:** the native control at 1rem square with `accent-ink`, and nothing else. It is already
   a square in this form language, its unchecked state already reads as "off", and its label is
   `sr-only` because the row beside it is the label. It appears in the capture review, where every
-  row can be dropped, and — with a visible label, beside the native radio — in the capture
+  row can be dropped, on the steps that close with a change there, and — with a visible label, beside the native radio — in the capture
   questions.
 
 ### Read-Only Band
@@ -915,12 +917,32 @@ still be chosen: the choice stays on the device and writes nothing to the accoun
 ### Review Row (Cattura)
 A ruled row that is also a form: a checkbox, then the proposed value in an editable control rather
 than as text. Nested rows carry the same `depth * 1.5rem` indent and the same mono numbering gutter
-("1", "1.1") as the task screen, so a proposed outline and a real one read identically. A dropped
-row stays in place at 50% opacity instead of disappearing — a list that reflows under the cursor
-makes the next tick a guess. Dropping a row drops what is nested under it, and those rows dim and
-lock with it: the screen asks `droppedSteps` the same question the writer does, so a row that is
-still upright is a row that is still going to be written. A checkbox that disagrees with the verdict
-above it is the one defect this component cannot survive.
+("1", "1.1") as the task screen. A dropped row stays in place at 50% opacity instead of
+disappearing — a list that reflows under the cursor makes the next tick a guess. Dropping a proposed
+step drops what is nested under it, and those rows dim and lock with it: the screen asks
+`droppedSteps` the same question the writer does, so a row still upright is a row that will be
+written. A checkbox that disagrees with the verdict above it is the one defect this component cannot
+survive.
+
+- **«Cambia»:** one line per field, «label · stored value → control». From 640px these are four
+  columns; below, the label takes a line of its own. «Quando» and «Perché» have no stored value and
+  leave its column and the arrow's empty, or the control would read as what was. A stored figure is
+  mono and a stored word serif, both in `ink`; a stored status is its chip; the word for nothing
+  («nessuna») is `ink-muted`.
+- **Notes after a control:** serif small in `ink-muted`, saying what an empty one does: «facoltativo»,
+  «resta com'è» (not on a step that another row closes: it will wait for nobody), «oggi», and «tolta» for a
+  deadline, with «Rimetti» to put the day back. A «Quando» or a «Perché» with nothing left to be written beside is
+  disabled, and «non serve: …» says why.
+- **Edited back to what is stored:** the row is dimmed, unticked and its checkbox locked, because
+  there is nothing to write; its fields stay live, since an edit is what brings it back.
+- **«chiude anche»:** under that `cs-label`, the steps a closing takes with it, at the same indent
+  without the numbers, each with its own checkbox and a status chip only when «In attesa». The rule is
+  the inverse of a proposed outline: a step left open keeps open, and locks, those above it, not those
+  below. The screen asks `closingSteps`, as the writer does. When a task closes by itself a sentence
+  under the section says so: «Con l'ultimo step si chiude anche il task «…».»
+- **Estimate:** hours in a mono field, followed by «stima dell'AI» until it is edited.
+- **Name and control:** in the rows of new tasks and notes they wrap together (`Labelled`); a name
+  left at the end of a line is nobody's.
 
 ### Question (Cattura)
 A ruled list of fieldsets, one per question, shown only when the model asks before proposing. The

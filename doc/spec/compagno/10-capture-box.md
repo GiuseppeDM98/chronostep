@@ -6,7 +6,7 @@
 
 ## 1. The problem today
 
-Evidence read on 2026-12-25 at commit `0e5b4a2`, as changed by spec 09.
+Evidence read on 2026-12-25 at commit `0e5b4a2`, as spec 09 was going to change it: the line numbers below are of then.
 
 - **Cattura is a place you have to go to.** Its only entrance is the page `/capture`
   (`src/app/capture/page.tsx`), reached from the nav or from one quiet link on Oggi
@@ -72,7 +72,8 @@ has two rows, and the «Cattura» button with its key sits in the top one · D51
   new thing to do is a new task, from whichever page it is typed.
 - **A123 · One line in the box says what is sent**, with a link to the full notice on the page.
 - **A124 · The field is emptied only when everything was written.** After a partial failure the
-  line is what the missing part is redone from.
+  line stays, to see what is still missing and write only that: sent again whole, it can propose
+  again what was already written (A229).
 - **A124a · Closing the box while it reads cancels the request and asks nothing.** The reply is
   lost; the call was made and counts.
 - **A124b · «Scrivi in archivio» ignores a held key, and any key in the first half second after
@@ -173,8 +174,13 @@ export type CaptureFlow = {
   notes: string;
   setNotes: (value: string) => void;
   access: CaptureAccess;
-  /** False until this account's archive has been read: nothing is sent before. */
+  /**
+   * False until this account's archive has been read: nothing is sent before. Nor before
+   * `worked.hoursKnown`: the page holds its buttons on both (`canAsk`), or the closed tasks would
+   * leave without their hours, and says «Aspetto le tue impostazioni…» while only those are missing.
+   */
   isHydrated: boolean;
+  canAsk: boolean;
   loadError: string | null;
   /** «Riprova» beside `loadError`. */
   refresh: () => Promise<void>;
@@ -192,6 +198,10 @@ export type CaptureFlow = {
   blankTitles: number;
   /** Fields of `selected` whose value cannot be written as it stands: they hold the write too. */
   unwritableCount: number;
+  /** The other three counts that hold it, each with the page's own sentence. */
+  futureLogCount: number;
+  unreadableDateCount: number;
+  impossibleDurationCount: number;
   /** Titles of the tasks that confirming would close by itself, said before the confirmation. */
   closedByCascade: string[];
   tasksById: Map<string, Task>;
@@ -253,8 +263,7 @@ export const useCapture = (options?: CaptureOptions): CaptureFlow;
 `verdict` is the `Verdict` type of `src/lib/verdicts.ts`. `unwritableCount` and `closedByCascade`
 are what the functions of the same names in `src/lib/aiCapture.ts` return for `selected`, the first
 with today's day, the second with `buildCaptureContext(tasks, steps)`; they are 0 and `[]` without a
-proposal. `write.run` does nothing while `blankTitles` or `unwritableCount` is above zero, as the
-page's guard does. The `patch` members keep the page's exact
+proposal. `write.run` does nothing while any of the five counts is above zero. The `patch` members keep the page's exact
 signatures. The emptying happens in the hook, after its own write, only when `failures` is empty
 and the notes are still those the proposal was made from. One thing is added to what the page did:
 on unmount the request in flight is aborted, in an effect of its own.
@@ -344,18 +353,20 @@ does not hand a `ref` to a plain one.
   page opens on its task.
 - **Nothing found**: for an account that cannot use the AI, with two or more characters typed and
   no hit, «Nessun task con queste parole.» (`role="status"`). For the others nothing is said.
-- **Archive not read yet**: in place of the results, «Leggo i tuoi task…» while `!isHydrated`; with
+- **Archive not read yet**: in place of the results, «Leggo i tuoi task…» while `!isHydrated`; with the archive read and
+  the settings not, beside the results (the search needs only the titles), the page's «Aspetto le tue impostazioni: servono per le ore dei task chiusi.» once something is typed; with
   `loadError`, the page's `ErrorNote` with «Riprova».
 - **Send**: a primary `Button` «Leggi» (pending label «Leggo…»), present until questions or a
   proposal arrive and absent under «Scritto.» until something is typed. It is disabled, and Enter
-  with no highlight does nothing, on an empty field, while `!isHydrated`, while a read or a write
+  with no highlight does nothing, on an empty field, while `!canAsk`, while a read or a write
   is going (`write.pending` or `resuming`) and while the access is not `allowed`. Otherwise Enter
   presses it. A read's error is an `ErrorNote` under the field, or beside the questions when they
   are open, with the route's sentence as it is, the one on thirty calls an hour included.
 - **After the reply**: `flow.verdict` through the `Verdict` component with `headingAs="p"` and no
   dateline, its paragraph included — that is where the box says that nothing is written yet and
   asks to check the minutes; then `CaptureQuestions` or `CaptureReview` exactly as on the page,
-  the answers given included, and the review with `flow.closedByCascade`, which it says under
+  the answers given included, and the review with today's day, `selected` as its `written`, `patch.change` and
+  `flow.closedByCascade` as its `closing`, which it says under
   «Cambia» («Con l'ultimo step si chiude anche il task «*title*».»). With questions, the focus is
   where `CaptureQuestions` puts it and the footer holds the page's three actions, with its
   sentence when nothing is answered. With a proposal, the footer holds «Scrivi in archivio»
@@ -372,7 +383,8 @@ does not hand a `ref` to a plain one.
   così: correggilo, oppure togli la spunta alla sua riga.» / «*n* campi non si possono scrivere
   così: correggili, oppure togli la spunta alle loro righe.»), whose own sentence stands beside the
   field in the review; the write's error; and after twenty seconds the sentence of `write.slow`.
-  Either of the first two holds «Scrivi in archivio».
+  A note dated after today, a date with an impossible year and a duration no entry can have are said there
+  too, with the page's sentences. Each of the five counts holds «Scrivi in archivio».
 - **After a write of its own**: the verdict («Scritto.» and its counts, or the failures with the
   page's list «Non è stato scritto») and «Chiudi», which receives the focus. The field is emptied
   when nothing failed, and keeps the line otherwise (A124); while it holds text «Leggi» stands
@@ -492,10 +504,11 @@ New suite `npm run test:search` → `tests/search.test.mts`, in `npm test` after
 | With seventy tasks and the focus on the last in order, the serialized archive lists sixty, that one included, and the line is printed | Leave the focused task in its place |
 | The system prompt carries the «questo» sentence and «never attach it to the open task» on both rounds | Delete the sentence from one round |
 
-The five checks of `tests/capture.test.mts` that read `src/app/capture/page.tsx` are pointed at
-`src/hooks/useCapture.ts` (and at the page for what stays in its markup), with `writes` renamed to
+The checks of `tests/capture.test.mts` that read `src/app/capture/page.tsx` (one looks for `const canAsk = …` and
+its three uses) are pointed at `src/hooks/useCapture.ts` (and at the page for what stays in its markup), with `writes` renamed to
 `captureWrites`; none is dropped, and each is seen red again against a weakened copy. The checks
-that read `useTaskStore.tsx` do not move: this spec does not touch the store.
+that read `useTaskStore.tsx` do not move: this spec does not touch the store. In `tests/worked.test.mts` the list
+of the files that call `useWorked()` goes from `capture/page.tsx` to `hooks/useCapture.ts` (R12).
 
 Browser script (kept in the scratchpad): C1, C2, C3, C5, C7, C8, C9, C10.
 
@@ -540,7 +553,7 @@ in Erg, Fucina and Parsec, light and dark at 1440.
 | C | C1 to C5, C8. Closing during a first reading asks nothing, and no proposal appears when the box is opened again. A write with one planted failure: the list names it and the line is still in the field; with none, the field is empty. A write held for over twenty seconds: the sentence appears in the footer, and closing asks nothing. An empty proposal: the focus is on «Torna alla frase». A planted change with an estimate edited to 0,1 hours: «Scrivi in archivio» is off and the footer says why; one that closes a task's last open step: the review names the task before the confirmation. Back with the box open: the page before, no box |
 | D | The route called directly with `context.focusTaskId` of 400 characters, a number, an id of another account: accepted as text or dropped, never an error, and never trusted — the client normalises the reply against its own ids as before |
 | E | C7: the search finds and opens; a search with no hit says so; no `POST` leaves the browser. Enter while the access is still being checked (the `GET` held) sends nothing |
-| F | Look: the pairs; overflow probe of the box at 390 and at 1440 with a proposal holding a new task, steps and changes: no control is cut (one that is makes the new-task grid two columns in the box, through a prop `narrow` on `CaptureReview`); a title of 200 characters in the results wraps; C10 in every world (one whose top row overflows at 640 has the key's hint hidden below 768px, in all); Oggi in Erg, in Fucina and in Parsec at 1100, 1150, 1200 and 1440: «Scrivi che cosa è successo» stays inside the verdict block and its box meets no ornament's (in Erg from 1200px the words have 736px; in Fucina the gauge begins 740px from the content's left edge; in Parsec the orbits' leftmost stroke is about 700px from it at 1100px and follows the window's edge from there), and where the row does not fit it wraps. Use: the whole of C2 and C5 by keyboard; a proposal of twenty rows arrives with its first row and «Scrivi in archivio» both in view; after a read's error the caret is still in the field; a paste of eight lines grows the field to six and then scrolls, and there the arrows move the caret; Escape with a proposal on screen asks before discarding. Compare the time from Enter to the proposal with the page's on the same planted reply. Read: the box's sentences listed; an agent that has not read this spec is shown the open box and asked what Enter will do and what leaves the browser |
+| F | Look: the pairs; overflow probe of the box at 390 and at 1440 with a proposal holding a new task, steps and changes: no control is cut (one that is makes the new-task grid two columns in the box, through a prop `narrow` on `CaptureReview`, and on `CaptureChanges` if its columns need it); a title of 200 characters in the results wraps; C10 in every world (one whose top row overflows at 640 has the key's hint hidden below 768px, in all); Oggi in Erg, in Fucina and in Parsec at 1100, 1150, 1200 and 1440: «Scrivi che cosa è successo» stays inside the verdict block and its box meets no ornament's (in Erg from 1200px the words have 736px; in Fucina the gauge begins 740px from the content's left edge; in Parsec the orbits' leftmost stroke is about 700px from it at 1100px and follows the window's edge from there), and where the row does not fit it wraps. Use: the whole of C2 and C5 by keyboard; a proposal of twenty rows arrives with its first row and «Scrivi in archivio» both in view; after a read's error the caret is still in the field; a paste of eight lines grows the field to six and then scrolls, and there the arrows move the caret; Escape with a proposal on screen asks before discarding. Compare the time from Enter to the proposal with the page's on the same planted reply. Read: the box's sentences listed; an agent that has not read this spec is shown the open box and asked what Enter will do and what leaves the browser |
 | G | Emulators and both `next dev` stopped by PID; nothing of the real key in the scratchpad |
 
 Impact on who uses the app: a new button in the header and a key that opens a box; the Oggi link

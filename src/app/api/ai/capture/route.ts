@@ -76,7 +76,8 @@ const MODEL = "claude-opus-5-6";
 const EFFORT = "medium";
 
 /**
- * Room for twenty tasks with their outlines, twice over.
+ * Room for a long proposal: notes near their limit gave three tasks with thirty-six steps, and were
+ * not cut off (2027-01-02). The thirty changes a plan can hold were not tried all together.
  *
  * The model's thinking counts toward this limit even though it is never returned, and so can
  * output that was generated and then discarded while fitting the schema. A limit sized to the
@@ -219,6 +220,9 @@ const readRequest = (body: unknown): CaptureRequest | string => {
   const context: CaptureContextPayload = {
     tasks: Array.isArray(rawContext.tasks) ? (rawContext.tasks as CaptureContextPayload["tasks"]) : [],
     tags: Array.isArray(rawContext.tags) ? (rawContext.tags as string[]) : [],
+    closed: Array.isArray(rawContext.closed)
+      ? (rawContext.closed as CaptureContextPayload["closed"])
+      : [],
   };
 
   const interview = readInterview(source.interview);

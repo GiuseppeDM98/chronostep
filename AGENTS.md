@@ -35,22 +35,25 @@ verification every change goes through.
 - `src/components/` — `AppShell` (chrome, auth wall, read-only band, lost saves), `Verdict`,
   `Dialog`, `controls`, `CourseFields` (the waiting, estimate and date fields of three dialogs),
   `ChangeHistory` («Storia»), `HoursLabel` (hours in a row, a cell, a heading), `WorkdayUnreadNote`, `CaptureReview`, `CaptureQuestions`, `ThemeToggle`, `WorldPicker`,
+  `CaptureChanges` and `CaptureRow` (what a proposal changes, and the pieces of its rows),
   `WorldOrnament` (the drawings a theme shows where its stylesheet says), `AccountBoundary` (a new
   screen for each account)
 - `src/hooks/` — `useAuth`, `useTaskStore`, `useWorked`, `useTheme`, `useSettings`, `useRadioGroup`,
   `useAsyncAction`, `useFormDialogSave`, `useNow`, `useAiAccess`
-- `src/lib/` — `verdicts`, `facts`, `worked`, `courseForm`, `logForm`, `dates`, `workdays`, `insights`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
+- `src/lib/` — `verdicts`, `facts`, `worked`, `courseForm`, `logForm`, `dates`, `workdays`, `insights`, `stepTree`, `aiCapture`, `aiPrompt`, `aiReply`, `aiInterview`,
   `aiAccess`, `readLedger`, `formState`, `lostSaves`, `demoAccount`, `worlds`, `colorMath`, `types`, `firebaseClient`
 - `tests/` — rules, dates, workdays, insights, verdicts, themes, facts, worked, capture · `scripts/` — emulator seed, screenshots
 
 ## Rules that are easy to break
 
 **Never test `!== undefined` on an update payload.** Use `"field" in input`. Value-presence guards
-silently discard every "clear this field" edit. See `UpdatePayload` in `src/lib/types.ts`.
+silently discard every "clear this field" edit. See `UpdatePayload` in `src/lib/types.ts`. A change
+proposed by Cattura is the opposite: absent and `undefined` both mean «leave it», and `changePatch` is the
+one place that turns it into a payload.
 
 **Never sort a flat step list by `order`.** `order` is scoped to siblings, so every first child is
-`1`. Walk the tree (`buildStepTree` in the detail page, `firstUnfinishedInTreeOrder` in
-`verdicts.ts`).
+`1`. Walk the tree: `stepsInTreeOrder` (`src/lib/stepTree.ts`) gives the flat list; `buildStepTree` in the
+detail page and `firstUnfinishedInTreeOrder` in `verdicts.ts` walk it for their own ends.
 
 **Never format a due date with `new Date(iso).toLocaleDateString()`.** Use `formatDueDate` from
 `src/lib/dates.ts`. Due dates are `YYYY-MM-DD` day keys; instants are a different species and get
@@ -86,7 +89,8 @@ two boundaries is one more than this project can keep correct.
 
 **Never trust a model's output as domain data.** It goes through `normalizeCapturePlan` against the
 caller's own snapshot, which drops foreign ids, invented statuses and impossible dates. A field read
-straight off the response is a bug even when it looks right.
+straight off the response is a bug even when it looks right. The «before» of a change is the snapshot's,
+and never spread a change draft into a patch: `changePatch`.
 
 **Never point at a proposed task by its index.** A capture plan is filtered twice between the
 model's answer and the write — once for titleless entries, once for what the user unticks — and both
@@ -99,7 +103,7 @@ survive and get written under a different parent.
 
 **The screen never decides for itself what will be written.** `droppedSteps` and `selectedPlan` are
 the same answer; the review greys a row because the writer has dropped it, not because the component
-worked it out separately.
+worked it out separately. `closingSteps` is that answer for the steps a change to «Fatto» closes.
 
 **Never add up hours from the log.** `useWorked()` works out days and hours over the complete history;
 narrow its answer by day and task with `workedInScope`, `totalInScope` or `workedByTag`. Pairing a
@@ -198,8 +202,10 @@ somebody else has the next move. It is not lateness, and no screen shows it in r
   if it were true.
 - The archive is four collections read in one `Promise.all`: one refused read fails them all.
 - Setting a step to «Fatto» completes its parent and its task when nothing else under them is open,
-  unless they are «In attesa»; no other edit does. Never auto-reset.
-- `applyCapturePlan` writes a whole reviewed proposal and refreshes **once**. Do not build a bulk
+  unless they are «In attesa»; no other edit does. Never auto-reset. In a proposal of Cattura it does not touch what the
+  proposal itself gives a status, nor what the person refused there (`staysOpen`).
+- `applyCapturePlan` writes a whole reviewed proposal and refreshes **once**: the changes first, in
+  `writingOrder`, the completion cascade last, when the steps it adds are there. Do not build a bulk
   write out of repeated `createTask` / `createStep` calls: each one re-reads the entire account, so
   a plan of three tasks and twelve steps would cost fifteen full snapshots. Once writing has begun
   it never rejects — a plan is many independent writes with no transaction, so it reports which ones
@@ -253,9 +259,8 @@ does. It only works while the demo account can still write — see SETUP.md sect
 replaces it, so `npm run build` is the only static gate — it type-checks.
 
 How themes work, how to add one, what a costume may set and their traps:
-[doc/guide/temi.md](./doc/guide/temi.md). What was settled about Cattura and the store, and what
-was never measured:
-[doc/guide/cattura-e-sessione.md](./doc/guide/cattura-e-sessione.md).
+[doc/guide/temi.md](./doc/guide/temi.md). Cattura: [doc/guide/cattura.md](./doc/guide/cattura.md).
+Accounts sharing a tab, and reading the archive: [doc/guide/sessione.md](./doc/guide/sessione.md).
 
 ## Setup gotchas
 - `.env` holds real credentials and is gitignored. It has never been committed.
@@ -303,7 +308,7 @@ Each of these cost an hour to diagnose and gives no useful error.
   four months `ensureCanWrite` called itself and every write in the app overflowed the stack while
   all the suites stayed green (found 2026-12-25). `test:capture` now reads that one line from the
   source; it does not mount the hook. In the browser, against the emulators: create a task, change a
-  step's status, confirm a Cattura proposal, then read the documents back from Firestore.
+  step's status, confirm a Cattura proposal that adds and one that changes, then read the documents back from Firestore.
 - **Dates are written in Italian, not in the browser's language** (`LOCALE` in `src/lib/dates.ts`,
   2027-01-01): they stand inside Italian sentences, and `toLocaleDateString(undefined, …)` made them
   «il passo di July» and «scaduto Friday». Never format a date with `undefined` as the locale.
@@ -332,10 +337,9 @@ Each of these cost an hour to diagnose and gives no useful error.
   navigation. Work such a page started and its account must still see the end of goes through
   `createPending`. Do not empty
   on sign-out: that cost the same account its notes (2026-12-25).
-- **What Cattura asks, and how dates and priority are read, are prompt rules** and no suite can
-  hold them. After touching `buildCaptureSystemPrompt`, call the real model on invented notes —
-  a dated job with an expected end, work done on a bare day, a one-line reminder, a vague one, an
-  ambiguous weekday, a note that fits two tasks in the archive — both rounds, and read the
+- **What Cattura asks, and how dates, priority, changes and estimates are read, are prompt rules** and no suite can
+  hold them. After touching `buildCaptureSystemPrompt`, call the real model on the set of invented notes of
+  [doc/guide/cattura.md](./doc/guide/cattura.md), both rounds, and read the
   replies. `test:capture` only holds that the rules are still written. Do not put the owner's own
   words in the prompt's examples: they are sent with every request and live in a public repo. Before judging a reply that proposes nothing, check the seeded archive: a task written
   by an earlier trial makes the model refuse the duplicate, correctly (seen 2026-12-25).

@@ -39,6 +39,12 @@ A due date on a Friday, on the Saturday or on the Sunday after it reads the same
 weekend: «fra 1 giorno lavorativo» on the Thursday before, «in ritardo di 1 giorno lavorativo» on the
 Monday after. It is meant. The exact date is in the task list and on the task's page.
 
+## A move told in days
+
+«Slitta di cinque giorni», told to Cattura with no date, is five working days from the stored deadline (owner,
+2026-12-25): the model reports the number and `readDueShift` (`src/lib/aiCapture.ts`) counts, backwards too.
+The proposal shows the day that comes out.
+
 ## What Oggi does with the days
 
 Settled with the owner on 2027-01-01, after the collaudo of this count.
@@ -62,7 +68,7 @@ of work is in [tempo.md](./tempo.md).
 
 `test:verdicts` reads `verdicts.ts`, `workdays.ts` and every file of `src/app` and `src/components`,
 comments aside, and refuses «giorno» or «giorni» alone. It lets through «giorno lavorativo / giorni
-lavorativi», «giorno / giorni di lavoro», «giorni di calendario», «il giorno della scadenza», «il
+lavorativi», «giorno / giorni di lavoro», «giorno già passato», «giorni di calendario», «il giorno della scadenza», «il
 giorno più affollato», «al giorno lavorato» and the `giorno-` ids of Timeline. A screen that needs
 another form adds it to `BARE_DAYS` in the same commit.
 

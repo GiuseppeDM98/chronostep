@@ -213,7 +213,8 @@ job is never written, and one with a job is already a proposal.
 - **The verdict** (`readCapture`): the headlines stay. After the counted sentence, «Nasce *1*
   progetto.» / «Nascono *n* progetti.»; after a write, with or without failures, «È nato *1*
   progetto.» / «Sono nati *n* progetti.» A project written counts as something that landed.
-- **The review** (`src/components/CaptureReview.tsx`; `CaptureFlow.patch` gains `project`): after
+- **The review** (`src/components/CaptureReview.tsx`, a change's row in `CaptureChanges.tsx`, `Section` and `Row` in
+  `CaptureRow.tsx`; `CaptureFlow.patch` gains `project`): after
   «Cambia» and before «Task nuovi», a section «Progetti nuovi» when there are any, with the
   `data-cs` hooks of its neighbours — a row per project with its checkbox (`projectKey`), title and
   deadline, both editable. A row out because none of its jobs is in has its checkbox locked, with the
@@ -233,7 +234,8 @@ job is never written, and one with a job is already a proposal.
 Projects are written first, each through `createWithFacts` with `kind: "project"` and
 `via: "capture"`, their ids kept by `ref`; then the changes, the new tasks, the additions, the log
 entries, the completion cascade and the single re-read, as before. A job's `projectId` travels in the
-`other` of `writeWithFacts`, or in the data of `createWithFacts`.
+`other` of `writeWithFacts`, which a change reaches through `writeChange` (it must be given the ids by `ref`), or in the
+data of `createWithFacts`.
 
 When a project is not written: «Non sono riuscito a creare il progetto «*title*»: i suoi task restano
 senza progetto.»; its jobs are written without one, and a change that only filed a job there is
@@ -365,7 +367,7 @@ row in `due` shows its title in Literata, linking to `/projects/<id>`, then « �
 | `blankTitleCount` counts an emptied project title; `proposesWriting` is false with only `projects`, and with questions that cannot be shown that reply is `unusable` | Count `projects` in `proposesWriting` |
 | `serializeCaptureContext` prints the projects with no task in the archive, and no «PROGETTI:» with no project; `buildCapturePayload` cuts at 40, the closed last; the source of the route reads `context.projects` | Return early on zero tasks |
 | On both rounds the prompt carries rule 19 by «Never move a job that already» and «leave `query.taskIds` empty»; rules 3 and 4 point at «(rule 20)» on the first round; the schema lists `projects`, `projectId` and `newProjectIndex` as required | Delete the rule |
-| On the source of `applyCapturePlan`: the loop of the projects comes before the first `writeWithFacts(`; the `return` names `createdProjects` | Move the loop after the tasks |
+| On the source of `applyCapturePlan`: the loop of the projects comes before `await writeChange(`; the `return` names `createdProjects` | Move the loop after the tasks |
 
 `test:ask`:
 

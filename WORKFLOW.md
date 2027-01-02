@@ -248,7 +248,9 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   without JavaScript, with no error (AGENTS.md → Tooling traps).
 - **Cattura calls Anthropic for real even against the emulators**, as soon as `ANTHROPIC_API_KEY` is
   in `.env` (AGENTS.md → Local development): the server above always starts with a fake key, which wins
-  over `.env`, so a click on it is refused and nothing is billed (2026-12-17).
+  over `.env`, so a click on it is refused and nothing is billed (2026-12-17). For the real calls of a
+  spec that touches the prompt («The owner's steps here», A paid call):
+  `AI_ALLOWED_EMAILS=demo@chronostep.local NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev`.
 
 ### Obligation 5: how to photograph the before and the after
 
@@ -285,7 +287,8 @@ ANTHROPIC_API_KEY=sk-ant-fake NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
   the header on this app, a defect that does not exist (AGENTS.md → Tooling traps). Frame the part
   that changes with `inquadra`, or grow the viewport in a `script` step as `captureFullPage` does
   in `scripts/screenshots.mjs`.
-- **Out of reach of a capture**: a fresh answer of Cattura's model, a paid call. In its place, measure
+- **Out of reach of a capture**: a fresh answer of Cattura's model, a paid call (a recorded one can be played back with a
+  route stub). In its place, measure
   the answers of `/api/ai/capture` that come before the model: 401 without a token or with a forged
   one, 503 when the token cannot be verified (the identity endpoint stubbed to fail), 403 outside
   `AI_ALLOWED_EMAILS`, 400 on unreadable or invalid notes or answers (any non-empty key, never
@@ -320,7 +323,11 @@ The closed list of § 2, obligation 4, as it applies in this repo:
   elsewhere, deploy, `node scripts/seed-demo.mjs --yes --replace`, put the rules back (SETUP.md §§ 7.3-7.4); Vercel's environment variables, read only after a
   rebuild. A change to `firestore.rules` goes before the merge if the new code needs what it newly
   allows, after it if it closes something the old code still does: the page says which.
-- **A paid call**: Cattura against the real model.
+- **A paid call**: Cattura against the real model. Exception (the owner, 2026-12-25): a session that
+  implements a spec of `doc/spec/compagno/` and touches the prompt makes these calls itself, at most
+  thirty, on invented notes, counted in the artifact with the seconds of each. It stops the server with
+  the fake key, starts it again against the emulators without `ANTHROPIC_API_KEY=` on the command line,
+  so that Next reads the key from `.env` and the agent never opens it, and stops it right after.
 - **Secrets**: `.env` (Firebase keys, `ANTHROPIC_API_KEY`) and its copy in Vercel's settings.
 - No real login, device or hardware applies: sign-in is email and password.
 

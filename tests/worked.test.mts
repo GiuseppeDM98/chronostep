@@ -395,7 +395,8 @@ check("nessuna schermata scrive ore se non con formatHours, né somma i minuti p
   assert.match(page, /isWorkedToday = worked\.byDay\.get\(todayKey\(now\)\)\?\.has\(id\)/);
   // Every page that prints hours says so when they stand on a length of the day it could not read.
   const pages = ["page.tsx", "tasks/page.tsx", "tasks/[id]/page.tsx", "timeline/page.tsx", "report/page.tsx", "insights/page.tsx"];
-  assert.deepEqual(using(/\buseWorked\(\)/), [...pages.map((name) => `app/${name}`)].sort());
+  // Cattura prints none of them: it sends those of the closed tasks with the notes, to estimate from.
+  assert.deepEqual(using(/\buseWorked\(\)/), [...pages, "capture/page.tsx"].map((name) => `app/${name}`).sort());
   assert.deepEqual(using(/<WorkdayUnreadNote show=\{worked\.workdayUnread\}/), pages.map((name) => `app/${name}`).sort());
 });
 
