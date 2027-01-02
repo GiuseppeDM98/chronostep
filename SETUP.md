@@ -375,7 +375,7 @@ a different address, deploy, edit, and put it back.
 ### 7.4 Filling it: `scripts/seed-demo.mjs`
 
 Read-only freezes whatever is there. An empty demo account shows empty screens, and Timeline, Report
-and Insights have nothing to say without work logs — which is most of what distinguishes this app.
+and Insights have nothing to say until something has been worked on — which is most of what distinguishes this app.
 
 ```bash
 node scripts/seed-demo.mjs --yes --replace
@@ -385,8 +385,8 @@ It signs in with the demo credentials and writes a full diary: all four task sta
 priorities and none, one task overdue and one due today, a task with no steps beside one nested
 three levels deep, steps with their own due dates, start/stop sessions and hand-written notes, notes
 carrying a duration, time attached to specific steps, a task that waits for somebody, a deadline that
-moved twice, a closed task with its dates and one without, and six months of history so the trend chart
-and the month-over-month comparison have something to compare. Everything is generated relative to
+moved twice, a closed task with its dates and one without, and six months of history so the last
+six months of Insights are not empty. Everything is generated relative to
 today, from a fixed seed, so two runs produce the same demo — and so it ages: re-run it when the
 demo starts looking like a museum.
 

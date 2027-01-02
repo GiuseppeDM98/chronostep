@@ -57,7 +57,8 @@ Settled with the owner on 2027-01-01, after the collaudo of this count.
 ## Two phrases for two counts
 
 «Giorni lavorativi» is a distance, Monday to Friday. «Giorni di lavoro» is how many days somebody
-worked, Saturdays included. Neither stands for the other, and neither is ever shortened to «giorni».
+worked, Saturdays included. Neither stands for the other, and neither is ever shortened to «giorni». What makes a day
+of work is in [tempo.md](./tempo.md).
 
 `test:verdicts` reads `verdicts.ts`, `workdays.ts` and every file of `src/app` and `src/components`,
 comments aside, and refuses «giorno» or «giorni» alone. It lets through «giorno lavorativo / giorni

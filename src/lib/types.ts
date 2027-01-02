@@ -23,7 +23,9 @@ export type TaskPriority = "low" | "medium" | "high";
 // document had to be rewritten.
 export type StepStatus = "todo" | "in_progress" | "done" | "blocked";
 
-export type WorkLogType = "start" | "stop" | "note";
+// A `mark` says «ci ho lavorato» and nothing else: no text and no duration, until somebody adds one.
+// `start` and `stop` are old entries: nothing writes them any more.
+export type WorkLogType = "start" | "stop" | "note" | "mark";
 
 /** Who gave an estimate: the person, or the AI in a proposal the person confirmed. */
 export type EstimateSource = "me" | "ai";
@@ -80,7 +82,7 @@ export interface Step extends Course {
 }
 
 /**
- * Chronological record of work sessions or notes tied to tasks or steps.
+ * Chronological record of notes, marks and old work sessions tied to tasks or steps.
  */
 export interface WorkLog {
   id: EntityId;
@@ -133,6 +135,8 @@ export interface UserSettings {
   world?: string;
   /** Working days of waiting after which something «In attesa» is to be chased. */
   remindAfterDays?: number;
+  /** The length of a working day, in whole minutes: what the hours of every day are worked out from. */
+  workdayMinutes?: number;
   updatedAt: IsoDateTimeString;
 }
 

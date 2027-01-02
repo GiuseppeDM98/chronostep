@@ -82,7 +82,7 @@ const AuthWall = () => {
         </span>
       </h1>
       <p className="mt-3 font-prose text-prose text-ink-muted">
-        Un diario operativo: task, step annidati e il tempo che ci hai messo davvero.
+        Un diario operativo: task, step annidati e i giorni di lavoro che ci hai messo.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-5">

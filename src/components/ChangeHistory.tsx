@@ -79,7 +79,12 @@ const ChangeHistory = ({ changes, stepTitles, today, isReadOnly, onFlag }: Chang
                 {stepTitle ? ` · ${stepTitle}` : null}
                 {change.reason ? <span className="text-ink-muted">: {change.reason}</span> : null}
                 {change.correction ? (
-                  <span className="text-tiny text-ink-muted"> (segnato come errore)</span>
+                  // Only a change of status makes a day of work, so only there is there one to lose.
+                  <span className="text-tiny text-ink-muted">
+                    {change.field === "status"
+                      ? " (segnato come errore: non conta come giorno di lavoro)"
+                      : " (segnato come errore)"}
+                  </span>
                 ) : null}
               </p>
               {isReadOnly ? null : (

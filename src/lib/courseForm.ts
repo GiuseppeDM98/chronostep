@@ -6,7 +6,7 @@
  * empty, which of them are on screen and what is refused are decided here once, so that a field
  * cannot be sent by one dialog and forgotten by another.
  */
-import type { DayKey } from "./dates";
+import { hoursText, type DayKey } from "./dates";
 import { parseEstimate } from "./facts";
 import type { Course, TaskStatus } from "./types";
 import { dueDayOf } from "./workdays";
@@ -30,10 +30,6 @@ export const emptyCourseForm: CourseForm = {
   startedOn: "",
   closedOn: "",
 };
-
-/** Minutes as the hours a person types: 75 → «1,25». */
-const hoursText = (minutes?: number): string =>
-  minutes === undefined ? "" : String(Math.round((minutes / 60) * 100) / 100).replace(".", ",");
 
 export const courseFormOf = (course: Course): CourseForm => ({
   waitingFor: course.waitingFor ?? "",
@@ -66,7 +62,7 @@ export const shownCourseFields = (
  * Whether a day typed in a date field can be meant. The field takes a year of five digits and one of
  * two («26» is the year 26), and both can be placed on a calendar or compared as text, wrongly.
  */
-const isReadable = (day: string): boolean => dueDayOf(day) !== undefined && day >= "1900";
+export const isReadable = (day: string): boolean => dueDayOf(day) !== undefined && day >= "1900";
 
 export type CourseInput = {
   status?: TaskStatus;

@@ -651,7 +651,9 @@ the next one, and counts neither the setting of a first deadline nor the removal
 
 `readAnswer(answer: Answer, today: DayKey): Verdict` — a headline and one paragraph. In the table
 *n* and *m* are figures of two or more unless a row says otherwise; a headline is one string, and in
-the detail counts go through `countRuns`, hours through `hoursRuns`, weekdays through `emphasis`.
+the detail counts go through `countRuns`, hours through `hoursRuns`, weekdays through `emphasis`. Above an
+answer that prints hours, `<WorkdayUnreadNote show={worked.workdayUnread} />`, as on every page that
+prints hours.
 
 | Measure | Headline | Detail | Empty |
 |---|---|---|---|

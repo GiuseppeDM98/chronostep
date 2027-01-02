@@ -24,8 +24,11 @@
  * Firestore rules accept, durations at the twelve hours `insights.ts` treats as the longest
  * defensible session. A limit invented here would eventually contradict one enforced elsewhere.
  */
+import { isReadable } from "./courseForm";
 import { dayKeyToLocalDate, localDayKey, type DayKey } from "./dates";
 import type { Step, StepStatus, Task, TaskPriority, TaskStatus } from "./types";
+
+export { logTimestamp } from "./dates";
 
 // ─── Bounds ──────────────────────────────────────────────────────────────────
 
@@ -91,7 +94,7 @@ export type CaptureAdditionDraft = {
  * Always a `note`, never a `start` or a `stop`: those are old entries, made by hand or by the timer
  * the app once had, and nothing in the app writes them any more. A note carrying
  * an explicit `durationMinutes` says "I worked this long", which is a claim the user makes and
- * confirms — and `buildTaskActivity` counts it exactly like any other duration, which is why
+ * confirms — and it counts as stated hours, taken before anything is worked out, which is why
  * the review screen never writes one without showing it first.
  *
  * It hangs off exactly one of two things: `taskId`, a task that already exists, or `taskRef`, a
@@ -597,16 +600,35 @@ export const blankTitleCount = (plan: CapturePlan): number => {
 };
 
 /**
- * The instant a note is filed at.
+ * How many notes of this plan are dated after today.
  *
- * A note dictated as "ieri" carries a day, not a moment, and the work log stores moments. Local
- * noon is the safe representative of a local day: far enough from both midnights that no timezone
- * offset or daylight-saving shift can move it onto the neighbouring day, which is exactly the
- * failure `dates.ts` exists to prevent.
+ * A note is work already done, and its day counts as a day worked on its task: dated tomorrow it
+ * would fill a day that has not come. The model can misread a date and the review can be mistyped,
+ * so the screen holds the button as it does for a blank title.
  */
-export const logTimestamp = (dayKey: DayKey | undefined, now: Date): string => {
-  if (!dayKey) return now.toISOString();
-  const noon = dayKeyToLocalDate(dayKey);
-  noon.setHours(12, 0, 0, 0);
-  return noon.toISOString();
-};
+export const futureLogCount = (plan: CapturePlan, today: DayKey): number =>
+  plan.logs.filter((log) => log.dayKey !== undefined && isReadable(log.dayKey) && log.dayKey > today).length;
+
+/**
+ * How many dates of this plan carry a year nobody can have meant: see `isReadable`.
+ *
+ * «26» typed for 2026 would file a note in 1926, a day worked there, and leave a deadline late by
+ * centuries.
+ */
+export const unreadableDateCount = (plan: CapturePlan): number =>
+  [
+    ...plan.tasks.flatMap((task) => [task.dueDate, ...task.steps.map((step) => step.dueDate)]),
+    ...plan.additions.flatMap((addition) => addition.steps.map((step) => step.dueDate)),
+    ...plan.logs.map((log) => log.dayKey),
+  ].filter((day) => day !== undefined && !isReadable(day)).length;
+
+/**
+ * How many notes claim a length no entry can have, by the limits the dialog of an entry has too.
+ *
+ * The field's `min` and `max` stop nothing here, the button sends no form; and stated minutes are
+ * taken before anything is worked out, so «5000» would empty the day of every other task.
+ */
+export const impossibleDurationCount = (plan: CapturePlan): number =>
+  plan.logs.filter(({ durationMinutes }) => durationMinutes !== undefined && !isPossibleDuration(durationMinutes)).length;
+
+export const isPossibleDuration = (minutes: number): boolean => minutes >= 1 && minutes <= MAX_DURATION_MINUTES;

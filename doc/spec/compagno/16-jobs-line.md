@@ -9,8 +9,8 @@
 Evidence read on 2026-12-25 at commit `0e5b4a2`, as changed by specs 01–15.
 
 The owner wants the app to be his companion for «tutte le timeline». The page called «Timeline»
-(`src/app/timeline/page.tsx`) is not one: it is the work log, newest first, grouped by day — a
-register of what was written down. Nothing shows the jobs themselves against time: which are
+(`src/app/timeline/page.tsx`) is not one: it is the register of the days worked, newest first, each
+with its entries. Nothing shows the jobs themselves against time: which are
 running now, which end in the same week, which have not moved, what the next weeks hold. Those
 answers exist only one job at a time, on each job's page (spec 15).
 
@@ -513,8 +513,9 @@ is spec 01's and does not change: seven links measure about 451px in Verdetto (4
 7.2px, six gaps of 20px), so they scroll at 390 and stand still from 768 up.
 
 No sentence of `/timeline` says «Timeline»; the comments that do say «Registro»: the header of
-`src/app/timeline/page.tsx`, `src/lib/insights.ts`, `src/lib/verdicts.ts` (the section of
-`readSlice`), `tests/insights.test.mts`, `scripts/seed-demo.mjs`. `scripts/screenshots.mjs` gains
+`src/app/timeline/page.tsx`, `src/app/insights/page.tsx`, `src/app/globals.css`, `src/lib/verdicts.ts`
+(the section of `readSlice`), `scripts/seed-demo.mjs`, and the suites that name the page (`git grep Timeline
+tests`). `scripts/screenshots.mjs` gains
 `{ path: "/over-time", name: "nel-tempo" }`, and its entry for `/timeline` is named `registro`.
 
 ## 5. Constraints and traps

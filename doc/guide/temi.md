@@ -252,9 +252,9 @@ title is 1.125rem in capitals.
   `overflow: clip` (Safari before 16) scrolls sideways by the ring's 9rem;
   Next's own targets start later. A date or a number written into a label or into the verdict
   takes the face and the capitals of the words around it: the dateline, a day's heading in
-  Timeline, the month over Insights' calendar, «42H 42M IN TUTTO»; what is set as data
-  (`data-numeric`, `<time>`) stays mono, and `test:themes` checks only that. At 360px one more
-  figure of the task list breaks in two than in Verdetto (three against two).
+  Timeline, the month over Insights' calendar; what is set as data
+  (`data-numeric`, `<time>`) stays mono, and `test:themes` checks only that. On a phone the figures of
+  the task list stand one after the other and wrap whole, in every theme (2027-01-02).
 - **Its direction contract** is the surface brief `.impeccable/surfaces/src-app-page-tsx.md`,
   never in source: the comment in `layout.tsx` is the default world's.
 - In production since 2026-12-30: see «In production» below.

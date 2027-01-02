@@ -12,7 +12,7 @@
  * -------------
  * The demo account is read-only (see `isDemoAccount` in firestore.rules), and read-only freezes
  * whatever is in there. An empty demo account shows empty screens, and Timeline, Report and Insights
- * have nothing at all to say without work logs — which is most of what distinguishes this app. So
+ * have nothing at all to say until something has been worked on — which is most of what distinguishes this app. So
  * the account has to be filled BEFORE the read-only rules are deployed.
  *
  * ORDER MATTERS, AND IT IS NOT REVERSIBLE
@@ -29,8 +29,8 @@
  * and one that is due today, a task with no steps at all next to one nested three levels deep,
  * steps carrying their own due dates, start/stop sessions and hand-written notes, notes carrying a
  * duration, time attached to a specific step, a task that waits for somebody, one whose deadline moved twice, a
- * closed one with its dates and one without, and six months of history so the trend chart and the
- * month-over-month comparison have something to compare.
+ * closed one with its dates and one without, a mark with no text, and six months of history so the
+ * last six months of Insights are not empty.
  *
  * Everything is generated RELATIVE TO TODAY, so the fixture does not go stale — but it does age:
  * re-run it when the demo starts looking like a museum.
@@ -472,8 +472,7 @@ const note = ({ taskId, stepId = null, daysAgo, hour, message, tags, minutes = n
 
 const stepId = (taskId, index) => stepsByTask.get(taskId)?.[index]?.id ?? null;
 
-// Sei mesi di storia, così il grafico dei sei mesi e il confronto col mese scorso hanno di che
-// confrontare. Più fitto vicino a oggi: un archivio che si dirada andando indietro è come sono
+// Sei mesi di storia, così gli ultimi sei mesi di Insights non sono vuoti. Più fitto vicino a oggi: un archivio che si dirada andando indietro è come sono
 // fatti gli archivi veri.
 const HISTORY = [
   { taskId: "inventario-magazzino", tags: ["interno", "magazzino"], from: 170, to: 120, perWeek: 2 },
@@ -565,8 +564,19 @@ note({
   message: "L'ente ha confermato che l'audit si può fare da remoto.",
   tags: ["qualità", "certificazioni"],
 });
+// «Ci ho lavorato oggi», in un giorno che la nota qui sopra conta già.
+logs.push({
+  id: nextLogId(),
+  taskId: "certificazione-fsc",
+  stepId: null,
+  message: null,
+  tags: [],
+  type: "mark",
+  timestamp: at(-20, 17, 0),
+  durationMinutes: null,
+});
 
-// Oggi: qualcosa di registrato, così la home ha un consuntivo di giornata da mostrare.
+// Oggi: qualcosa di registrato, così la settimana della home non è vuota.
 session({
   taskId: "preventivo-rossi-imballaggi",
   stepId: stepId("preventivo-rossi-imballaggi", 5),
@@ -657,6 +667,6 @@ console.log(`    task      ${tasksBack.length}`);
 console.log(`    step      ${stepsBack.length}`);
 console.log(`    work log  ${logsBack.length}  su ${days} giornate`);
 console.log(`    storia    ${changesBack.length}`);
-console.log(`    ore       ${Math.round(minutes / 60)}h circa\n`);
+console.log(`    ore dette ${Math.round(minutes / 60)}h\n`);
 
 process.exit(0);

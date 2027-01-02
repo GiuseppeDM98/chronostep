@@ -23,7 +23,7 @@ finito, che un task è stato spostato». Cattura cannot hear any of that:
   no waiting, and nothing about jobs already closed.
 - **A reply that only changed things would be thrown away.** `readCaptureOutcome` calls a reply a
   proposal when `tasks`, `additions` or `logs` is filled (`src/lib/aiInterview.ts:144`), and
-  `readCapture` calls a plan empty on the same three counts (`src/lib/verdicts.ts:859-861`).
+  `readCapture` calls a plan empty on the same three counts (`src/lib/verdicts.ts`).
 
 ## 2. Goal and criteria
 
@@ -624,7 +624,7 @@ export const buildCapturePayload = (
 so that the box of spec 10 can call it. It fills `closed` from the tasks whose status is `done` and
 whose `worked.byTask` entry has at least one day, sorted by `closedOn` then `updatedAt` descending,
 with `hours: formatHours(worked.byTask.get(task.id))` and `estimate` from `estimateOf(task, steps of
-that task)` through `formatMinutes`. It cuts every list to its `MAX_CONTEXT_*` **before** the
+that task)` through `formatHours({ stated: estimate, attributed: 0 })`. It cuts every list to its `MAX_CONTEXT_*` **before** the
 request leaves the browser — `MAX_CONTEXT_CLOSED` closed jobs, `MAX_CONTEXT_TASKS` tasks,
 `MAX_CONTEXT_STEPS_PER_TASK` steps each in `stepsInTreeOrder`, `MAX_CONTEXT_TAGS` tags — and
 `serializeCaptureContext` keeps cutting, because the route's body is the caller's. `tasks` holds
@@ -700,7 +700,8 @@ What today's rules say is brought in line with them:
   step that is not in the text; an estimate of work to come is rule 16.»
 - Rule 3, first round: «ask which one (rule 17)».
 - Rule 5 keeps its sentence that a log's `durationMinutes` is never estimated: hours of work done
-  are not the model's to judge.
+  are not the model's to judge. Its reason changes with principle 4 (since 08): a duration stated is
+  taken as his word, before anything is worked out; «recorded time has to be defensible» goes.
 - Rule 8: «The status of something new is `todo` unless the notes say the work is underway,
   finished, or stuck; rule 14 says which words mean which.»
 - Rule 12 opens: «Priority is a field you judge rather than read, like the estimate of rule 16.»
@@ -755,7 +756,8 @@ their display face: it never goes on a task's or a step's own title, the person'
 - one line per field that changes, each «*before* → *control*», words in `font-prose`, only
   figures and dates in mono: status (`Select` of the four labels; before as a `StatusChip`),
   deadline (`DateInput`; before via `formatDueDate`, «nessuna» when there was none), estimate
-  (number of hours, `step="0.25"`; before via `formatMinutes`, «nessuna» when there was none; the
+  (a text field read by `parseEstimate`: a number field misreads «0,5» in a browser that is not
+  Italian; before via `formatHours`, «nessuna» when there was none; the
   words «stima dell'AI» in `ink-muted` after the control while `estimateBy` is `ai`, gone as soon
   as the figure is edited, which sets `me`), priority (`Select`; before in words, «nessuna»);
 - «In attesa di» (text) and «Risentire il» (date), each with its «before», whenever the status —
@@ -783,8 +785,8 @@ How the controls behave:
   reason: a figure typed halfway must not be rewritten.
 - A figure that is not `isWritableEstimate` shows beside its field «Un numero di ore da 0,25 a
   2000, a quarti d'ora.»; a «Quando» that is not `isWritableDay`, «Un giorno già passato, o
-  oggi.» (`test:verdicts` refuses «giorno» alone: the form joins `BARE_DAYS` in the same commit). Either holds «Scrivi in archivio», with a sentence above the buttons beside the one for
-  blank titles: «Un campo non si può scrivere così: correggilo, oppure togli la spunta alla sua
+  oggi.» (`test:verdicts` refuses «giorno» alone: the form joins `BARE_DAYS` in the same commit). Either holds «Scrivi in archivio», with a sentence above the buttons beside the ones for
+  blank titles and for notes dated after today (`futureLogCount`, since 08): «Un campo non si può scrivere così: correggilo, oppure togli la spunta alla sua
   riga.» / «*n* campi non si possono scrivere così: correggili, oppure togli la spunta alle loro
   righe.»
 - A row whose every value is back to its «before» is dimmed: `selectedPlan` has dropped it.
@@ -796,7 +798,8 @@ waiting field; a new-task row also «Risentire il» and, when the proposal carri
 The page (`src/app/capture/page.tsx`) gains `patchChange(index: number, patch:
 Partial<CaptureChangeDraft>)` beside `patchTask`, passes `todayKey(now)` to `normalizeCapturePlan`,
 gives the review the titles of `closedByCascade(selected, buildCaptureContext(tasks, steps))`, sends
-`buildCapturePayload(tasks, steps, workLogs, worked)` with `worked` from `useWorked()`, and adds
+`buildCapturePayload(tasks, steps, workLogs, worked)` with `worked` from `useWorked()` («Leggi le note»
+waits for `worked.hoursKnown`, or the closed tasks would leave without their hours), and adds
 `unwritableCount(selected, todayKey(now)) > 0` to what holds «Scrivi in archivio» and to the guard
 at the top of `handleWrite`. The hint under the notes reads:
 

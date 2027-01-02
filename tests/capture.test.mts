@@ -21,6 +21,9 @@ import {
   buildCaptureContext,
   droppedSteps,
   isDayKey,
+  futureLogCount,
+  impossibleDurationCount,
+  unreadableDateCount,
   logTimestamp,
   normalizeCapturePlan,
   outlineRows,
@@ -626,6 +629,59 @@ check("i minuti del piano sono quelli delle note incluse", () => {
   assert.equal(planTotals(selectedPlan(planWithOutline(), new Set([logKey(0)]))).minutes, 0);
 });
 
+check("una nota di un giorno che non è arrivato tiene fermo il bottone", () => {
+  const dated = (dayKey?: string) => {
+    const plan = planWithOutline();
+    plan.logs[0].dayKey = dayKey;
+    return plan;
+  };
+  assert.equal(futureLogCount(dated("2026-08-28"), "2026-08-27"), 1);
+  for (const day of ["2026-08-27", "2026-08-26", undefined]) assert.equal(futureLogCount(dated(day), "2026-08-27"), 0, day);
+  // Unticked, it is not going to be written.
+  assert.equal(futureLogCount(selectedPlan(dated("2026-08-28"), new Set([logKey(0)])), "2026-08-27"), 0);
+  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
+});
+
+check("un anno di due cifre, o di cinque, tiene fermo il bottone: note, scadenze dei task e degli step", () => {
+  const places: ((plan: CapturePlan, day?: string) => void)[] = [
+    (plan, day) => (plan.logs[0].dayKey = day),
+    (plan, day) => (plan.tasks[0].dueDate = day),
+    (plan, day) => (plan.tasks[0].steps[0].dueDate = day),
+    (plan, day) => (plan.additions[0].steps[0].dueDate = day),
+  ];
+  places.forEach((set, place) => {
+    const count = (day?: string) => {
+      const plan = planWithOutline();
+      set(plan, day);
+      return unreadableDateCount(plan);
+    };
+    for (const day of ["0026-01-05", "20266-01-05"]) assert.equal(count(day), 1, `${place} ${day}`);
+    for (const day of ["2026-01-05", "2031-01-05", undefined]) assert.equal(count(day), 0, `${place} ${day}`);
+  });
+  // Unticked, it is not going to be written.
+  const left = planWithOutline();
+  left.logs[0].dayKey = "0026-01-05";
+  assert.equal(unreadableDateCount(selectedPlan(left, new Set([logKey(0)]))), 0);
+  // One sentence for one date: of a year that cannot be meant nobody says that it has not come.
+  const plan = planWithOutline();
+  plan.logs[0].dayKey = "20270-01-05";
+  assert.equal(futureLogCount(plan, "2026-08-27"), 0);
+});
+
+check("una durata impossibile tiene fermo il bottone, e ogni fermo dice il perché", () => {
+  const count = (minutes?: number) => {
+    const plan = planWithOutline();
+    plan.logs[0].durationMinutes = minutes;
+    return impossibleDurationCount(plan);
+  };
+  for (const minutes of [-30, 0, 721, 5000]) assert.equal(count(minutes), 1, String(minutes));
+  for (const minutes of [1, 90, 720, undefined]) assert.equal(count(minutes), 0, String(minutes));
+  const page = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
+  for (const held of ["blankTitles", "futureLogs", "unreadableDates", "impossibleDurations"])
+    assert.match(page, new RegExp(`\\{${held} > 0 \\? \\(\\s*<p role="status"`), held);
+});
+
 // ── Istanti: una nota di ieri resta di ieri ─────────────────────────────────
 
 check("una nota datata finisce nel giorno locale che porta scritto", () => {
@@ -686,6 +742,10 @@ check("un piano con delle ore le nomina, perché contano nel report", () => {
     verdict.detail.some((run) => run.kind === "figure" && run.sentiment === "warn"),
     "le ore vanno segnalate, non solo scritte",
   );
+  // To the quarter hour, like everywhere: the field of the review keeps the minutes as they are.
+  const odd = planWithOutline();
+  odd.logs[0].durationMinutes = 72;
+  assert.match(readCapture({ selected: odd }).detail.map((run) => run.text).join(""), /Le note portano 1h 15m di lavoro/);
 });
 
 check("un piano svuotato dice che non c'è niente da scrivere", () => {
@@ -1216,7 +1276,7 @@ check("mentre le note vengono rilette la proposta a schermo non si può scrivere
   const source = readFileSync(new URL("../src/app/capture/page.tsx", import.meta.url), "utf8");
   const write = source.slice(source.indexOf("const handleWrite"), source.indexOf("const discard"));
   assert.ok(before(write, "if (read.pending) return;", "applyCapturePlan("));
-  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0\}/);
+  assert.match(source, /disabled=\{read\.pending \|\| planIsEmpty\(selected\) \|\| blankTitles > 0 \|\| futureLogs > 0 \|\| unreadableDates > 0 \|\| impossibleDurations > 0\}/);
 });
 
 check("lo store dà l'archivio solo all'account per cui è stato letto", () => {
@@ -1380,7 +1440,7 @@ check("la cascata non chiude chi aspetta, e parte solo da uno step appena fatto"
 
 check("una voce scritta a mano nasce nota, e correggerne una vecchia non tocca il suo tipo", () => {
   const page = readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8");
-  const handler = page.slice(page.indexOf("const handleLogSave"), page.indexOf("const handleTaskDelete"));
+  const handler = page.slice(page.indexOf("const handleLogSave"), page.indexOf("const handleMark"));
   // The object a call is given, to its own closing brace: one spread inside it must not end it early.
   const argument = (call: string) => {
     const from = handler.indexOf(call);
@@ -1393,13 +1453,20 @@ check("una voce scritta a mano nasce nota, e correggerne una vecchia non tocca i
     throw new Error(`${call}: non trovo la fine`);
   };
   // Old entries count as pairs, a `start` with the next `stop` of its step: a `stop` with no
-  // duration saved again as a `note` would take the minutes of its pair out of every total.
-  assert.ok(!/\btype\b/.test(argument("updateWorkLog(logId, {")));
-  // For the same reason an entry that counts only in its pair keeps its step, in the write too.
-  assert.ok(argument("updateWorkLog(logId, {").includes("...(isLogStepFixed ? {} : { stepId: logForm.stepId || null }),"));
+  // duration saved again as a `note` would take the minutes of its pair out of every total. What an
+  // edit sends is the reading of the form and nothing else (`test:worked`), and it names no type.
+  assert.ok(handler.includes("const read = readLogForm(logForm, logFormOpened, editedLog, new Date());"));
+  assert.ok(handler.includes("() => updateWorkLog(logId, read.input),"));
+  const form = readFileSync(new URL("../src/lib/logForm.ts", import.meta.url), "utf8");
+  const input = form.slice(form.indexOf("export type LogInput"), form.indexOf("export type LogRefusal"));
+  assert.ok(input.includes("stepId?") && !/\btype\??:/.test(input));
+  // A refused form is not sent: the reading comes before either write.
+  assert.ok(before(handler, "setLogRefusal(read.refusal);", "updateWorkLog("));
+  assert.ok(before(handler, "setLogRefusal(read.refusal);", "createWorkLog("));
+  // An entry that counts only in its pair keeps its step, asked of it as the form would save it.
+  assert.ok(page.includes("const isLogStepFixed = isStepFixed(editedLog, logForm);"));
   assert.ok(page.includes("disabled={isLogStepFixed}"));
-  // Which entries those are is one answer, asked of the entry the dialog is open on.
-  assert.ok(page.includes("const isLogStepFixed = taskLogs.some((log) => log.id === logDialog?.logId && isBoundToItsStep(log));"));
+  assert.ok(page.includes('value={isLogStepFixed ? editedLog?.stepId ?? "" : logForm.stepId}'));
   assert.match(argument("createWorkLog({"), /^\s*type: "note",$/m);
   assert.ok(!page.includes("logForm.type"));
 });

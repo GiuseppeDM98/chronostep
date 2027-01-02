@@ -22,7 +22,10 @@ import type { StepStatus, TaskStatus } from "../lib/types";
 
 type FieldProps = {
   label: string;
-  hint?: string;
+  /** A sentence; a figure in it takes `data-numeric` and the mono face, as anywhere else. */
+  hint?: ReactNode;
+  /** Why what is in the control was refused, said beside it. */
+  error?: string;
   required?: boolean;
   /**
    * Take the label off the screen without taking it away.
@@ -32,12 +35,18 @@ type FieldProps = {
    * failure this component exists to make impossible.
    */
   labelHidden?: boolean;
-  children: (props: { id: string; "aria-describedby"?: string }) => ReactNode;
+  children: (props: {
+    id: string;
+    "aria-describedby"?: string;
+    "aria-invalid"?: true;
+  }) => ReactNode;
 };
 
-export const Field = ({ label, hint, required, labelHidden = false, children }: FieldProps) => {
+export const Field = ({ label, hint, error, required, labelHidden = false, children }: FieldProps) => {
   const id = useId();
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(" ");
   return (
     <div className={labelHidden ? "contents" : "flex flex-col gap-1.5"}>
       <label
@@ -49,7 +58,16 @@ export const Field = ({ label, hint, required, labelHidden = false, children }: 
         {label}
         {required ? <span className="text-bad"> *</span> : null}
       </label>
-      {children({ id, "aria-describedby": hint ? hintId : undefined })}
+      {children({
+        id,
+        "aria-describedby": describedBy || undefined,
+        "aria-invalid": error ? true : undefined,
+      })}
+      {error ? (
+        <p id={errorId} role="alert" className="font-prose text-tiny text-bad">
+          {error}
+        </p>
+      ) : null}
       {hint ? (
         <p id={hintId} className="font-prose text-tiny text-ink-muted">
           {hint}
@@ -59,15 +77,29 @@ export const Field = ({ label, hint, required, labelHidden = false, children }: 
   );
 };
 
+// No face in here: of `font-prose` and `font-mono` on one element the first wins whatever the order
+// of the classes, and every date and select came out in the face of prose.
 const controlClasses =
-  "w-full border border-line bg-panel px-3 py-2.5 font-prose text-base text-ink transition-colors placeholder:text-ink-muted hover:border-line-strong focus:border-focus";
+  "w-full border border-line bg-panel px-3 py-2.5 text-ink transition-colors placeholder:text-ink-muted hover:border-line-strong focus:border-focus aria-[invalid=true]:border-bad focus:aria-[invalid=true]:border-focus";
+
+/** Prose, unless the caller says that what is typed is data. */
+const faceOf = (className?: string) =>
+  className?.includes("font-mono") ? "" : "font-prose text-base";
 
 export const TextInput = (props: InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...props} data-cs="field" className={`${controlClasses} ${props.className ?? ""}`} />
+  <input
+    {...props}
+    data-cs="field"
+    className={`${controlClasses} ${faceOf(props.className)} ${props.className ?? ""}`}
+  />
 );
 
 export const TextArea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea {...props} data-cs="field" className={`${controlClasses} resize-y ${props.className ?? ""}`} />
+  <textarea
+    {...props}
+    data-cs="field"
+    className={`${controlClasses} ${faceOf(props.className)} resize-y ${props.className ?? ""}`}
+  />
 );
 
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => (

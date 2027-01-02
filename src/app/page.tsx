@@ -11,18 +11,20 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../components/AppShell";
+import HoursLabel from "../components/HoursLabel";
 import Verdict, { Runs } from "../components/Verdict";
+import WorkdayUnreadNote from "../components/WorkdayUnreadNote";
 import { Button, StatusChip, TagList } from "../components/controls";
 import { useAiAccess } from "../hooks/useAiAccess";
 import { useAuth } from "../hooks/useAuth";
 import { useNow } from "../hooks/useNow";
 import { useSettings } from "../hooks/useSettings";
 import { useTaskStore } from "../hooks/useTaskStore";
-import { formatDayKey, formatMinutes, todayKey } from "../lib/dates";
-import { buildTaskActivity } from "../lib/insights";
+import { useWorked } from "../hooks/useWorked";
+import { formatDayKey, todayKey } from "../lib/dates";
 import { nextDecisions, readToday, restOfTheDesk, waitingRuns } from "../lib/verdicts";
 import { describeDue } from "../lib/workdays";
-import type { WorkLog } from "../lib/types";
+import { formatHours } from "../lib/worked";
 
 const greeting = (hour: number) => {
   if (hour < 13) return "Buongiorno";
@@ -36,35 +38,19 @@ const FIRST_DECISIONS = 5;
 const TodayPage = () => {
   const { user } = useAuth();
   const aiAccess = useAiAccess();
-  const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
+  const { tasks, steps, isHydrated, isReadOnly, loadError, refresh } = useTaskStore();
+  const worked = useWorked();
   const { settings } = useSettings();
   const now = useNow();
   const today = todayKey(now);
 
   const reading = useMemo(
-    () => readToday({ tasks, steps, workLogs, now, remindAfterDays: settings.remindAfterDays }),
-    [tasks, steps, workLogs, now, settings.remindAfterDays],
+    () => readToday({ tasks, steps, worked, now, remindAfterDays: settings.remindAfterDays }),
+    [tasks, steps, worked, now, settings.remindAfterDays],
   );
 
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const stepsById = useMemo(() => new Map(steps.map((step) => [step.id, step])), [steps]);
-
-  const { taskActivity, logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
-
-  const minutesByTask = useMemo(() => {
-    const map = new Map<string, number>();
-    taskActivity.forEach((activity, taskId) => map.set(taskId, activity.totalMinutes));
-    return map;
-  }, [taskActivity]);
-
-  const minutesByStep = useMemo(() => {
-    const map = new Map<string, number>();
-    workLogs.forEach((log: WorkLog) => {
-      if (!log.stepId) return;
-      map.set(log.stepId, (map.get(log.stepId) ?? 0) + (logDurations.get(log.id) ?? 0));
-    });
-    return map;
-  }, [logDurations, workLogs]);
 
   // Everything late or due today, in order; the screen opens on the first few and offers the others.
   // What is to be chased comes after them, outside that cut and that count: it is neither.
@@ -73,11 +59,11 @@ const TodayPage = () => {
     () =>
       nextDecisions(
         reading,
-        { stepsById, tasksById, minutesByTask, minutesByStep },
+        { stepsById, tasksById, worked },
         now,
         Number.POSITIVE_INFINITY,
       ),
-    [reading, stepsById, tasksById, minutesByTask, minutesByStep, now],
+    [reading, stepsById, tasksById, worked, now],
   );
   const dated = allDecisions.filter((decision) => !decision.waiting);
   const toChase = allDecisions.filter((decision) => decision.waiting);
@@ -116,6 +102,8 @@ const TodayPage = () => {
             </button>
           </div>
         ) : null}
+
+        <WorkdayUnreadNote show={worked.workdayUnread} />
 
         {!isHydrated ? (
           <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
@@ -208,12 +196,14 @@ const TodayPage = () => {
                             cost had gone missing.
                           */}
                           <span data-numeric className="shrink-0 font-mono text-tiny text-ink-muted">
-                            {decision.minutesSpent ? (
-                              `${formatMinutes(decision.minutesSpent)} finora`
+                            {formatHours(decision.hours) ? (
+                              `${formatHours(decision.hours)} finora`
                             ) : (
                               <>
                                 <span aria-hidden="true">—</span>
-                                <span className="sr-only">nessun tempo registrato</span>
+                                <span className="sr-only">
+                                  {worked.hoursKnown ? "ancora nessuna ora" : "ore non ancora lette"}
+                                </span>
                               </>
                             )}
                           </span>
@@ -298,7 +288,7 @@ const TodayPage = () => {
                 </div>
                 <ul data-cs="rows" className="mt-4 border-t border-line">
                   {rest.map(({ task, due, dueStep }) => {
-                    const minutes = taskActivity.get(task.id)?.totalMinutes ?? 0;
+                    const hours = worked.byTask.get(task.id);
                     return (
                       <li key={task.id} className="border-b border-line">
                         <Link
@@ -338,11 +328,11 @@ const TodayPage = () => {
                             </span>
                             <span
                               data-numeric
-                              className={`shrink-0 font-mono text-tiny text-ink-muted lg:block lg:w-16 lg:text-right ${
-                                minutes > 0 ? "" : "hidden"
+                              className={`shrink-0 font-mono text-tiny text-ink-muted whitespace-nowrap lg:block lg:w-28 lg:text-right ${
+                                formatHours(hours) ? "" : "hidden"
                               }`}
                             >
-                              {minutes > 0 ? formatMinutes(minutes) : ""}
+                              <HoursLabel hours={hours} />
                             </span>
                           </span>
                         </Link>

@@ -82,7 +82,7 @@ const parsecDisplay = Unbounded({
 
 export const metadata: Metadata = {
   title: "ChronoStep",
-  description: "Diario operativo: task, step annidati e tempo registrato.",
+  description: "Diario operativo: task, step annidati e giorni di lavoro.",
   icons: { icon: "/favicon.svg" },
 };
 
@@ -102,7 +102,7 @@ OWN-WORLD: Cool near-neutral ground, no cards — fields divided by 1px rules. L
 voice, JetBrains Mono every figure, status and control label. Colour means judgement only: green on
 track, amber wants attention, red behind. The primary action is ink, not a hue.
 STORY: Giuseppe opens the app, reads in one sentence how he stands, sees only the next decisions with
-their cost in minutes, and takes one.
+the hours each has taken so far, and takes one.
 FIRST VIEWPORT: Dateline, then the verdict at 34-44px with its full stop in the judgement colour,
 then one paragraph at 68ch with inline mono figures, then today's work as narrated rows carrying
 their cost.

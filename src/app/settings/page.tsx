@@ -3,7 +3,8 @@
  *
  * How the app looks is kept in two places and the page says which: light or dark belongs to
  * the device, because it follows the light of the room; the theme belongs to the account, because
- * it is a taste. After how long to chase somebody is the account's too. Nothing about the account is said before the account has answered.
+ * it is a taste. How the work is counted — after how long to chase somebody, how long a working day
+ * is — is the account's too. Nothing about the account is said before the account has answered.
  */
 "use client";
 
@@ -17,11 +18,77 @@ import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { useAuth } from "../../hooks/useAuth";
 import { useSettings } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { hoursText } from "../../lib/dates";
 import { DEFAULT_REMIND_AFTER_DAYS } from "../../lib/facts";
 import { readSettings } from "../../lib/verdicts";
+import { DEFAULT_WORKDAY_MINUTES, parseWorkday } from "../../lib/worked";
 import { WORLD_META, whereWorldIsKept, type WorldKept } from "../../lib/worlds";
 
-/** «Lavoro»: after how many working days of waiting Oggi says to chase. */
+/** How long a working day is: what every worked-out hour of the app is worked out from. */
+const WorkdayField = () => {
+  const { settings, isLoaded, loadError, save } = useSettings();
+  const saving = useAsyncAction();
+  const current = hoursText(settings.workdayMinutes ?? DEFAULT_WORKDAY_MINUTES);
+  // Null until something is typed: what is shown then is what the account holds.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [isRefused, setIsRefused] = useState(false);
+  // While the account's own figure is not known, a figure saved here would be written over it unseen.
+  const isUnknown = !isLoaded || loadError !== null;
+
+  return (
+    <form
+      className="mt-6 flex flex-col gap-4"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (typed === null || typed === current || isUnknown || saving.pending) return;
+        const minutes = parseWorkday(typed);
+        setIsRefused(minutes === undefined);
+        if (minutes === undefined) return;
+        // An emptied field is saved as nothing, and nothing reads as the default day.
+        const saved = await saving.run(
+          () => save({ workdayMinutes: minutes }),
+          "Non sono riuscito a salvare.",
+        );
+        if (saved) setTyped(null);
+      }}
+    >
+      {saving.error ? <ErrorNote>{saving.error}</ErrorNote> : null}
+      <Field
+        label="Ore di una giornata"
+        hint="Ricalcola anche i mesi passati."
+        error={isRefused ? "Da 1 a 16 ore, a quarti d'ora: per esempio 7,5." : undefined}
+      >
+        {(props) => (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="w-20">
+              <TextInput
+                {...props}
+                inputMode="decimal"
+                value={typed ?? current}
+                disabled={isUnknown || saving.pending}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setIsRefused(false);
+                }}
+              />
+            </div>
+            <span className="font-prose text-base text-ink">ore</span>
+            <Button
+              type="submit"
+              disabled={typed === null || typed === current || isUnknown}
+              pending={saving.pending}
+              pendingLabel="Salvo…"
+            >
+              Salva
+            </Button>
+          </div>
+        )}
+      </Field>
+    </form>
+  );
+};
+
+/** «Lavoro»: after how many working days of waiting Oggi says to chase, and how long a day is. */
 const WorkSettings = () => {
   const { settings, isLoaded, loadError, save } = useSettings();
   const saving = useAsyncAction();
@@ -83,6 +150,7 @@ const WorkSettings = () => {
           )}
         </Field>
       </form>
+      <WorkdayField />
     </section>
   );
 };

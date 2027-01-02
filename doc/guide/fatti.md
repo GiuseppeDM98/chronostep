@@ -59,7 +59,8 @@ as first records its status, when it is not «Da fare», its deadline and its es
 otherwise to the status.
 
 **A record is never edited, but for `correction`** («Era un errore» in «Storia»); the rules refuse
-everything else. Marking a record changes the sentences of the history, not the status nor a date.
+everything else. Marking a record changes the sentences of the history, not the status nor a date; on a status it
+also takes back the day of work that record made ([tempo.md](./tempo.md)).
 
 **No backfill.** What was closed before 2027-01-01 has no dates, and no sentence makes one up.
 
@@ -112,8 +113,8 @@ fornitore») is the phone's; with a capital on the next word too («Lo Presti»)
   refused to everybody and proves nothing.
 - **The fourth read joins the archive's `Promise.all`**: with the rules of before, no page loads. The rules are
   deployed before the code.
-- **A year of five digits, or of two**, passes the date field. The dialogs of a task and of a step refuse
-  both (`isReadable` in `courseForm.ts`); for a document that holds one of five, `dueDayOf` makes it no day.
+- **A year of five digits, or of two**, passes the date field. The dialogs of a task, of a step and of a log entry refuse
+  both (`isReadable` in `courseForm.ts`), and in Cattura one holds «Scrivi in archivio»; for a document that holds one of five, `dueDayOf` makes it no day.
 
 ## Known limits
 

@@ -21,21 +21,32 @@
  */
 import { planTotals, type CapturePlan, type CaptureWriteResult } from "./aiCapture";
 import {
+  aOrAd,
   beforeDay,
+  dayKeyToLocalDate,
   dueDateKey,
   formatDayKey,
-  formatMinutes,
-  instantDayKey,
-  instantMonthKey,
   formatMonthKey,
   todayKey,
   type DayKey,
   type DayPreposition,
 } from "./dates";
 import { DEFAULT_REMIND_AFTER_DAYS, isDueToChase, ofWhom, readHistory } from "./facts";
-import { buildDailyWorkLogTotals, buildTaskActivity } from "./insights";
 import type { Change, Step, Task, TaskStatus, WorkLog } from "./types";
-import { dueDayOf, readDue, workdaysBetween, type DueReading } from "./workdays";
+import {
+  estimateOf,
+  formatHours,
+  shownMinutes,
+  tagsOfDay,
+  totalInScope,
+  totalMinutes,
+  workedByTag,
+  type Hours,
+  type Worked,
+  type WorkedScope,
+  type WorkedTotal,
+} from "./worked";
+import { dueDayOf, readDue, shiftDay, workdaysBetween, type DueReading } from "./workdays";
 import type { WorldKept } from "./worlds";
 
 export type Sentiment = "good" | "warn" | "bad" | "neutral";
@@ -70,8 +81,8 @@ export type NextDecision = {
   context?: string;
   /** A task's tags, as typed. Not folded into `context`: a tag is set as data, a sentence is not. */
   tags?: string[];
-  /** Minutes already spent on it, when any. */
-  minutesSpent?: number;
+  /** What it has taken so far; absent when it was never worked on. */
+  hours?: Hours;
   /** The due day, normalised. Undefined when there is none: `describeDue` takes two real days. */
   due?: DayKey;
   /** Set on a row to chase, and drawn in the place of its due phrase: whom it waits for, how long. */
@@ -106,12 +117,36 @@ const count = (value: number, singular: string, plural: string) =>
  * "mono as costume" the craft floor refuses and a contradiction of this design's own rule that the
  * two faces separate the instrument from the human voice.
  */
-const countRuns = (
+export const countRuns = (
   value: number,
   singular: string,
   plural: string,
   sentiment?: Sentiment,
 ): Run[] => [figure(String(value), sentiment), text(` ${value === 1 ? singular : plural}`)];
+
+/** Hours inside a sentence: the word «circa» in prose, the figure in mono. Empty when there are none. */
+export const hoursRuns = (hours?: Hours, sentiment?: Sentiment): Run[] => {
+  const label = formatHours(hours);
+  if (!label) return [];
+  return label.startsWith("circa ")
+    ? [text("circa "), figure(label.slice(6), sentiment)]
+    : [figure(label, sentiment)];
+};
+
+/** A clause that carries hours, with the words that open it: dropped whole when there are none. */
+const hoursClause = (opening: string, hours?: Hours): Run[] => {
+  const runs = hoursRuns(hours);
+  return runs.length > 0 ? [text(opening), ...runs] : [];
+};
+
+/** «3 giorni di lavoro, circa 7h 30m»; the days alone when they carry no hours. */
+export const workedRuns = ({ days, ...hours }: WorkedTotal): Run[] => [
+  ...countRuns(days, "giorno di lavoro", "giorni di lavoro"),
+  ...hoursClause(", ", hours),
+];
+
+/** An estimate as a figure: somebody's word, so never «circa». */
+const estimateRun = (minutes: number): Run => figure(formatHours({ stated: minutes, attributed: 0 }));
 
 // ─── Words shared by the screens ─────────────────────────────────────────────
 
@@ -145,10 +180,10 @@ export const readChange = (
   }
   if (change.field === "estimateMinutes") {
     if (change.to === null) return [text("stima tolta")];
-    const after = figure(formatMinutes(Number(change.to)));
+    const after = estimateRun(Number(change.to));
     return change.from === null
       ? [text("stima fissata a "), after]
-      : [text("stima da "), figure(formatMinutes(Number(change.from))), text(" a "), after];
+      : [text("stima da "), estimateRun(Number(change.from)), text(" a "), after];
   }
   if (change.to === null) return [text("scadenza tolta")];
   const to = change.to as DayKey;
@@ -182,38 +217,12 @@ export const waitingRuns = (waiting: Waiting, sentiment?: Sentiment): Run[] => [
     : []),
 ];
 
-const dayBefore = (dayKey: string) => {
-  const [year, month, day] = dayKey.split("-").map(Number);
-  const previous = new Date(Date.UTC(year, month - 1, day - 1));
-  return previous.toISOString().slice(0, 10);
-};
-
-/**
- * Average minutes per day over the `days` days before today.
- *
- * Days with no work count as zero on purpose: an average taken only over active days answers "how
- * hard do I go when I go", which is not the question "is today normal for me".
- */
-const averageDailyMinutes = (
-  totalsByDay: Map<string, number>,
-  today: string,
-  days: number,
-): number => {
-  let sum = 0;
-  let cursor = today;
-  for (let index = 0; index < days; index += 1) {
-    cursor = dayBefore(cursor);
-    sum += totalsByDay.get(cursor) ?? 0;
-  }
-  return Math.round(sum / days);
-};
-
 // ─── Oggi ────────────────────────────────────────────────────────────────────
 
 export type TodayInput = {
   tasks: Task[];
   steps: Step[];
-  workLogs: WorkLog[];
+  worked: Worked;
   now: Date;
   /** Working days of waiting before something «In attesa» is to be chased. */
   remindAfterDays?: number;
@@ -228,13 +237,12 @@ export type TodayReading = {
   /** What waits for somebody and is to be chased today. In none of the four lists above. */
   toChaseTasks: Task[];
   toChaseSteps: Step[];
-  todayMinutes: number;
-  yesterdayMinutes: number;
-  averageMinutes: number;
+  /** What was worked on from this Monday to today. Its hours leave out the share of today. */
+  week: { tasks: number; days: number; hours: Hours };
 };
 
 export const readToday = (input: TodayInput): TodayReading => {
-  const { tasks, steps, workLogs, now, remindAfterDays = DEFAULT_REMIND_AFTER_DAYS } = input;
+  const { tasks, steps, worked, now, remindAfterDays = DEFAULT_REMIND_AFTER_DAYS } = input;
   const today = todayKey(now);
 
   const activeTasks = tasks.filter((task) => task.status !== "done");
@@ -273,11 +281,16 @@ export const readToday = (input: TodayInput): TodayReading => {
     .map((item) => item.remindOn as DayKey)
     .sort();
 
-  const { logDurations } = buildTaskActivity(workLogs);
-  const totalsByDay = buildDailyWorkLogTotals(workLogs, logDurations);
-  const todayMinutes = totalsByDay.get(today) ?? 0;
-  const yesterdayMinutes = totalsByDay.get(dayBefore(today)) ?? 0;
-  const averageMinutes = averageDailyMinutes(totalsByDay, today, 7);
+  const monday = shiftDay(today, -((dayKeyToLocalDate(today).getDay() + 6) % 7));
+  const inWeek = totalInScope(worked, (day) => day >= monday && day <= today);
+  // Today's share assumes a whole day, and at nine in the morning there has not been one. Today is
+  // a worked day already; its worked-out hours join the week tomorrow. Hours he stated are his word.
+  const ofToday = totalInScope(worked, (day) => day === today);
+  const week = {
+    tasks: inWeek.tasks,
+    days: inWeek.days,
+    hours: { stated: inWeek.stated, attributed: inWeek.attributed - ofToday.attributed },
+  };
 
   const overdueCount = overdueTasks.length + overdueSteps.length;
   const dueCount = dueTodayTasks.length + dueTodaySteps.length;
@@ -290,9 +303,7 @@ export const readToday = (input: TodayInput): TodayReading => {
     dueTodaySteps,
     toChaseTasks,
     toChaseSteps,
-    todayMinutes,
-    yesterdayMinutes,
-    averageMinutes,
+    week,
   };
 
   // Nothing to judge yet.
@@ -364,20 +375,10 @@ export const readToday = (input: TodayInput): TodayReading => {
     detail.push(text(". "));
   }
 
-  // The day's own numbers, and whether today is normal for this person.
-  if (todayMinutes > 0) {
-    detail.push(text("Oggi hai registrato "));
-    detail.push(figure(formatMinutes(todayMinutes)));
-    if (averageMinutes > 0) {
-      const versus = todayMinutes >= averageMinutes ? "sopra" : "sotto";
-      detail.push(text(`, ${versus} la tua media di `));
-      detail.push(figure(formatMinutes(averageMinutes)));
-    }
-    detail.push(text("."));
-  } else if (yesterdayMinutes > 0) {
-    detail.push(text("Ieri avevi registrato "));
-    detail.push(figure(formatMinutes(yesterdayMinutes)));
-    detail.push(text("; oggi ancora niente."));
+  if (week.days > 0) {
+    detail.push(text("Questa settimana hai messo mano a "), ...countRuns(week.tasks, "task", "task"));
+    detail.push(text(" in "), ...countRuns(week.days, "giorno di lavoro", "giorni di lavoro"));
+    detail.push(...hoursClause(", per ", week.hours), text("."));
   }
 
   // Priority order IS the editorial judgement: being late outranks being busy.
@@ -430,9 +431,8 @@ export const readToday = (input: TodayInput): TodayReading => {
 export type DecisionContext = {
   stepsById: Map<string, Step>;
   tasksById: Map<string, Task>;
-  /** Minutes already spent, per task and per step. A decision states what it has cost so far. */
-  minutesByTask: Map<string, number>;
-  minutesByStep: Map<string, number>;
+  /** A decision states what it has taken so far. */
+  worked: Pick<Worked, "byTask" | "byStep">;
 };
 
 /** How many rows to chase the list holds at most. */
@@ -444,13 +444,13 @@ export const nextDecisions = (
   now: Date,
   limit = 5,
 ): NextDecision[] => {
-  const { stepsById, tasksById, minutesByTask, minutesByStep } = context;
+  const { stepsById, tasksById, worked } = context;
   const today = todayKey(now);
   const taskRow = (task: Task, sentiment: Sentiment): NextDecision => ({
     id: `task-${task.id}`,
     label: task.title,
     tags: task.tags?.length ? task.tags : undefined,
-    minutesSpent: minutesByTask.get(task.id) ?? 0,
+    hours: worked.byTask.get(task.id),
     due: dueDayOf(task.dueDate),
     sentiment,
     href: `/tasks/${task.id}`,
@@ -465,7 +465,7 @@ export const nextDecisions = (
       context: [parent ? `sotto ${parent.title}` : undefined, task ? task.title : undefined]
         .filter(Boolean)
         .join(" · "),
-      minutesSpent: minutesByStep.get(step.id) ?? 0,
+      hours: worked.byStep.get(step.id),
       due: dueDayOf(step.dueDate),
       sentiment,
       href: `/tasks/${step.taskId}`,
@@ -558,7 +558,7 @@ export const restOfTheDesk = (
 export type TaskInput = {
   task: Task;
   steps: Step[];
-  workLogs: WorkLog[];
+  worked: Pick<Worked, "byTask">;
   /** The records of the task and of its steps, any order; others are ignored. */
   changes?: Change[];
   now: Date;
@@ -570,7 +570,10 @@ export type TaskReading = {
   verdict: Verdict;
   totalSteps: number;
   doneSteps: number;
-  minutesSpent: number;
+  /** Zero and zero when it was never worked on, or only on days that carry no hours. */
+  hours: Hours;
+  /** Distinct days it was worked on. */
+  days: number;
   nextStep?: Step;
   /** Where the due date stands; undefined when the task has none, or is closed. */
   due?: DueReading;
@@ -630,11 +633,38 @@ const movesRuns = (moves: number, slip: number, isBackWhereItWas: boolean): Run[
   ];
 };
 
+/** How the task stands against its estimate. Empty when nobody gave one. */
+const estimateRuns = (task: Task, steps: Step[], hours: Hours): Run[] => {
+  const estimate = estimateOf(task, steps);
+  if (estimate === undefined) return [];
+  // The sum of the steps has no single author; only the task's own figure can be the AI's.
+  const isByAi = task.estimateMinutes !== undefined && task.estimateBy === "ai";
+  // Compared as they are read: «2h» against «2h» is not over by the five minutes the label left out.
+  const excess = shownMinutes(totalMinutes(hours)) - shownMinutes(estimate);
+  if (excess > 0) {
+    const over = hours.attributed > 0 ? { stated: 0, attributed: excess } : { stated: excess, attributed: 0 };
+    return [
+      text(isByAi ? "Stima dell'AI di " : "Stima di "),
+      estimateRun(estimate),
+      text(" superata di "),
+      ...hoursRuns(over, "warn"),
+      text(". "),
+    ];
+  }
+  return [
+    text("Stimate "),
+    estimateRun(estimate),
+    ...(isByAi ? [text(" dall'AI")] : []),
+    ...hoursClause(", finora ", hours),
+    text(". "),
+  ];
+};
+
 export const readTask = (input: TaskInput): TaskReading => {
   const {
     task,
     steps,
-    workLogs,
+    worked,
     changes = [],
     now,
     remindAfterDays = DEFAULT_REMIND_AFTER_DAYS,
@@ -643,8 +673,7 @@ export const readTask = (input: TaskInput): TaskReading => {
 
   const totalSteps = steps.length;
   const doneSteps = steps.filter((step) => step.status === "done").length;
-  const { taskActivity } = buildTaskActivity(workLogs);
-  const minutesSpent = taskActivity.get(task.id)?.totalMinutes ?? 0;
+  const { days, ...hours } = worked.byTask.get(task.id) ?? { stated: 0, attributed: 0, days: 0 };
   const dueDay = dueDayOf(task.dueDate);
   const isClosed = task.status === "done";
   // Where a deadline stands today is a question about work still to do. A closed task has met it or
@@ -667,7 +696,7 @@ export const readTask = (input: TaskInput): TaskReading => {
   // positions further down the tree as the next thing to do.
   const nextStep = firstUnfinishedInTreeOrder(steps);
 
-  const base = { totalSteps, doneSteps, minutesSpent, nextStep, due };
+  const base = { totalSteps, doneSteps, hours, days, nextStep, due };
 
   const detail: Run[] = [];
 
@@ -678,12 +707,11 @@ export const readTask = (input: TaskInput): TaskReading => {
     detail.push(text("Nessuno step"));
   }
 
-  if (minutesSpent > 0) {
-    detail.push(text(", "));
-    detail.push(figure(formatMinutes(minutesSpent)));
-    detail.push(text(" registrati"));
+  if (days > 0) {
+    detail.push(text(", "), ...workedRuns({ days, ...hours }));
   }
   detail.push(text(". "));
+  detail.push(...estimateRuns(task, steps, hours));
 
   // A date gone by while somebody else has the next move is said, and not held against anybody.
   const lateTone = isWaiting ? undefined : "bad";
@@ -793,6 +821,9 @@ export const readTask = (input: TaskInput): TaskReading => {
 // ─── Insights ────────────────────────────────────────────────────────────────
 
 export type InsightsInput = {
+  worked: Worked;
+  tasks: Task[];
+  /** For the tags of a day: an entry's tags count for its task on that day. */
   workLogs: WorkLog[];
   now: Date;
 };
@@ -800,146 +831,116 @@ export type InsightsInput = {
 export type InsightsReading = {
   verdict: Verdict;
   currentMonthKey: string;
-  currentMinutes: number;
-  previousMinutes: number;
-  /** Working days after today, to the end of the month. */
-  workdaysLeftInMonth: number;
-  peakDayKey?: string;
-  peakMinutes: number;
-  topTag?: string;
-  topTagMinutes: number;
+  currentDays: number;
+  currentTasks: number;
+  currentHours: Hours;
+  previousDays: number;
 };
 
+/** From how many tasks on one day that day is worth naming as the busiest. */
+const CROWDED_TASKS = 3;
+
+/** How many tags level at the top are still named; a longer list is not a sentence. */
+const LEVEL_TAGS = 3;
+
+/**
+ * The tags with the most minutes, by name; empty when none has any.
+ *
+ * More than one on a tie, which is the ordinary case and not a rare one: two tags of the same task
+ * hold the same hours, and naming only the first would say of it what is as true of the other.
+ * Level as they are read, to the quarter hour.
+ */
+const heaviestTags = (byTag: Map<string, Hours>): [string, Hours][] => {
+  const read = (hours: Hours) => shownMinutes(totalMinutes(hours));
+  const most = Math.max(0, ...Array.from(byTag.values(), read));
+  if (most === 0) return [];
+  return Array.from(byTag.entries())
+    .filter(([, hours]) => read(hours) === most)
+    .sort(([tagA], [tagB]) => tagA.localeCompare(tagB));
+};
+
+/**
+ * The month, in days of work.
+ *
+ * Two months stand side by side and neither is called better: the hours are worked out from the
+ * days, so «January beats December» would be praise or blame for nothing. That is why no reading
+ * here is ever `good` or `warn`.
+ */
 export const readInsights = (input: InsightsInput): InsightsReading => {
-  const { workLogs, now } = input;
-  const today = todayKey(now);
-  const currentMonthKey = today.slice(0, 7);
+  const { worked, tasks, workLogs, now } = input;
+  const currentMonthKey = todayKey(now).slice(0, 7);
+  const previousMonthKey = shiftDay(`${currentMonthKey}-01`, -1).slice(0, 7);
+  const inCurrent: WorkedScope = (day) => day.startsWith(currentMonthKey);
 
-  const [year, month] = currentMonthKey.split("-").map(Number);
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const workdaysLeftInMonth = workdaysBetween(today, `${currentMonthKey}-${daysInMonth}`);
-
-  const previousMonthDate = new Date(year, month - 2, 1);
-  const previousMonthKey = `${previousMonthDate.getFullYear()}-${String(
-    previousMonthDate.getMonth() + 1,
-  ).padStart(2, "0")}`;
-
-  const { logDurations } = buildTaskActivity(workLogs);
-  const totalsByDay = buildDailyWorkLogTotals(workLogs, logDurations);
-
-  let currentMinutes = 0;
-  let previousMinutes = 0;
-  let peakDayKey: string | undefined;
-  let peakMinutes = 0;
-  totalsByDay.forEach((minutes, dayKey) => {
-    if (dayKey.startsWith(currentMonthKey)) {
-      currentMinutes += minutes;
-      if (minutes > peakMinutes) {
-        peakMinutes = minutes;
-        peakDayKey = dayKey;
-      }
-    } else if (dayKey.startsWith(previousMonthKey)) {
-      previousMinutes += minutes;
-    }
-  });
-
-  const tagMinutes = new Map<string, number>();
-  workLogs.forEach((log) => {
-    const minutes = logDurations.get(log.id);
-    if (!minutes || instantMonthKey(log.timestamp) !== currentMonthKey) return;
-    new Set(log.tags.map((tag) => tag.trim()).filter(Boolean)).forEach((tag) => {
-      tagMinutes.set(tag, (tagMinutes.get(tag) ?? 0) + minutes);
-    });
-  });
-  let topTag: string | undefined;
-  let topTagMinutes = 0;
-  tagMinutes.forEach((minutes, tag) => {
-    if (minutes > topTagMinutes) {
-      topTagMinutes = minutes;
-      topTag = tag;
-    }
-  });
-
+  const current = totalInScope(worked, inCurrent);
+  const previous = totalInScope(worked, (day) => day.startsWith(previousMonthKey));
+  const currentHours: Hours = { stated: current.stated, attributed: current.attributed };
   const base = {
     currentMonthKey,
-    currentMinutes,
-    previousMinutes,
-    workdaysLeftInMonth,
-    peakDayKey,
-    peakMinutes,
-    topTag,
-    topTagMinutes,
+    currentDays: current.days,
+    currentTasks: current.tasks,
+    currentHours,
+    previousDays: previous.days,
   };
 
-  if (currentMinutes === 0 && previousMinutes === 0) {
+  if (current.days === 0 && previous.days === 0) {
     return {
       ...base,
       verdict: {
-        headline: "Non c'è ancora abbastanza da confrontare.",
+        headline: "Non c'è ancora abbastanza da leggere.",
         sentiment: "neutral",
         isSparse: true,
         detail: [
           text(
-            "Serve qualche ora registrata prima che un confronto fra mesi voglia dire qualcosa. Annota su un task che cosa hai fatto.",
+            "Serve almeno un giorno di lavoro in questo mese o nel precedente. Annota su un task che cosa hai fatto, con la durata se la sai.",
           ),
         ],
       },
     };
   }
 
-  const monthLabel = formatMonthKey(currentMonthKey, { month: "long" });
-  const previousLabel = formatMonthKey(previousMonthKey, { month: "long" });
+  const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+  const month = formatMonthKey(currentMonthKey, { month: "long" });
+  const previousMonth = formatMonthKey(previousMonthKey, { month: "long" });
 
   const detail: Run[] = [];
-  detail.push(figure(formatMinutes(currentMinutes)));
-  detail.push(text(` in ${monthLabel}`));
+  const total = hoursClause("In tutto ", currentHours);
+  if (total.length > 0) detail.push(...total, text(". "));
 
-  if (previousMinutes > 0) {
-    const delta = Math.round(((currentMinutes - previousMinutes) / previousMinutes) * 100);
-    detail.push(text(" contro "));
-    detail.push(figure(formatMinutes(previousMinutes)));
-    detail.push(text(` di ${previousLabel}, `));
-    detail.push(figure(`${delta > 0 ? "+" : ""}${delta}%`, delta >= 0 ? "good" : "warn"));
-    // Comparing a part-month against a whole one is only fair if you say so.
-    if (workdaysLeftInMonth > 0) {
-      detail.push(text(" con ancora "));
-      detail.push(...countRuns(workdaysLeftInMonth, "giorno lavorativo", "giorni lavorativi"));
-      detail.push(text(" davanti"));
-    }
-  }
-  detail.push(text(". "));
-
-  if (peakDayKey && peakMinutes > 0) {
-    detail.push(text("Il picco è stato "));
-    detail.push(figure(formatMinutes(peakMinutes)));
-    detail.push(text(" il "));
-    detail.push(figure(String(Number(peakDayKey.slice(8, 10)))));
-    detail.push(text(". "));
+  const busiest = Array.from(worked.byDay.entries())
+    .filter(([day, ofDay]) => day.startsWith(currentMonthKey) && ofDay.size >= CROWDED_TASKS)
+    .sort(([dayA, a], [dayB, b]) => b.size - a.size || dayB.localeCompare(dayA))[0];
+  if (busiest) {
+    const [day, ofDay] = busiest;
+    detail.push(text("Il giorno più affollato è stato "), ...dayRuns("il", day, "day"));
+    detail.push(text(", con "), ...countRuns(ofDay.size, "task", "task"), text(". "));
   }
 
-  if (topTag) {
-    detail.push(text("Il grosso è andato su "));
-    detail.push(figure(`#${topTag}`));
-    detail.push(text(", "));
-    detail.push(figure(formatMinutes(topTagMinutes)));
-    detail.push(text("."));
+  const top = heaviestTags(workedByTag(worked, tagsOfDay(tasks, workLogs), inCurrent));
+  if (top.length > 0 && top.length <= LEVEL_TAGS) {
+    detail.push(text(top.length === 1 ? "Il tag con più ore è " : "I tag con più ore sono "));
+    top.forEach(([tag], index) => {
+      if (index > 0) detail.push(text(index === top.length - 1 ? " e " : ", "));
+      detail.push(figure(`#${tag}`));
+    });
+    // Level in hours, not in how they are known: one worked-out share is enough for «circa».
+    const hours = (top.find(([, each]) => each.attributed > 0) ?? top[0])[1];
+    detail.push(...hoursClause(", ", hours), text(top.length === 1 ? ". " : " ciascuno. "));
   }
 
-  let headline: string;
-  let sentiment: Sentiment;
-  const capitalizedMonth = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
-  if (previousMinutes === 0) {
-    headline = `${capitalizedMonth} è il primo mese con dei dati.`;
-    sentiment = "neutral";
-  } else if (currentMinutes >= previousMinutes) {
-    headline = `${capitalizedMonth} batte ${previousLabel}.`;
-    sentiment = "good";
-  } else {
-    headline = `${capitalizedMonth} non tiene il passo di ${previousLabel}.`;
-    sentiment = "warn";
+  // Last, or «il giorno più affollato è stato il 1» reads as a day of the month just named.
+  if (previous.days > 0) {
+    detail.push(text(`${capitalized(previousMonth)}: `));
+    detail.push(...countRuns(previous.days, "giorno di lavoro", "giorni di lavoro"));
+    detail.push(text(" su "), ...countRuns(previous.tasks, "task", "task"), text(". "));
   }
 
-  return { ...base, verdict: { headline, sentiment, detail, isSparse: false } };
+  const headline =
+    current.days > 0
+      ? `${capitalized(aOrAd(month))} ${month} hai fatto ${count(current.days, "giorno di lavoro", "giorni di lavoro")}, su ${current.tasks} task.`
+      : `${capitalized(month)} non ha ancora giorni di lavoro.`;
+
+  return { ...base, verdict: { headline, sentiment: "neutral", detail, isSparse: false } };
 };
 
 // ─── Lista task ──────────────────────────────────────────────────────────────
@@ -1179,7 +1180,7 @@ export const readCapture = (input: CaptureInput): Verdict => {
     // report exactly like any other duration, and this is the last screen where it can be refused.
     if (totals.minutes > 0) {
       detail.push(text(" Le note portano "));
-      detail.push(figure(formatMinutes(totals.minutes), "warn"));
+      detail.push(...hoursRuns({ stated: totals.minutes, attributed: 0 }, "warn"));
       detail.push(text(" di lavoro già fatto: controlla che siano ore vere."));
     }
 
@@ -1209,45 +1210,24 @@ export const readCapture = (input: CaptureInput): Verdict => {
 
 // ─── Timeline e Report ───────────────────────────────────────────────────────
 
-/** A verdict over an arbitrary slice of logs, used by the Timeline and Report filters. */
-export const readSlice = (
-  workLogs: WorkLog[],
-  scopedLogs: WorkLog[],
-  label: string,
-): Verdict => {
-  if (scopedLogs.length === 0) {
+/** A verdict over an arbitrary slice of the worked days, used by the Timeline and Report filters. */
+export const readSlice = (worked: Worked, scope: WorkedScope, label: string): Verdict => {
+  const { days, tasks, ...hours } = totalInScope(worked, scope);
+  if (days === 0) {
     return {
-      headline: "Qui non c'è niente da mostrare.",
+      headline: "Qui non risultano giorni di lavoro.",
       sentiment: "neutral",
       isSparse: true,
-      detail: [text(`Nessun log ${label}. Cambia il filtro, oppure annota che cosa hai fatto.`)],
+      detail: [
+        text(`Nessun giorno di lavoro ${label}. Cambia il filtro, oppure annota che cosa hai fatto.`),
+      ],
     };
   }
 
-  const { logDurations } = buildTaskActivity(workLogs);
-  const minutes = scopedLogs.reduce((sum, log) => sum + (logDurations.get(log.id) ?? 0), 0);
-  const days = new Set(scopedLogs.map((log) => instantDayKey(log.timestamp))).size;
-  const tasks = new Set(scopedLogs.map((log) => log.taskId)).size;
-
-  const detail: Run[] = [
-    figure(formatMinutes(minutes)),
-    text(" su "),
-    ...countRuns(tasks, "task", "task"),
-    text(", distribuiti su "),
-    ...countRuns(days, "giornata", "giornate"),
-    text("."),
-  ];
-
-  if (days > 0 && minutes > 0) {
-    detail.push(text(" Fanno "));
-    detail.push(figure(formatMinutes(Math.round(minutes / days))));
-    detail.push(text(" al giorno lavorato."));
-  }
-
   return {
-    headline: `${formatMinutes(minutes)} ${label}.`,
+    headline: `${count(days, "giorno di lavoro", "giorni di lavoro")} ${label}.`,
     sentiment: "neutral",
-    detail,
+    detail: [text("Su "), ...countRuns(tasks, "task", "task"), ...hoursClause(", per ", hours), text(".")],
     isSparse: false,
   };
 };

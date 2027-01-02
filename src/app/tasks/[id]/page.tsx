@@ -14,7 +14,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../../../components/AppShell";
 import ChangeHistory from "../../../components/ChangeHistory";
 import {
@@ -25,7 +25,9 @@ import {
   type Refusal,
 } from "../../../components/CourseFields";
 import Dialog from "../../../components/Dialog";
+import HoursLabel from "../../../components/HoursLabel";
 import Verdict, { Runs } from "../../../components/Verdict";
+import WorkdayUnreadNote from "../../../components/WorkdayUnreadNote";
 import {
   Button,
   DateInput,
@@ -43,6 +45,7 @@ import { useAsyncAction } from "../../../hooks/useAsyncAction";
 import { useNow } from "../../../hooks/useNow";
 import { useSettings } from "../../../hooks/useSettings";
 import { useTaskStore } from "../../../hooks/useTaskStore";
+import { useWorked } from "../../../hooks/useWorked";
 import { courseFormOf, emptyCourseForm, readCourseForm } from "../../../lib/courseForm";
 import {
   formatDueDate,
@@ -51,12 +54,21 @@ import {
   instantDayKey,
   todayKey,
 } from "../../../lib/dates";
-import { buildTaskActivity, isBoundToItsStep } from "../../../lib/insights";
+import { buildTaskActivity } from "../../../lib/insights";
+import {
+  isStepFixed,
+  logFormOf,
+  newLogForm,
+  readLogForm,
+  shownLogFields,
+  type LogRefusal,
+} from "../../../lib/logForm";
 import { sameFields } from "../../../lib/formState";
 import { lostSaveLabel } from "../../../lib/lostSaves";
 import { useFormDialogSave } from "../../../hooks/useFormDialogSave";
-import { readTask, waitingOf, waitingRuns } from "../../../lib/verdicts";
-import type { Step, StepStatus, Task, TaskStatus } from "../../../lib/types";
+import { countRuns, hoursRuns, readTask, waitingOf, waitingRuns, workedRuns } from "../../../lib/verdicts";
+import { formatHours } from "../../../lib/worked";
+import type { Step, StepStatus, Task, TaskStatus, WorkLog } from "../../../lib/types";
 
 type StepNode = Step & { children: StepNode[] };
 type FlatStep = { step: Step; depth: number; numbering: string };
@@ -120,11 +132,7 @@ const emptyStepForm = {
   ...emptyCourseForm,
 };
 
-const emptyLogForm = {
-  message: "",
-  stepId: "",
-  tags: "",
-};
+const emptyLogForm = newLogForm(undefined, "");
 
 const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = use(params);
@@ -187,6 +195,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   // Why a form was not sent: two dates the wrong way round, hours that are not a number.
   const [taskRefusal, setTaskRefusal] = useState<Refusal | null>(null);
   const [stepRefusal, setStepRefusal] = useState<Refusal | null>(null);
+  const [logRefusal, setLogRefusal] = useState<LogRefusal | null>(null);
   const [isTaskDeleteOpen, setIsTaskDeleteOpen] = useState(false);
 
   const saveTask = useAsyncAction();
@@ -200,6 +209,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const removeLog = useAsyncAction();
   const removeTask = useAsyncAction();
   const changeStatus = useAsyncAction();
+  const markToday = useAsyncAction();
+  // Set by a mark made here, until the sentence that replaces its button is on screen.
+  const awaitsSentence = useRef(false);
+  const dayField = useRef<HTMLDivElement>(null);
+  const durationField = useRef<HTMLDivElement>(null);
 
   const tree = useMemo(() => buildStepTree(taskSteps), [taskSteps]);
   const flatSteps = useMemo(() => flattenTree(tree), [tree]);
@@ -222,7 +236,10 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       .map((row) => ({ ...row, dimmed: !matching.has(row.numbering) }));
   }, [flatSteps, statusFilter]);
 
-  const { taskActivity, logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
+  const worked = useWorked();
+  const isWorkedToday = worked.byDay.get(todayKey(now))?.has(id) ?? false;
+  // For the minutes an entry states on its own row, and for nothing that is added up.
+  const { logDurations } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
 
   const reading = useMemo(
     () =>
@@ -230,13 +247,13 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         ? readTask({
             task,
             steps: taskSteps,
-            workLogs: taskLogs,
+            worked,
             changes: taskChanges,
             now,
             remindAfterDays: settings.remindAfterDays,
           })
         : null,
-    [task, taskSteps, taskLogs, taskChanges, now, settings.remindAfterDays],
+    [task, taskSteps, worked, taskChanges, now, settings.remindAfterDays],
   );
 
   const orderedLogs = useMemo(
@@ -244,13 +261,30 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
     [taskLogs],
   );
 
+  // Undefined while a new entry is written.
+  const editedLog = taskLogs.find((log) => log.id === logDialog?.logId);
+  const shownInLog = shownLogFields(editedLog);
+  // A new object at every attempt: the field refused takes the focus again, and with it the window.
+  useEffect(() => {
+    if (!logRefusal) return;
+    const field = logRefusal.field === "day" ? dayField : durationField;
+    field.current?.querySelector("input")?.focus();
+  }, [logRefusal]);
+
   // The entry open in the dialog keeps its step when its minutes depend on it.
-  const isLogStepFixed = taskLogs.some((log) => log.id === logDialog?.logId && isBoundToItsStep(log));
+  const isLogStepFixed = isStepFixed(editedLog, logForm);
 
   const forbiddenParents = useMemo(
     () => (stepDialog?.stepId ? descendantsOf(tree, stepDialog.stepId) : new Set<string>()),
     [stepDialog?.stepId, tree],
   );
+
+  // A parent closed by its steps was never touched itself: the days are its children's.
+  const isWorkUnderDelete =
+    pendingStepDelete !== null &&
+    [pendingStepDelete.id, ...descendantsOf(tree, pendingStepDelete.id)].some((stepId) =>
+      worked.byStep.has(stepId),
+    );
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
@@ -265,6 +299,16 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const closeLogDialog = () => {
     logSave.turned();
     setLogDialog(null);
+  };
+
+  const openLogDialog = (log?: WorkLog) => {
+    const opened = log ? logFormOf(log) : newLogForm(task?.tags, todayKey());
+    setLogForm(opened);
+    setLogFormOpened(opened);
+    setLogRefusal(null);
+    saveLog.clearError();
+    logSave.turned();
+    setLogDialog(log ? { mode: "edit", logId: log.id } : { mode: "create" });
   };
 
   const openTaskDialog = () => {
@@ -416,17 +460,20 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
   const handleLogSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!task) return;
-    const tags = logForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+    const isEditing = logDialog?.mode === "edit";
+    if (!isEditing && !logForm.message.trim()) return;
+    const read = readLogForm(logForm, logFormOpened, editedLog, new Date());
+    if (read.ok === false) {
+      saveLog.clearError();
+      setLogRefusal(read.refusal);
+      return;
+    }
+    setLogRefusal(null);
 
-    if (logDialog?.mode === "edit" && logDialog.logId) {
+    if (isEditing && logDialog.logId) {
       const logId = logDialog.logId;
       const saved = await logSave.save(
-        () =>
-          updateWorkLog(logId, {
-            message: logForm.message.trim() || null,
-            ...(isLogStepFixed ? {} : { stepId: logForm.stepId || null }),
-            tags,
-          }),
+        () => updateWorkLog(logId, read.input),
         "Non sono riuscito a salvare la voce.",
         lostSaveLabel("Voce del registro", logFormOpened.message, task.title),
       );
@@ -434,21 +481,38 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
       return;
     }
 
-    if (!logForm.message.trim()) return;
+    const { timestamp, durationMinutes } = read.input;
     const created = await logSave.save(
       () =>
         createWorkLog({
           taskId: task.id,
           stepId: logForm.stepId || undefined,
           message: logForm.message.trim(),
-          tags,
+          tags: read.input.tags,
           type: "note",
-          timestamp: new Date().toISOString(),
+          timestamp,
+          durationMinutes,
         }),
       "Non sono riuscito a registrare la voce.",
       lostSaveLabel("Nuova voce del registro", logForm.message, task.title),
     );
     if (created) closeLogDialog();
+  };
+
+  const handleMark = async () => {
+    if (!task) return;
+    awaitsSentence.current = true;
+    const marked = await markToday.run(
+      () =>
+        createWorkLog({
+          taskId: task.id,
+          type: "mark",
+          tags: [],
+          timestamp: new Date().toISOString(),
+        }),
+      "Non sono riuscito a segnarlo.",
+    );
+    if (!marked) awaitsSentence.current = false;
   };
 
   const handleTaskDelete = async () => {
@@ -530,6 +594,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           </div>
         ) : null}
 
+        <WorkdayUnreadNote show={worked.workdayUnread} />
+
         <Verdict verdict={reading.verdict} dateline={dateline} headingAs="p">
           {/*
             Read-only accounts get no actions at all here. The band in the chrome has already said
@@ -539,6 +605,28 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           <div className="flex flex-wrap items-center gap-3">
             {!isReadOnly ? (
               <>
+                {/* Once a day is enough: what the day already holds says it. */}
+                {isWorkedToday ? (
+                  <p
+                    // It takes the place of the button just pressed, and the focus with it, which
+                    // would be nowhere; a sentence under the focus is also read aloud. Not when the
+                    // person has gone on meanwhile, to a dialog opened while the mark was being sent.
+                    ref={(sentence) => {
+                      if (!sentence || !awaitsSentence.current) return;
+                      awaitsSentence.current = false;
+                      // Without scrolling: who is reading further down has not asked to come back up.
+                      if (document.activeElement === document.body) sentence.focus({ preventScroll: true });
+                    }}
+                    tabIndex={-1}
+                    className="font-prose text-base text-ink-muted"
+                  >
+                    Oggi ci hai già messo mano.
+                  </p>
+                ) : (
+                  <Button onClick={() => void handleMark()} pending={markToday.pending} pendingLabel="Segno…">
+                    Ci ho lavorato oggi
+                  </Button>
+                )}
                 <Button onClick={openTaskDialog}>Modifica</Button>
                 <Button variant="quiet" onClick={() => setIsTaskDeleteOpen(true)}>
                   Elimina
@@ -546,6 +634,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
               </>
             ) : null}
           </div>
+          {markToday.error ? (
+            <div className="mt-4">
+              <ErrorNote>{markToday.error}</ErrorNote>
+            </div>
+          ) : null}
         </Verdict>
 
         {task.description ? (
@@ -613,6 +706,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             ) : (
               <ul data-cs="rows" className="mt-1">
                 {visibleSteps.map(({ step, depth, numbering, dimmed }) => {
+                  const workedOnStep = worked.byStep.get(step.id);
                   return (
                     <li
                       key={step.id}
@@ -654,7 +748,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           width varied, so the select started at a different x on almost every row
                           and the tree read as two columns.
                         */}
-                        {step.dueDate || step.status === "blocked" ? (
+                        {step.dueDate || step.status === "blocked" || workedOnStep ? (
                           <span className="mt-0.5 flex flex-wrap gap-x-3 text-tiny text-ink-muted">
                             {step.dueDate ? (
                               <span data-numeric className="font-mono">
@@ -665,6 +759,11 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                             {step.status === "blocked" ? (
                               <span className="min-w-0 font-prose [&_[data-numeric]]:text-ink-muted">
                                 <Runs runs={waitingRuns(waitingOf(step, todayKey(now)))} />
+                              </span>
+                            ) : null}
+                            {workedOnStep ? (
+                              <span className="min-w-0 font-prose [&_[data-numeric]]:text-ink-muted">
+                                <Runs runs={workedRuns(workedOnStep)} />
                               </span>
                             ) : null}
                           </span>
@@ -749,23 +848,16 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                 className="cs-label text-ink-muted"
               >
                 Work log
-                {reading.minutesSpent > 0 ? (
+                {formatHours(reading.hours) ? (
                   <span data-numeric className="ml-3 font-mono normal-case tracking-normal text-ink">
-                    {formatMinutes(reading.minutesSpent)} in tutto
+                    <HoursLabel hours={reading.hours} /> in tutto
                   </span>
                 ) : null}
               </h2>
               {!isReadOnly ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    const opened = { ...emptyLogForm, tags: task.tags?.join(", ") ?? "" };
-                    setLogForm(opened);
-                    setLogFormOpened(opened);
-                    saveLog.clearError();
-                    logSave.turned();
-                    setLogDialog({ mode: "create" });
-                  }}
+                  onClick={() => openLogDialog()}
                   className="cs-control text-tiny text-ink underline underline-offset-4"
                 >
                   Aggiungi
@@ -775,9 +867,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
 
             {orderedLogs.length === 0 ? (
               <p className="mt-6 max-w-measure font-prose text-base text-ink-muted">
-                {isReadOnly
-                  ? "Ancora niente."
-                  : "Ancora niente. Con «Aggiungi» annoti che cosa hai fatto."}
+                {/* With hours in the heading, «ancora niente» would deny them: they come from the statuses. */}
+                {reading.days > 0 ? "Nessuna voce scritta: i giorni di lavoro vengono dagli stati, in «Storia»." : "Ancora niente."}
+                {isReadOnly ? null : " Con «Aggiungi» annoti che cosa hai fatto."}
               </p>
             ) : (
               <ol data-cs="rows" className="mt-1">
@@ -805,7 +897,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         </time>
                         {minutes ? (
                           <span data-numeric className="font-mono text-tiny font-medium text-ink">
-                            {formatMinutes(minutes)}
+                            <HoursLabel hours={{ stated: minutes, attributed: 0 }} />
                           </span>
                         ) : null}
                         {step ? (
@@ -817,18 +909,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                           <>
                           <button
                             type="button"
-                            onClick={() => {
-                              const opened = {
-                                message: log.message ?? "",
-                                stepId: log.stepId ?? "",
-                                tags: log.tags.join(", "),
-                              };
-                              setLogForm(opened);
-                              setLogFormOpened(opened);
-                              saveLog.clearError();
-                              logSave.turned();
-                              setLogDialog({ mode: "edit", logId: log.id });
-                            }}
+                            onClick={() => openLogDialog(log)}
                             className="cs-label text-ink-muted underline underline-offset-4 hover:text-ink"
                           >
                             Modifica
@@ -849,6 +930,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                         <p className="mt-1 max-w-measure [overflow-wrap:anywhere] font-prose text-base text-ink">
                           {log.message}
                         </p>
+                      ) : log.type === "mark" ? (
+                        <p className="mt-1 font-prose text-base text-ink-muted">Ci hai lavorato</p>
                       ) : null}
                       {log.tags.length > 0 ? (
                         <div className="mt-1">
@@ -1167,10 +1250,73 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                     value={logForm.message}
                     onChange={(event) => setLogForm({ ...logForm, message: event.target.value })}
                     placeholder="Chiuse le quotazioni con tre fornitori."
+                    required={logDialog?.mode === "create"}
                     autoFocus
                   />
                 )}
               </Field>
+              {shownInLog.day || shownInLog.duration ? (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {shownInLog.day ? (
+                    <div ref={dayField}>
+                    <Field
+                      label="Giorno"
+                      error={logRefusal?.field === "day" ? logRefusal.message : undefined}
+                    >
+                      {(props) => (
+                        <DateInput
+                          {...props}
+                          // The clock of this moment, not the page's, which can be a minute old. A day
+                          // already stored ahead of it stays allowed, or nothing else could be saved.
+                          max={[todayKey(), logFormOpened.day].sort().at(-1)}
+                          value={logForm.day}
+                          onChange={(event) => {
+                            setLogForm({ ...logForm, day: event.target.value });
+                            setLogRefusal(null);
+                          }}
+                        />
+                      )}
+                    </Field>
+                    </div>
+                  ) : null}
+                  {shownInLog.duration ? (
+                    <div ref={durationField}>
+                    <Field
+                      label="Durata (ore)"
+                      // The stored minutes as they are: everywhere else an hour is read to the quarter.
+                      hint={
+                        // By its own duration or by its pair, as its row counts it.
+                        logDurations.get(editedLog?.id) ? (
+                          <>
+                            Adesso:{" "}
+                            <span data-numeric className="font-mono">
+                              {formatMinutes(logDurations.get(editedLog.id))}
+                            </span>
+                            .
+                          </>
+                        ) : (
+                          "Solo se la sai."
+                        )
+                      }
+                      error={logRefusal?.field === "duration" ? logRefusal.message : undefined}
+                    >
+                      {(props) => (
+                        // Not a number field: in a browser that is not Italian it misreads «0,5».
+                        <TextInput
+                          {...props}
+                          inputMode="decimal"
+                          value={logForm.duration}
+                          onChange={(event) => {
+                            setLogForm({ ...logForm, duration: event.target.value });
+                            setLogRefusal(null);
+                          }}
+                        />
+                      )}
+                    </Field>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <Field
                 label="Step"
                 hint={
@@ -1184,7 +1330,7 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
                     {...props}
                     disabled={isLogStepFixed}
                     className="disabled:opacity-60"
-                    value={logForm.stepId}
+                    value={isLogStepFixed ? editedLog?.stepId ?? "" : logForm.stepId}
                     onChange={(event) => setLogForm({ ...logForm, stepId: event.target.value })}
                   >
                     <option value="">Nessuno</option>
@@ -1244,6 +1390,9 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
           <p className="font-prose text-prose text-ink">
             «{pendingStepDelete?.title}» sparisce insieme ai suoi substep, alle voci di work log
             registrate su di lui e alla sua storia.
+            {isWorkUnderDelete
+              ? " Le giornate in cui hai lavorato solo lì non contano più per questo task."
+              : null}
           </p>
         </Dialog>
 
@@ -1280,7 +1429,8 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
         >
           {removeLog.error ? <ErrorNote>{removeLog.error}</ErrorNote> : null}
           <p className="font-prose text-prose text-ink">
-            I minuti registrati in questa voce escono dal totale del task e dal report.
+            Questa voce esce dal registro. Se era l&apos;unica traccia di quella giornata, la giornata
+            non conta più per questo task.
           </p>
         </Dialog>
 
@@ -1318,10 +1468,18 @@ const TaskDetailPage = ({ params }: { params: Promise<{ id: string }> }) => {
             <span data-numeric className="font-mono">
               {taskLogs.length}
             </span>{" "}
-            voci di work log, per un totale di{" "}
-            <span data-numeric className="font-mono">
-              {formatMinutes(taskActivity.get(task.id)?.totalMinutes ?? 0)}
-            </span>
+            voci di work log
+            {reading.days > 0 ? (
+              <>
+                , per <Runs runs={countRuns(reading.days, "giorno di lavoro", "giorni di lavoro")} />
+                {formatHours(reading.hours) ? (
+                  <>
+                    {" "}
+                    e <Runs runs={hoursRuns(reading.hours)} />
+                  </>
+                ) : null}
+              </>
+            ) : null}
             .
           </p>
         </Dialog>

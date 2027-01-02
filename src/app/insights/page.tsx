@@ -1,10 +1,10 @@
 /**
  * Insights — where the month goes.
  *
- * The calendar and the trend figures are built from the same local-day buckets, so the two panels
- * add up to the same total. They used to disagree: the heatmap grouped by UTC day while the trends
- * grouped by local month, which shifted late-evening work onto the next day and, at a month
- * boundary, out of the month entirely.
+ * Every panel narrows the same worked days (`useWorked`), so the calendar, the breakdowns and the
+ * six months agree on the minutes behind their figures. The labels are each rounded to the quarter
+ * hour by themselves, and need not add up. What is drawn is days and tasks, never hours: with a day
+ * of fixed length every worked day would be full.
  *
  * There is no KPI row on this page. Every figure worth stating is already in the opening paragraph,
  * and repeating it in a tile would be the dashboard this design refuses.
@@ -19,22 +19,35 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
-import Verdict from "../../components/Verdict";
+import HoursLabel, { HoursOrDash } from "../../components/HoursLabel";
+import Verdict, { Runs } from "../../components/Verdict";
+import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
 import { ErrorNote } from "../../components/controls";
 import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
+import { useWorked } from "../../hooks/useWorked";
 import {
   formatDayKey,
   formatInstantTime,
-  formatMinutes,
   formatMonthKey,
   instantDayKey,
   todayKey,
 } from "../../lib/dates";
-import { buildDailyWorkLogTotals, buildTaskActivity, buildMonthlyTrends } from "../../lib/insights";
-import { readInsights } from "../../lib/verdicts";
+import { hoursRuns, readInsights } from "../../lib/verdicts";
 import { describeDue, dueDayOf, shiftDay } from "../../lib/workdays";
+import {
+  formatHours,
+  tagsOfDay,
+  totalInScope,
+  totalMinutes,
+  workedByTag,
+  workedInScope,
+  type Hours,
+} from "../../lib/worked";
 import type { Step, Task, WorkLog } from "../../lib/types";
+
+/** The total of a day on which nothing was done. */
+const NO_WORK = { stated: 0, attributed: 0, days: 0, tasks: 0 };
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 const PRIORITY_LABELS: Record<string, string> = {
@@ -69,6 +82,18 @@ const shiftMonth = (monthKey: string, delta: number) => {
   const shifted = new Date(year, month - 1 + delta, 1);
   return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}`;
 };
+
+/** Hours inside a sentence: «circa» in the face of the sentence, the figure in its own. */
+const ProseHours = ({ hours }: { hours: Hours }) => <Runs runs={hoursRuns(hours)} />;
+
+const sumHours = (all: Hours[]): Hours =>
+  all.reduce(
+    (sum, hours) => ({
+      stated: sum.stated + hours.stated,
+      attributed: sum.attributed + hours.attributed,
+    }),
+    { stated: 0, attributed: 0 },
+  );
 
 /** What the drilldown is currently filtered by, read from the query string. */
 type Focus =
@@ -109,22 +134,33 @@ const InsightsPageContent = () => {
     [router],
   );
 
-  const reading = useMemo(() => readInsights({ workLogs, now }), [workLogs, now]);
-  const { logDurations, taskActivity } = useMemo(() => buildTaskActivity(workLogs), [workLogs]);
-  const minutesByDay = useMemo(
-    () => buildDailyWorkLogTotals(workLogs, logDurations),
-    [logDurations, workLogs],
+  const worked = useWorked();
+  const tagsOf = useMemo(() => tagsOfDay(tasks, workLogs), [tasks, workLogs]);
+  const reading = useMemo(
+    () => readInsights({ worked, tasks, workLogs, now }),
+    [worked, tasks, workLogs, now],
   );
-  const trends = useMemo(() => buildMonthlyTrends(workLogs), [workLogs]);
 
   const grid = useMemo(() => buildMonthGrid(monthKey), [monthKey]);
-  const peakOfMonth = useMemo(() => {
-    let peak = 0;
-    minutesByDay.forEach((minutes, dayKey) => {
-      if (dayKey.startsWith(monthKey) && minutes > peak) peak = minutes;
+  /** The most tasks worked on one day of the month: what the calendar's bars are drawn against. */
+  const busiestOfMonth = useMemo(() => {
+    let busiest = 0;
+    worked.byDay.forEach((ofDay, dayKey) => {
+      if (dayKey.startsWith(monthKey)) busiest = Math.max(busiest, ofDay.size);
     });
-    return peak;
-  }, [minutesByDay, monthKey]);
+    return busiest;
+  }, [worked, monthKey]);
+
+  /** One total per day of the month on screen, for the cells. */
+  const dayTotals = useMemo(
+    () =>
+      new Map(
+        Array.from(worked.byDay.entries())
+          .filter(([day]) => day.startsWith(monthKey))
+          .map(([day, ofDay]) => [day, totalInScope({ byDay: new Map([[day, ofDay]]) }, () => true)]),
+      ),
+    [worked, monthKey],
+  );
 
   const activeTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
 
@@ -145,75 +181,79 @@ const InsightsPageContent = () => {
     () =>
       PRIORITY_ORDER.map((level) => {
         const bucket = activeTasks.filter((task) => (task.priority ?? "none") === level);
-        const minutes = bucket.reduce(
-          (sum, task) => sum + (taskActivity.get(task.id)?.totalMinutes ?? 0),
-          0,
-        );
-        return { level, tasks: bucket.length, minutes };
+        const hours = sumHours(bucket.flatMap((task) => worked.byTask.get(task.id) ?? []));
+        return { level, tasks: bucket.length, hours };
       }).filter((row) => row.tasks > 0),
-    [activeTasks, taskActivity],
+    [activeTasks, worked],
   );
-  const maxPriorityMinutes = Math.max(1, ...priorityLoad.map((row) => row.minutes));
+  const maxPriorityMinutes = Math.max(1, ...priorityLoad.map((row) => totalMinutes(row.hours)));
 
-  const tagLoad = useMemo(() => {
-    const minutesByTag = new Map<string, number>();
-    workLogs.forEach((log) => {
-      const minutes = logDurations.get(log.id);
-      if (!minutes) return;
-      new Set(log.tags.map((tag) => tag.trim()).filter(Boolean)).forEach((tag) => {
-        minutesByTag.set(tag, (minutesByTag.get(tag) ?? 0) + minutes);
-      });
-    });
-    return Array.from(minutesByTag.entries())
-      .map(([tag, minutes]) => ({ tag, minutes }))
-      .sort((a, b) => b.minutes - a.minutes)
-      .slice(0, 6);
-  }, [logDurations, workLogs]);
-  const maxTagMinutes = Math.max(1, ...tagLoad.map((row) => row.minutes));
-
-  const recentMonths = useMemo(() => {
-    const months: string[] = [];
-    for (let offset = 5; offset >= 0; offset -= 1) months.push(shiftMonth(today.slice(0, 7), -offset));
-    return months;
-  }, [today]);
-  const maxMonthMinutes = Math.max(
-    1,
-    ...recentMonths.map((key) => trends.get(key)?.totalMinutes ?? 0),
+  const byTag = useMemo(() => workedByTag(worked, tagsOf), [worked, tagsOf]);
+  const tagLoad = useMemo(
+    () =>
+      Array.from(byTag.entries())
+        .map(([tag, hours]) => ({ tag, hours }))
+        .sort((a, b) => totalMinutes(b.hours) - totalMinutes(a.hours) || a.tag.localeCompare(b.tag))
+        .slice(0, 6),
+    [byTag],
   );
+  const maxTagMinutes = Math.max(1, ...tagLoad.map((row) => totalMinutes(row.hours)));
+
+  const recentMonths = useMemo(
+    () =>
+      [5, 4, 3, 2, 1, 0].map((offset) => {
+        const key = shiftMonth(today.slice(0, 7), -offset);
+        return { key, total: totalInScope(worked, (day) => day.startsWith(key)) };
+      }),
+    [today, worked],
+  );
+  const maxMonthDays = Math.max(1, ...recentMonths.map((month) => month.total.days));
 
   const focusResult = useMemo(() => {
     if (!focus) return null;
 
     // The drilldown must list exactly what its bar counted, or the number and the list contradict
     // each other. "Carico per priorità" is built from ACTIVE tasks, so the priority drilldown is
-    // too; "Dove è andato il tempo" is built from every work log, done tasks included, so the tag
-    // drilldown keeps them.
+    // too; "Dove è andato il tempo" is built from every worked day, done tasks included, so the tag
+    // drilldown keeps them, and also takes a task without the tag that was worked on under it.
+    const isUnderTag = (day: string, taskId: string) => tagsOf(day, taskId).has(focus.value);
+    const workedUnderTag =
+      focus.kind === "tag" ? workedInScope(worked, isUnderTag) : new Map<string, Hours>();
     const matchedTasks: Task[] =
       focus.kind === "priority"
         ? activeTasks.filter((task) => (task.priority ?? "none") === focus.value)
-        : tasks.filter((task) => task.tags?.includes(focus.value));
+        : tasks.filter(
+            (task) =>
+              workedUnderTag.has(task.id) || task.tags?.some((tag) => tag.trim() === focus.value),
+          );
     const taskIds = new Set(matchedTasks.map((task) => task.id));
 
     const matchedSteps: Step[] = steps
       .filter((step) => taskIds.has(step.taskId))
       .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 
-    // A tag filter follows the tag on the log itself; a priority filter follows the task.
+    // A tag filter follows the day and the task, as the bar does; a priority filter the task.
     const matchedLogs: WorkLog[] = (
       focus.kind === "tag"
-        ? workLogs.filter((log) => log.tags.includes(focus.value))
+        ? workLogs.filter((log) => isUnderTag(instantDayKey(log.timestamp), log.taskId))
         : workLogs.filter((log) => taskIds.has(log.taskId))
     ).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
-    const minutes = matchedLogs.reduce((sum, log) => sum + (logDurations.get(log.id) ?? 0), 0);
+    const hours =
+      focus.kind === "tag"
+        ? byTag.get(focus.value)
+        : sumHours(matchedTasks.flatMap((task) => worked.byTask.get(task.id) ?? []));
     const label = focus.kind === "tag" ? `#${focus.value}` : PRIORITY_LABELS[focus.value];
 
-    return { matchedTasks, matchedSteps, matchedLogs, minutes, label };
-  }, [activeTasks, focus, logDurations, steps, tasks, workLogs]);
+    return { matchedTasks, matchedSteps, matchedLogs, hours, label };
+  }, [activeTasks, byTag, focus, steps, tagsOf, tasks, workLogs, worked]);
 
   const taskTitles = useMemo(() => new Map(tasks.map((task) => [task.id, task.title])), [tasks]);
 
-  const selectedMinutes = selectedDay ? minutesByDay.get(selectedDay) ?? 0 : 0;
+  const selected = useMemo(
+    () => (selectedDay ? totalInScope(worked, (day) => day === selectedDay) : null),
+    [selectedDay, worked],
+  );
   const selectedTasks: Task[] = useMemo(
     () => (selectedDay ? tasks.filter((task) => task.dueDate === selectedDay) : []),
     [selectedDay, tasks],
@@ -228,6 +268,8 @@ const InsightsPageContent = () => {
           </div>
         ) : null}
 
+        <WorkdayUnreadNote show={worked.workdayUnread} />
+
         {!isHydrated ? (
           <p className="cs-control text-tiny uppercase tracking-wider text-ink-muted">Leggo i dati…</p>
         ) : (
@@ -239,14 +281,14 @@ const InsightsPageContent = () => {
                 {/* ── Calendario ────────────────────────────────────── */}
                 {/* Headed by a month: `day`, as a day of Timeline, so no world numbers it. */}
                 <section data-cs="day" className="mt-12" aria-labelledby="titolo-calendario">
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
-                    <h2
-                      id="titolo-calendario"
-                      className="cs-label text-ink-muted"
-                    >
-                      {formatMonthKey(monthKey)}
-                    </h2>
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-4 border-b border-line pb-3">
+                    <div className="flex flex-wrap items-baseline gap-x-3">
+                      <h2 id="titolo-calendario" className="cs-label text-ink-muted">
+                        {formatMonthKey(monthKey)}
+                      </h2>
+                      <span className="cs-control text-tiny text-ink-muted">la barra conta i task</span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
                         data-cs="compact"
@@ -269,9 +311,9 @@ const InsightsPageContent = () => {
                   </div>
 
                   {/*
-                    Seven columns fit a 390px phone once the per-day minutes drop out below sm: the
-                    ink bar still carries how much, and the exact figure is one tap away in the day
-                    panel. Forcing a 32rem minimum instead pushed Saturday and Sunday off the edge
+                    Seven columns fit a 390px phone once the hours of a day drop out below sm: the
+                    ink bar still carries how crowded it was, and the figure is one tap away in the
+                    day panel. Forcing a 32rem minimum instead pushed Saturday and Sunday off the edge
                     inside a scroll container with no visible affordance — two days a week silently
                     missing is worse than a coarser cell.
                   */}
@@ -290,8 +332,8 @@ const InsightsPageContent = () => {
                       <div className="grid grid-cols-7 gap-1">
                         {grid.map((cell) => {
                           if (!cell.dayKey) return <span key={cell.key} />;
-                          const minutes = minutesByDay.get(cell.dayKey) ?? 0;
-                          const intensity = peakOfMonth > 0 ? minutes / peakOfMonth : 0;
+                          const ofDay = dayTotals.get(cell.dayKey) ?? NO_WORK;
+                          const intensity = busiestOfMonth > 0 ? ofDay.tasks / busiestOfMonth : 0;
                           const isToday = cell.dayKey === today;
                           const isSelected = cell.dayKey === selectedDay;
                           return (
@@ -303,8 +345,12 @@ const InsightsPageContent = () => {
                               aria-label={`${formatDayKey(cell.dayKey, {
                                 day: "numeric",
                                 month: "long",
-                              })}: ${minutes > 0 ? formatMinutes(minutes) : "niente registrato"}`}
-                              className={`flex h-14 flex-col items-stretch justify-between border p-1 text-left transition-colors sm:p-1.5 ${
+                              })}: ${
+                                ofDay.tasks > 0
+                                  ? [`${ofDay.tasks} task`, formatHours(ofDay)].filter(Boolean).join(", ")
+                                  : "niente"
+                              }`}
+                              className={`flex h-14 flex-col items-stretch justify-between border p-1 text-left transition-colors sm:h-20 sm:p-1.5 ${
                                 isSelected ? "border-ink" : "border-line hover:border-line-strong"
                               }`}
                             >
@@ -319,17 +365,17 @@ const InsightsPageContent = () => {
                               {/*
                                 Quantity is drawn as rule length in ink, not as a green fill. Green
                                 means "on track" everywhere else in this interface; spending it on
-                                "many minutes" would make every other green ambiguous. Leaving the
+                                "many tasks" would make every other green ambiguous. Leaving the
                                 cell unfilled also keeps the day number on a known background, so
                                 its contrast is the guaranteed one.
                               */}
-                              {minutes > 0 ? (
+                              {ofDay.tasks > 0 ? (
                                 <span className="flex flex-col gap-1">
                                   <span
                                     data-numeric
                                     className="hidden font-mono text-micro font-medium text-ink sm:block"
                                   >
-                                    {formatMinutes(minutes)}
+                                    <HoursLabel hours={ofDay} stacked />
                                   </span>
                                   <span
                                     aria-hidden="true"
@@ -355,15 +401,21 @@ const InsightsPageContent = () => {
                         })}
                       </h3>
                       <p className="mt-1 font-prose text-base text-ink-muted">
-                        {selectedMinutes > 0 ? (
+                        {selected.tasks > 0 ? (
                           <>
+                            Hai messo mano a{" "}
                             <span data-numeric className="font-mono text-ink">
-                              {formatMinutes(selectedMinutes)}
+                              {selected.tasks}
                             </span>{" "}
-                            registrati
+                            task
+                            {formatHours(selected) ? (
+                              <>
+                                , per <ProseHours hours={selected} />
+                              </>
+                            ) : null}
                           </>
                         ) : (
-                          "Niente registrato in questa giornata"
+                          "Nessun task toccato"
                         )}
                         {selectedTasks.length > 0
                           ? `. È la scadenza di ${selectedTasks.length === 1 ? "un task" : `${selectedTasks.length} task`}.`
@@ -421,13 +473,15 @@ const InsightsPageContent = () => {
                                   </span>
                                   <span data-numeric className="font-mono text-tiny text-ink-muted">
                                     {row.tasks} task ·{" "}
-                                    <span className="text-ink">{formatMinutes(row.minutes)}</span>
+                                    <span className="text-ink">
+                                      <HoursOrDash hours={row.hours} known={worked.hoursKnown} />
+                                    </span>
                                   </span>
                                 </span>
                                 <span className="mt-1 block h-1 bg-sunken">
                                   <span
                                     className="block h-1 bg-ink"
-                                    style={{ width: `${(row.minutes / maxPriorityMinutes) * 100}%` }}
+                                    style={{ width: `${(totalMinutes(row.hours) / maxPriorityMinutes) * 100}%` }}
                                   />
                                 </span>
                               </button>
@@ -467,13 +521,13 @@ const InsightsPageContent = () => {
                                     #{row.tag}
                                   </span>
                                   <span data-numeric className="shrink-0 font-mono text-tiny text-ink">
-                                    {formatMinutes(row.minutes)}
+                                    <HoursOrDash hours={row.hours} known={worked.hoursKnown} />
                                   </span>
                                 </span>
                                 <span className="mt-1 block h-1 bg-sunken">
                                   <span
                                     className="block h-1 bg-ink"
-                                    style={{ width: `${(row.minutes / maxTagMinutes) * 100}%` }}
+                                    style={{ width: `${(totalMinutes(row.hours) / maxTagMinutes) * 100}%` }}
                                   />
                                 </span>
                               </button>
@@ -522,10 +576,12 @@ const InsightsPageContent = () => {
                       <span data-numeric className="font-mono text-ink">
                         {focusResult.matchedLogs.length}
                       </span>{" "}
-                      voci di work log, per{" "}
-                      <span data-numeric className="font-mono text-ink">
-                        {formatMinutes(focusResult.minutes)}
-                      </span>
+                      voci di work log
+                      {formatHours(focusResult.hours) ? (
+                        <>
+                          , per <ProseHours hours={focusResult.hours} />
+                        </>
+                      ) : null}
                       .
                     </p>
 
@@ -599,6 +655,10 @@ const InsightsPageContent = () => {
                                     <span className="block font-prose text-base text-ink [overflow-wrap:anywhere]">
                                       {log.message}
                                     </span>
+                                  ) : log.type === "mark" ? (
+                                    <span className="block font-prose text-base text-ink-muted">
+                                      Ci hai lavorato
+                                    </span>
                                   ) : null}
                                 </li>
                               ))}
@@ -612,27 +672,41 @@ const InsightsPageContent = () => {
 
                 {/* ── Ultimi sei mesi ───────────────────────────────── */}
                 <section data-cs="section" className="mt-12" aria-labelledby="titolo-trend">
-                  <h2
-                    id="titolo-trend"
-                    className="border-b border-line pb-2 cs-label text-ink-muted"
-                  >
-                    Ultimi sei mesi
-                  </h2>
+                  <div className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2">
+                    <h2 id="titolo-trend" className="cs-label text-ink-muted">
+                      Ultimi sei mesi
+                    </h2>
+                    <span className="cs-control text-tiny text-ink-muted">giorni di lavoro</span>
+                  </div>
                   <ul className="mt-4 flex items-end gap-3">
-                    {recentMonths.map((key) => {
-                      const minutes = trends.get(key)?.totalMinutes ?? 0;
-                      const height = Math.round((minutes / maxMonthMinutes) * 100);
+                    {recentMonths.map(({ key, total }) => {
+                      const height = Math.round((total.days / maxMonthDays) * 100);
                       return (
                         <li key={key} className="flex flex-1 flex-col items-center gap-2">
-                          <span data-numeric className="font-mono text-micro text-ink-muted">
-                            {minutes > 0 ? formatMinutes(minutes) : "—"}
+                          <span
+                            data-numeric
+                            className="flex flex-col items-center font-mono text-micro text-ink-muted"
+                          >
+                            <span className={total.days > 0 ? "text-small font-medium text-ink" : ""}>
+                              {total.days > 0 ? (
+                                total.days
+                              ) : (
+                                <>
+                                  <span aria-hidden="true">—</span>
+                                  <span className="sr-only">nessuno</span>
+                                </>
+                              )}
+                            </span>
+                            <span className="hidden sm:block">
+                              <HoursLabel hours={total} />
+                            </span>
                           </span>
                           {/*
                             A month with nothing in it gets a dashed baseline, not a two-pixel bar.
                             A hairline the height of a rounding error reads as a broken chart; a
                             dashed rule reads as "nothing here", which is what it means.
                           */}
-                          {minutes > 0 ? (
+                          {total.days > 0 ? (
                             <div
                               className={`w-full ${key === today.slice(0, 7) ? "bg-ink" : "bg-line-strong"}`}
                               style={{ height: `${Math.max(4, height)}px` }}

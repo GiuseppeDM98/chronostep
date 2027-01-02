@@ -1,6 +1,6 @@
 # ChronoStep
 
-**An operational diary: tasks, nested steps, and the time you actually spent.**
+**An operational diary: tasks, nested steps, and the days you worked on them.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black)](https://nextjs.org/)
@@ -18,14 +18,14 @@ you. ChronoStep does not: **every screen opens with a conclusion** — a sentenc
 stand — and backs it with a paragraph in which the figures sit **inside** the sentence.
 
 > Oggi scadono 4 cose**.**
-> Oggi scadono `2 task` e `2 step`. Oggi hai registrato `1h 12m`, sotto la tua media di `1h 32m`.
+> Oggi scadono `2 task` e `2 step`. Questa settimana hai messo mano a `3 task` in `2 giorni` di lavoro, per circa `11h 30m`.
 
 The full stop takes the colour of the judgement: green if things are on track, amber if they want
 attention, red if you are behind. A figure that appears in the paragraph is never also drawn as a
 tile somewhere else.
 
 Verdicts are computed by rules over the data, not written by hand, and they **must be able to
-deliver bad news**: if you have logged two hours today but three things are overdue, the headline is
+deliver bad news**: if you have worked all day but three things are overdue, the headline is
 about the three overdue things. Where the data is too thin for a judgement, the page says so instead of
 inventing one.
 
@@ -36,10 +36,12 @@ inventing one.
 - **Task → nested steps → work log.** A task can stay a single line («mandare la mail a Bianchi» —
   email Bianchi) or become a project with eight steps across three levels. Both live in the same
   list without the empty one looking broken.
-- **Time attaches to the step, not just to the task.** The summary does not only say "19h on this
-  job", it says which piece of the job those hours went into.
-- **Timeline, Report, Insights.** A chronological log, a per-task summary, and a heatmap of the
-  month that agrees with the monthly totals — because they use the same buckets. Clicking a priority
+- **Time that fills itself in.** Nobody starts a timer. A day counts for a task because something was
+  done on it — a step closed, a note, one click on «Ci ho lavorato oggi» — and the hours of a working
+  day are shared among the tasks of that day. What you state is taken as it is; what the app works out
+  always says «circa».
+- **Timeline, Report, Insights.** The days worked with what was written on them, a summary per task in
+  days and hours, and a calendar of the month: three readings of the same days. Clicking a priority
   or a tag opens the detail of what sits underneath, and the filtered view can be linked to.
 - **Cattura (capture from notes).** You paste your notes exactly as they are and a proposal comes
   out: tasks with their fields, nested steps, steps to attach to a task that already exists,
@@ -97,8 +99,8 @@ npm run seed               # creates an account and some sample data
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true npm run dev
 ```
 
-The seed prints the credentials. The data is generated **relative to today**, so the heatmap always
-covers the visible month and the month-over-month comparison always has a previous month.
+The seed prints the credentials. The data is generated **relative to today**, so the calendar always
+covers the visible month and there is always a previous one beside it.
 
 ---
 
@@ -112,12 +114,13 @@ it did not move that boundary.
 
 ```bash
 npm test              # everything
-npm run test:rules    # 74 checks on the rules, in the emulator
+npm run test:rules    # 77 checks on the rules, in the emulator
 npm run test:dates    # dates (15 checks) and working days (13), each × 4 timezones
-npm run test:insights # aggregation: start/stop pairing, buckets, totals
+npm run test:insights # the minutes each log entry states: start/stop pairing
 npm run test:verdicts # the verdict engine, including that it can deliver bad news, and how a distance in days is worded
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
 npm run test:facts    # what a change of status, deadline or estimate stamps and records, and what a history adds up to
+npm run test:worked   # which days count as worked, how the hours of a day are shared and read
 npm run test:capture  # what gets rejected out of what the AI answers, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
@@ -182,7 +185,7 @@ interface WorkLog {
   stepId?: string;
   message?: string;
   tags: string[];
-  type: "start" | "stop" | "note";
+  type: "start" | "stop" | "note" | "mark"; // a mark says «ci ho lavorato» and nothing else
   timestamp: string;         // ISO 8601: an instant
   durationMinutes?: number;
 }
@@ -209,6 +212,7 @@ interface UserSettings {
   userId: string;
   world?: string;            // the theme
   remindAfterDays?: number;  // working days of waiting before something is to be chased
+  workdayMinutes?: number;   // the length of a working day, 480 when nobody set it
   updatedAt: string;
 }
 ```
@@ -231,7 +235,7 @@ chronostep/
 │   │   ├── capture/            # Cattura — notes in, a proposal out
 │   │   ├── api/ai/capture/     # the only server route: a proxy for the Claude API
 │   │   ├── timeline/ report/ insights/
-│   │   ├── settings/           # light or dark, the theme, when to chase
+│   │   ├── settings/           # light or dark, the theme, when to chase, how long a day is
 │   │   ├── layout.tsx          # fonts, theme before paint, the direction contract
 │   │   └── globals.css         # OKLCH tokens of every theme, light and dark
 │   ├── components/
@@ -243,6 +247,8 @@ chronostep/
 │   │   ├── Dialog.tsx          # dialog with a focus trap
 │   │   ├── controls.tsx        # labelled fields, buttons with state
 │   │   ├── ChangeHistory.tsx   # «Storia»: the dated records of a task
+│   │   ├── HoursLabel.tsx      # hours in a row, «circa» included
+│   │   ├── WorkdayUnreadNote.tsx # when the length of the day could not be read
 │   │   ├── CourseFields.tsx    # waiting, estimate and dates in the dialogs
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   └── CaptureReview.tsx   # the proposal, before it becomes data
@@ -250,10 +256,12 @@ chronostep/
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
 │       ├── facts.ts            # what a change means, and what it leaves in the history
+│       ├── worked.ts           # worked days, and the hours worked out from them
+│       ├── logForm.ts          # what the dialog of a log entry sends and refuses
 │       ├── courseForm.ts       # what those dialog fields send and refuse
 │       ├── dates.ts            # the two species of date
 │       ├── workdays.ts         # distances between days, Monday to Friday
-│       ├── insights.ts         # aggregation and session pairing
+│       ├── insights.ts         # what each log entry states, old sessions paired
 │       ├── aiCapture.ts        # plan shape, normalisation, outline
 │       ├── aiPrompt.ts         # JSON schema and system prompt
 │       ├── aiReply.ts          # reading Claude's answer, naming its refusals
@@ -266,7 +274,7 @@ chronostep/
 │       ├── colorMath.ts        # contrast and distance of OKLCH colours
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
-├── tests/                      # rules, dates, aggregation, verdicts, themes, facts, capture
+├── tests/                      # rules, dates, old sessions, verdicts, themes, facts, worked days, capture
 ├── scripts/                    # emulator seed, screenshots
 ├── firestore.rules
 ├── PRODUCT.md                  # product truth

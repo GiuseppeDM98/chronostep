@@ -125,7 +125,7 @@ service cloud.firestore {
     }
 
     function validNewWorkLog(data) {
-      return data.type in ['start', 'stop', 'note'] &&
+      return data.type in ['start', 'stop', 'note', 'mark'] &&
         data.taskId is string &&
         data.timestamp is string &&
         isText(data.get('message', null), 20000) &&
@@ -161,7 +161,9 @@ service cloud.firestore {
       return data.userId == request.auth.uid &&
         (data.get('world', null) == null || (data.world is string && data.world.size() <= 40)) &&
         (data.get('remindAfterDays', null) == null ||
-          (data.remindAfterDays is int && data.remindAfterDays >= 1 && data.remindAfterDays <= 30));
+          (data.remindAfterDays is int && data.remindAfterDays >= 1 && data.remindAfterDays <= 30)) &&
+        (data.get('workdayMinutes', null) == null ||
+          (data.workdayMinutes is int && data.workdayMinutes >= 60 && data.workdayMinutes <= 960));
     }
 
     match /tasks/{taskId} {

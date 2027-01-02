@@ -33,6 +33,7 @@ import { useNow } from "../../hooks/useNow";
 import { useTaskStore } from "../../hooks/useTaskStore";
 import {
   blankTitleCount,
+  futureLogCount,
   buildCaptureContext,
   normalizeCapturePlan,
   planIsEmpty,
@@ -42,6 +43,8 @@ import {
   type CaptureStepDraft,
   type CaptureTaskDraft,
   type CaptureWriteResult,
+  impossibleDurationCount,
+  unreadableDateCount,
 } from "../../lib/aiCapture";
 import { createPending } from "../../lib/aiAccess";
 import {
@@ -514,6 +517,9 @@ const CapturePage = () => {
   };
 
   const blankTitles = selected ? blankTitleCount(selected) : 0;
+  const unreadableDates = selected ? unreadableDateCount(selected) : 0;
+  const impossibleDurations = selected ? impossibleDurationCount(selected) : 0;
+  const futureLogs = selected ? futureLogCount(selected, todayKey(now)) : 0;
 
   const handleWrite = async () => {
     // Not while the notes are being read again: the proposal on screen is about to be replaced,
@@ -767,6 +773,8 @@ const CapturePage = () => {
               plan={plan}
               excluded={excluded}
               disabled={write.pending}
+              today={todayKey(now)}
+              written={selected}
               tasksById={tasksById}
               stepsById={stepsById}
               onToggle={toggle}
@@ -797,13 +805,37 @@ const CapturePage = () => {
               </p>
             ) : null}
 
+            {futureLogs > 0 ? (
+              <p role="status" className="mt-8 max-w-measure font-prose text-base text-bad">
+                {futureLogs === 1
+                  ? "Una nota porta una data che non è ancora arrivata. Correggila, oppure togli la spunta alla nota."
+                  : `${futureLogs} note portano una data che non è ancora arrivata. Correggile, oppure togli la spunta alle note.`}
+              </p>
+            ) : null}
+
+            {unreadableDates > 0 ? (
+              <p role="status" className="mt-8 max-w-measure font-prose text-base text-bad">
+                {unreadableDates === 1
+                  ? "Una data ha un anno che non torna, come 26 al posto di 2026. Correggila, oppure togli la spunta alla sua riga."
+                  : `${unreadableDates} date hanno un anno che non torna, come 26 al posto di 2026. Correggile, oppure togli la spunta alle loro righe.`}
+              </p>
+            ) : null}
+
+            {impossibleDurations > 0 ? (
+              <p role="status" className="mt-8 max-w-measure font-prose text-base text-bad">
+                {impossibleDurations === 1
+                  ? "Una nota ha una durata che non si può scrivere: va da 1 minuto a 720, cioè 12 ore. Correggila, oppure togli la spunta alla nota."
+                  : `${impossibleDurations} note hanno una durata che non si può scrivere: va da 1 minuto a 720, cioè 12 ore. Correggile, oppure togli la spunta alle note.`}
+              </p>
+            ) : null}
+
             <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-line pt-6">
               <Button
                 variant="primary"
                 onClick={() => void handleWrite()}
                 pending={write.pending}
                 pendingLabel="Scrivo…"
-                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0}
+                disabled={read.pending || planIsEmpty(selected) || blankTitles > 0 || futureLogs > 0 || unreadableDates > 0 || impossibleDurations > 0}
               >
                 Scrivi in archivio
               </Button>
