@@ -277,18 +277,20 @@ Its `today` is the day it was opened on.
   `catch` as a refusal. On success the button reads «Copiato» for two seconds and an
   `aria-live="polite"` line beside it says «Copiato.». In the `catch` the textarea is focused and
   selected and the line reads «Non posso copiare da qui: il testo è selezionato, copialo con ⌘C.»
-  — «Ctrl C» in place of «⌘C» where the Cattura button says «Ctrl K» (the same `navigator.platform`
-  test).
+  — «Ctrl C» in place of «⌘C» where the Cattura button says «Ctrl K» (`isApple` of
+  `src/components/AppShell.tsx`).
 
 Opened by a quiet button «Punto della situazione»:
 
 | Page | Where | What it passes |
 |---|---|---|
-| Oggi | The verdict's actions: [Scrivi che cosa è successo, Chiudi la giornata, Punto della situazione]; not rendered while there are no tasks. In Parsec the three stay clear of the orbits from 1100px (their leftmost stroke is about 700px from the content's left edge there): measured as spec 10 measures the first | nothing |
+| Oggi | The verdict's actions: [Scrivi che cosa è successo, Chiudi la giornata, Punto della situazione]; not rendered while there are no tasks. In Parsec the three stay clear of the orbits from 1100px (their leftmost stroke is about 700px from the content's left edge there): measured on their boxes, as the first was | nothing |
 | A task | The verdict's actions: [Ci ho lavorato oggi, Modifica, Punto della situazione, Elimina] | that id, the task's title |
 | A project | The verdict's actions: [Aggiungi un task, Modifica, Punto della situazione, Elimina] | the ids of `tasksOfProject`, the project's title |
 
-The read-only account has it on all three: it reads and writes nothing.
+The read-only account has it on all three: it reads and writes nothing. Where it is the first of the actions
+(that account, and Oggi without the two before it) it is pulled back by its own padding, as `OpenCaptureButton` is:
+`data-part="lead"` and `-ml-4`.
 
 ### 4.3 The day: data
 
@@ -364,8 +366,8 @@ never closed reads as absent), and `toDayCloseModel` turns every stored `null` i
 `src/app/close/page.tsx`. It is not in the navigation. The page keeps the day it was opened on
 (`const [day] = useState(() => todayKey(new Date()))`) and uses it for everything it reads and
 writes. `closing` is `lastClose` when `lastClose.day === day`; the day is closed when
-`closing?.closedAt` is present; `canEdit` is `!isReadOnly` and not closed. `loadError` with
-«Riprova» and «Leggo i dati…» are shown as on every page; «Leggo i dati…» stays until the settings
+`closing?.closedAt` is present; `canEdit` is `!isReadOnly` and not closed. `isArchiveUnread` (the page is
+`ArchiveUnread` alone), `loadError` with «Riprova» and «Leggo i dati…» are shown as on every page; «Leggo i dati…» stays until the settings
 have been read or have failed (`useSettings()`), because without the length of the day no hour is
 known, and a failed read shows the note `useWorked()` asks every page for (`WorkdayUnreadNote`). Section
 headings are `cs-label`; the sections, lists, fields and notes carry their `data-cs` hook.

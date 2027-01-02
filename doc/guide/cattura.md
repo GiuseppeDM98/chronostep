@@ -4,9 +4,41 @@ Notes go in, a proposal comes out, and the person confirms it. Since 2027-01-02 
 **change what exists** and carries **estimates**. The plan and its reading are
 `src/lib/aiCapture.ts`; the schema, the prompt and the archive the model sees, `src/lib/aiPrompt.ts`;
 the one round of questions, `src/lib/aiInterview.ts`; the write, `applyCapturePlan` in
-`src/hooks/useTaskStore.tsx`; the review, `src/components/CaptureReview.tsx`, with `CaptureChanges.tsx`
-and `CaptureRow.tsx`. Held by `test:capture`, the sentences by `test:verdicts`. What a change stamps
+`src/hooks/useTaskStore.tsx`; the flow from the typed text to the end of the write, `src/hooks/useCapture.ts`;
+the two screens that draw it, `src/app/capture/page.tsx` and `src/components/CaptureBox.tsx`; the review,
+`src/components/CaptureReview.tsx`, with `CaptureChanges.tsx` and `CaptureRow.tsx`. Held by `test:capture`,
+the search by `test:search`, the sentences by `test:verdicts`. What a change stamps
 and records is in [fatti.md](./fatti.md), what makes a day worked in [tempo.md](./tempo.md).
+
+## One flow, two screens
+
+`useCapture` holds everything between «the person typed» and «the write ended»; the page and the box only
+draw it, and say the same things with the same words (`CaptureParts.tsx`: `canWrite`, `WhatHolds`, `GivenAnswers`,
+`Unwritten`, `UnreadArchive`, `HELD_BY_ARCHIVE`, `HELD_NOTES`, `SLOW_WRITE`). The page is for a pasted text; the box (⌘K, Ctrl+K elsewhere, or «Cattura» in the
+header) for a line typed from whatever screen is open.
+
+- **A write in progress lives above both** (`captureWrites`, `src/lib/capturePending.ts`). Whichever screen started it, the
+  other finds it when it mounts, reads and writes nothing meanwhile, and shows the outcome. **Two flows that can read or write are never
+  mounted together**: a flow looks for a write once, when it mounts or the account changes, and the registry holds one per account.
+  That is why on the page the key and the button put the caret in the notes field and open no box; it opens there only
+  for an account that cannot use the AI, where neither flow can do either.
+- **In the box Enter sends**, because there the unit is a line; on the page it breaks the line, because there it is a pasted text. The box's field is emptied only when everything
+  was written: after a partial failure the line stays, to see what is missing. On the page the key does nothing while the notes are held, by questions, a read or a write, or while the
+  access is being checked. No single word acts without a confirmation, and none is planned to.
+- **While a line is read again with a proposal on screen** the box holds both its buttons and says «Leggo…» beside them; on the page «Scarta la proposta» stays live.
+- **The box forgets everything when it closes**, a proposal included, and a line without asking. The page keeps its notes across a sign-out of
+  the same account; the box, which lives inside `AppShell`, does not. Closing while it reads cancels the request: the call was made and counts.
+- **The search reads titles only**, of tasks and steps, in the browser (`searchJobs`): every word typed, ignoring case and accents, open things
+  first. A title is what a person remembers of a job. It is what the box still does for an account without the AI. «Nessun task con queste parole.» is said only there:
+  elsewhere a line that finds nothing is a sentence to send.
+- **The open task.** From a task's page the request carries `focusTaskId`, and the message opens with «TASK APERTO SULLO SCHERMO». It always is one of the
+  sixty tasks listed: beyond the cut it takes the last place. Rule 4 says what it means: only «questo», «questa cosa» or a verb with no object; a name wins over it, and something new is a new task.
+- **What is new cannot be answered by accident.** The focus goes to «Scrivi in archivio», so Enter confirms; for half a second after questions, a proposal or the outcome of a write confirmed there arrive
+  neither a key nor a click answers them, the repeats of a held key never do, and every letter starts the half second again: whoever is still typing the sentence when the reply lands would
+  have confirmed it with the next space (found by a reader, reproduced in the browser, 2027-01-02). The same guard is on «Chiudi», which stands where «Scrivi in archivio» stood. An empty proposal gives the
+  focus to «Torna alla frase»; one held by something to correct, to the review itself, where Enter does nothing.
+- **Escape from a button that writes** leaves the focus on it, and the next Enter would have written what the band was asking whether to discard: `Dialog` holds
+  Enter and Space on what carries `data-sends` while it asks, and «Continua a modificare» goes back there, or to the review (`data-returns`) when the focus was on it, not to the field, where Enter reads again; the half second starts again too.
 
 ## The plan
 
@@ -91,7 +123,7 @@ Numbers matter: the specs of `doc/spec/compagno/` extend them, and the asking ru
 |---|---|
 | 1-2 | Only what the notes say, at their own grain |
 | 3 | Dates: the next or the last such day, an expected end is a date, the start is not a deadline, the date of one piece goes on its step |
-| 4 | What exists is changed or extended, never duplicated; unsure which, ask (first round) or leave it out (second) |
+| 4 | What exists is changed or extended, never duplicated; unsure which, ask (first round) or leave it out (second). What «questo» means when a task is open on the screen |
 | 5-6 | Log entries: work done, a duration only when stated, always on a task |
 | 7-8 | Tags in use; the status of something new |
 | 9 | The voice, and the word «task», never «lavoro» |
@@ -144,12 +176,16 @@ Invented, on the seed. Expected, and seen on 2027-01-02 unless marked.
 | Sistemare quella cosa del magazzino | A question |
 | «…al laboratorio sabato», said on a Saturday | A question: today or the next |
 | About 7900 characters | Questions, then a readable proposal |
+| «questo è finito», from the page of «Mandare la mail a Bianchi» | That task «Fatto», nothing else |
+| «questo è finito», from Oggi | A question on which task; never a change |
+| «chiamare il dentista domani», from the page of «Preventivo Rossi Imballaggi» | One new task, nothing added to the open one |
 
 **Seconds measured** (41 calls, 2027-01-02): 1,8 to 8,1 for short notes; for 7900 characters 10,8 to ask and 28,7
 to propose three tasks with thirty-six steps, against the route's 50. The first twenty-nine calls were
 made before the last words of rule 9, the first twenty-one also before the first additions to 13 and 14, all
 thirty before the last ones of 13 and 14: those repeated after a change are the ones about what it touched. The last eleven, allowed by the owner beyond the thirty of a session, were made on the rules as they
 are: the sendings, a step finished on a day of its own, «finita, manca solo».
+The last three rows are of the box: three calls on the words of rule 4 as they are, 2,2, 2,7 and 2,2 seconds.
 It was not seen whether «finished but for a piece» ever becomes a question, or adds the missing piece as a step.
 
 ## The questions, and what a failed check is
@@ -181,6 +217,13 @@ It was not seen whether «finished but for a piece» ever becomes a question, or
   undo the other entry's, and a reason or a day goes to whatever the merged row records. Both show on the row.
 - **An estimate equal to the stored one is no change**, also when the stored one is the AI's and the notes
   now state it: it stays the AI's.
+- **Nothing is sent while the archive could not be read**, on the page and in the box alike (owner, 2027-01-02: until then the page sent the notes under a
+  warning). It holds also when only a re-read failed and the tasks of the one before are still on screen: «Riprova» is what lets go.
+- **An empty proposal in the box asks before closing**, with the words of a form that holds edits, though there is nothing to lose.
+- **On a small window the box is tight**: below 640px wide and 30rem tall its whole panel scrolls, so the buttons are not always in view. On a low, wide window (844×390 was measured) the
+  reply keeps about 120px or more between title and buttons, less while the band asks.
+- **Only Chromium was tried.** In Firefox a button answers Space when it comes up: the guards cancel that too, unseen there. In Safari an Enter that ends a composed
+  word is told by its code alone. Whether Enter on a phone's keyboard sends while a word is still underlined needs a real phone; «Leggi» is there anyway.
 - **«Da sapere» holds six sentences, the app's first**: beyond that the one on the estimates is the first to go.
 - **With settings that could not be read, the hours of the closed tasks are sent worked out on eight-hour
   days**, and nothing says so. While they are still being read «Leggi le note» waits, and says so.

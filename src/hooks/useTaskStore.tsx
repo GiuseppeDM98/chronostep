@@ -757,6 +757,12 @@ export type TaskStore = TaskStoreState & {
   isReadOnly: boolean;
   /** Set when the snapshot could not be read. The UI must say so rather than render an empty account. */
   loadError: string | null;
+  /**
+   * The reading has ended and no archive of this account was ever read: what is handed out is empty
+   * because nothing is known, not because there is nothing. A page that describes the archive shows
+   * `ArchiveUnread` then. False when only a re-read failed: the archive of the one before stands.
+   */
+  isArchiveUnread: boolean;
   createTask: (input: CreateTaskInput) => Promise<void>;
   updateTask: (id: string, input: UpdateTaskInput) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -1385,9 +1391,12 @@ const useTaskStoreState = (): TaskStore => {
   // that is an empty archive still loading, and after a read that failed an empty one with its
   // error. See the three states at the top.
   const uid = user?.uid ?? null;
+  const hasArchive = belongsTo(stateUid, uid);
+  const hasSettled = uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid);
   return {
-    ...(belongsTo(stateUid, uid) ? state : defaultState),
-    isHydrated: uid === null ? isHydrated : isHydrated && belongsTo(hydratedUid, uid),
+    ...(hasArchive ? state : defaultState),
+    isHydrated: hasSettled,
+    isArchiveUnread: uid !== null && hasSettled && !hasArchive,
     isReadOnly,
     loadError: belongsTo(loadErrorUid, uid) ? loadError : null,
     createTask,

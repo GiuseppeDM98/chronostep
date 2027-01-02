@@ -1,18 +1,28 @@
 /**
- * The application chrome: the auth wall, the navigation, the band of the read-only account and the
- * notes of saves that failed. What it holds is true of the whole application, not of the page that
+ * The application chrome: the auth wall, the navigation, the Cattura box and its key, the band of
+ * the read-only account and the notes of saves that failed. What it holds is true of the whole application, not of the page that
  * happens to be open.
  */
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { DEMO_EMAIL, READ_ONLY_MESSAGE } from "../lib/demoAccount";
 import { lostSaves, lostSavesOf } from "../lib/lostSaves";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { useAuth } from "../hooks/useAuth";
 import { useTaskStore } from "../hooks/useTaskStore";
+import CaptureBox from "./CaptureBox";
 import { Button, ErrorNote, Field, TextInput } from "./controls";
 import ThemeToggle from "./ThemeToggle";
 import WorldOrnament from "./WorldOrnament";
@@ -189,11 +199,77 @@ const ReadOnlyBand = () => {
   );
 };
 
+// ─── Cattura ─────────────────────────────────────────────────────────────────
+
+const CaptureBoxContext = createContext<{ open: () => void }>({ open: () => {} });
+
+/**
+ * Opens the Cattura box. Only below the shell: a page renders `AppShell` and so stands above the
+ * provider, where this opens nothing. `OpenCaptureButton` is how a page offers it.
+ */
+export const useCaptureBox = () => useContext(CaptureBoxContext);
+
+/**
+ * A quiet way into the box, for a page to put first among its own actions. A quiet button has no
+ * edge, so its padding would read as an indent under the paragraph: it is pulled back by as much.
+ */
+export const OpenCaptureButton = ({ children }: { children: ReactNode }) => {
+  const { open } = useCaptureBox();
+  return (
+    <Button variant="quiet" onClick={open} data-part="lead" className="-ml-4">
+      {children}
+    </Button>
+  );
+};
+
+/** ⌘ on Apple's systems, where Ctrl+K in a field deletes to the end of the line; Ctrl elsewhere. */
+export const isApple = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
+
 // ─── Shell ───────────────────────────────────────────────────────────────────
 
-const AppShell = ({ children }: { children: ReactNode }) => {
+type AppShellProps = {
+  children: ReactNode;
+  /** The task on screen: a line typed in the box may call it «questo». */
+  focusTaskId?: string;
+  /** What the key and the buttons do instead of opening the box, on the page that already is Cattura. */
+  onCapture?: () => void;
+};
+
+const AppShell = ({ children, focusTaskId, onCapture }: AppShellProps) => {
   const { user, loading, signOutUser } = useAuth();
   const pathname = usePathname();
+
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const openCapture = () => (onCapture ? onCapture() : setCaptureOpen(true));
+  const openCaptureNow = useRef(openCapture);
+  openCaptureNow.current = openCapture;
+  const captureBox = useMemo(() => ({ open: () => openCaptureNow.current() }), []);
+
+  // Nobody signed in, or another page: the box goes, or it would open by itself at the next sign-in.
+  // Only on a change: an effect that closed at every run also closed a box opened as the page
+  // appeared. This and the key are settled before the screen is drawn, for the same instant.
+  const isSignedIn = user !== null && user !== undefined;
+  const place = `${isSignedIn} ${pathname}`;
+  const lastPlace = useRef(place);
+  useLayoutEffect(() => {
+    if (lastPlace.current === place) return;
+    lastPlace.current = place;
+    setCaptureOpen(false);
+  }, [place]);
+
+  useLayoutEffect(() => {
+    if (!isSignedIn) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const { metaKey, ctrlKey, altKey, shiftKey } = event;
+      const hasModifier = isApple() ? metaKey && !ctrlKey : ctrlKey && !metaKey;
+      if (event.key?.toLowerCase() !== "k" || !hasModifier || altKey || shiftKey) return;
+      // Always, or the browser takes it for its address bar when a dialog is open.
+      event.preventDefault();
+      if (!document.querySelector('[role="dialog"]')) openCaptureNow.current();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isSignedIn]);
 
   const isActive = useMemo(
     () => (href: string) =>
@@ -214,9 +290,12 @@ const AppShell = ({ children }: { children: ReactNode }) => {
   if (!user) return <AuthWall />;
 
   return (
+    <CaptureBoxContext.Provider value={captureBox}>
     <div className="flex min-h-screen flex-col">
       <header data-cs="header" className="border-b border-line bg-panel">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-6 pt-3 sm:gap-4">
+        {/* Below 640px the five do not fit on one line: it breaks once, after «Cattura», because
+            what follows asks for the whole width. */}
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-6 pt-3 sm:flex-nowrap sm:gap-4">
           <Link
             href="/"
             data-cs="wordmark"
@@ -224,7 +303,18 @@ const AppShell = ({ children }: { children: ReactNode }) => {
           >
             ChronoStep
           </Link>
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-4">
+          <Button
+            compact
+            onClick={openCapture}
+            aria-keyshortcuts={isApple() ? "Meta+K" : "Control+K"}
+            className="ml-auto shrink-0 sm:ml-0"
+          >
+            Cattura
+            <span aria-hidden="true" className="hidden cs-control text-tiny text-ink-muted sm:inline">
+              {isApple() ? "⌘K" : "Ctrl K"}
+            </span>
+          </Button>
+          <div className="flex min-w-0 grow basis-full items-center justify-end gap-2 sm:basis-0 sm:gap-4">
             <ThemeToggle />
             <Link
               href="/settings"
@@ -299,7 +389,15 @@ const AppShell = ({ children }: { children: ReactNode }) => {
       <LostSaveNotes uid={user.uid} />
 
       <div className="flex-1">{children}</div>
+
+      {/* Mounted only while it is open: closing is what forgets the line, and a closed box must not
+          count an outcome as seen. Never inside the header, where a world re-maps the colours, and
+          last, because a world looks for the read-only band right after the header. */}
+      {captureOpen ? (
+        <CaptureBox onClose={() => setCaptureOpen(false)} focusTaskId={focusTaskId} />
+      ) : null}
     </div>
+    </CaptureBoxContext.Provider>
   );
 };
 

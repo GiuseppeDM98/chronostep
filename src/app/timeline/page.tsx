@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import ArchiveUnread from "../../components/ArchiveUnread";
 import HoursLabel, { HoursOrDash } from "../../components/HoursLabel";
 import Verdict from "../../components/Verdict";
 import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
@@ -55,7 +56,7 @@ const MONTHS = [
 ];
 
 const TimelinePage = () => {
-  const { workLogs, tasks, steps, isHydrated, loadError, refresh } = useTaskStore();
+  const { workLogs, tasks, steps, isHydrated, isArchiveUnread, loadError, refresh } = useTaskStore();
   const [year, setYear] = useState("tutti");
   const [month, setMonth] = useState("tutti");
   const [tag, setTag] = useState("tutti");
@@ -142,13 +143,23 @@ const TimelinePage = () => {
   const filterClasses =
     "max-w-full border border-line bg-panel px-2 py-1.5 font-mono text-tiny text-ink";
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-4xl px-6 py-10">
+          <ArchiveUnread />
+        </main>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-4xl px-6 py-10">
-        {loadError ? (
+        {isHydrated && loadError ? (
           <div className="mb-8">
             <ErrorNote onRetry={() => void refresh()}>
-              Non sono riuscito a leggere il registro.
+              Non sono riuscito a rileggere i dati: quello che vedi potrebbe essere vecchio.
             </ErrorNote>
           </div>
         ) : null}

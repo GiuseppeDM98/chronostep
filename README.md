@@ -49,8 +49,9 @@ inventing one.
   shown as before → after. It also estimates the hours, and says when the figure is its own. When the notes leave open something that would change the proposal — a date
   that could be two days, a job named without saying what it is — it asks first: a few questions,
   once, each with ready answers and a free one, all of them skippable. The proposal is corrected
-  row by row and does not touch the archive until you confirm it. It needs a Claude API key; without one the screen says so and the rest of the app is
-  unchanged.
+  row by row and does not touch the archive until you confirm it. **A box opens it over any screen** (⌘K, or Ctrl+K): type a line and
+  press Enter; the same field finds a task or a step by its title and opens it, without the AI. It needs a Claude API key; without one Cattura says so, its box still
+  finds and opens a task, and the rest of the app is unchanged.
 - **Light and dark**, with a three-state toggle (light, dark, follow the system), and a **theme** to
   choose in the settings, kept on the account.
 
@@ -122,6 +123,7 @@ npm run test:verdicts # the verdict engine, including that it can deliver bad ne
 npm run test:themes   # every theme, light and dark: tokens, contrast, what a costume may set, the choice before the first paint
 npm run test:facts    # what a change of status, deadline or estimate stamps and records, and what a history adds up to
 npm run test:worked   # which days count as worked, how the hours of a day are shared and read
+npm run test:search   # finding a task or a step by its title, in the Cattura box
 npm run test:capture  # what gets rejected out of what the AI answers, what a change starts from and closes, how the outline resolves, which API errors get which sentence, the questions before a proposal
 ```
 
@@ -240,7 +242,7 @@ chronostep/
 │   │   ├── layout.tsx          # fonts, theme before paint, the direction contract
 │   │   └── globals.css         # OKLCH tokens of every theme, light and dark
 │   ├── components/
-│   │   ├── AppShell.tsx        # navigation, sign-in wall, read-only band
+│   │   ├── AppShell.tsx        # navigation, sign-in wall, read-only band, the Cattura box and its key
 │   │   ├── Verdict.tsx         # the verdict block
 │   │   ├── AccountBoundary.tsx # a new screen for each account that signs in
 │   │   ├── WorldPicker.tsx     # the choice of a theme
@@ -249,13 +251,16 @@ chronostep/
 │   │   ├── controls.tsx        # labelled fields, buttons with state
 │   │   ├── ChangeHistory.tsx   # «Storia»: the dated records of a task
 │   │   ├── HoursLabel.tsx      # hours in a row, «circa» included
+│   │   ├── ArchiveUnread.tsx   # in place of a verdict when nothing could be read
 │   │   ├── WorkdayUnreadNote.tsx # when the length of the day could not be read
 │   │   ├── CourseFields.tsx    # waiting, estimate and dates in the dialogs
+│   │   ├── CaptureBox.tsx      # Cattura over any screen, with the search
+│   │   ├── CaptureParts.tsx    # what the page and the box of Cattura say alike
 │   │   ├── CaptureQuestions.tsx # the questions Cattura may ask first
 │   │   ├── CaptureReview.tsx   # the proposal, before it becomes data
 │   │   ├── CaptureChanges.tsx  # its first section: what changes of what exists
 │   │   └── CaptureRow.tsx      # the pieces its rows are made of
-│   ├── hooks/                  # auth, store, theme, settings, clock, AI access
+│   ├── hooks/                  # auth, store, theme, settings, clock, AI access, the flow of Cattura
 │   └── lib/
 │       ├── verdicts.ts         # the verdict engine
 │       ├── facts.ts            # what a change means, and what it leaves in the history
@@ -271,6 +276,8 @@ chronostep/
 │       ├── aiReply.ts          # reading Claude's answer, naming its refusals
 │       ├── aiInterview.ts      # questions before a proposal, and their answers
 │       ├── aiAccess.ts         # "no" versus "could not ask"
+│       ├── capturePending.ts   # the capture write in progress, above every screen
+│       ├── search.ts           # finding a task or a step by its title
 │       ├── readLedger.ts       # which read of the archive wins
 │       ├── formState.ts        # whether a form still holds what its dialog opened with
 │       ├── lostSaves.ts        # saves that failed after their dialog was gone
@@ -278,7 +285,7 @@ chronostep/
 │       ├── colorMath.ts        # contrast and distance of OKLCH colours
 │       ├── demoAccount.ts     # the read-only demo account
 │       └── types.ts
-├── tests/                      # rules, dates, old sessions, verdicts, themes, facts, worked days, capture
+├── tests/                      # rules, dates, old sessions, verdicts, themes, facts, worked days, search, capture
 ├── scripts/                    # emulator seed, screenshots
 ├── firestore.rules
 ├── PRODUCT.md                  # product truth

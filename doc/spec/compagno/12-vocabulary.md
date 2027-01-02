@@ -447,8 +447,9 @@ dropped by `reset`, by «Scarta la proposta» and when a new reading starts; a w
   - For the demo account (`!canSave`) the rows are text, with no field and no button, under
     `READ_ONLY_MESSAGE` («Questo è l'account di prova: si può guardare tutto, ma non si può
     cambiare niente.»). An account that cannot use Cattura has the section in full.
-- **`src/components/TermOffers.tsx`** (new; box and page), props `{ offers: TermOffer[] }`, after
-  the proposal's buttons, under the verdict when there is no proposal on screen. Not rendered
+- **`src/components/TermOffers.tsx`** (new; box and page), props `{ offers: TermOffer[] }`: on the
+  page after the proposal's buttons; in the box, whose buttons are in the dialog's footer, last in the body, under
+  the review. Under the verdict when there is no proposal on screen. Not rendered
   with no offers or when `!canSave`. Label «Parole nuove» in `cs-label`; for each offer a ruled
   row in `font-prose`: «Non conosco «*term*». Che cos'è?», a `TextInput` (`maxLength` 200)
   pre-filled with the guess, «Aggiungi al vocabolario» (secondary; `addToList("vocabulary",
@@ -520,6 +521,9 @@ not touch `useTaskStore`.
 | alice saves a vocabulary of 3 ✓, of 61 ✗, a non-list ✗; 201 muted terms ✗ | Drop the two clauses from `validSettings` |
 | bob cannot read or write alice's | `allow read, create, update: if signedIn()` |
 | the demo account cannot write its own | Replace `mayWrite()` with `signedIn()` |
+
+Two checks of `tests/capture.test.mts` read the source and change with this spec: the literal call of
+`buildCapturePayload` in `src/hooks/useCapture.ts`, and the sentence under the field of the box.
 
 ## 7. Verification
 

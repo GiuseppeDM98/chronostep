@@ -221,11 +221,12 @@ job is never written, and one with a job is already a proposal.
   label «*title* resta fuori: nessuno dei suoi task è incluso»; a change row out because its project
   is, «*title* resta fuori insieme al progetto».
 - A new job's row, when the archive or the plan has a project, and a change's row that files a job
-  show a `Select` «Progetto»: «Nessuno», the projects of the archive, and the proposed ones marked
+  show a `Select` «Progetto» (on a new job's row the fifth cell of the grid, after the tags, `sm:col-span-2`:
+  a second row on the page, a third in the box, whose grid has two columns, `narrow`): «Nessuno», the projects of the archive, and the proposed ones marked
   « · nuovo»; on a change row it follows «progetto: nessuno →».
 - **What leaves the browser** (C9): the sentence under the notes field gains «titolo, scadenza e
   identificativo dei tuoi progetti» after what it says of the steps; the line of the box reads «La
-  frase e l'elenco dei tuoi task e progetti vanno alla Claude API.»
+  frase, le tue sigle e l'elenco dei tuoi task e progetti vanno alla Claude API.»
 - **An empty project's page** (`readProject`, rule 1): its detail becomes «Metti un task in questo
   progetto dal suo modulo, creane uno da qui, o dillo a Cattura.»
 
@@ -387,6 +388,9 @@ only beside created tasks.
 
 `test:rules`: unchanged. The rules of spec 14 already hold a project and its job written by a
 proposal, and `via: "capture"` on a project's record.
+
+Two checks of `tests/capture.test.mts` read the source and change with this spec: the literal call of
+`buildCapturePayload` in `src/hooks/useCapture.ts`, and the sentence under the field of the box.
 
 ## 7. Verification
 

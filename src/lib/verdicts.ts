@@ -1041,7 +1041,7 @@ export type CaptureInput = {
   /** What the last write produced. Present only after the user has written something. */
   written?: CaptureWriteResult;
   /**
-   * Whether the notes that write came from are still in the field, unchanged. Not so on a page
+   * Whether the notes that write came from are still in the field, unchanged. Not so on a screen
    * that shows the outcome of a write started on another, nor when the field was edited since
    * the proposal was made.
    */
@@ -1133,8 +1133,20 @@ const proposalRuns = (totals: PlanTotals): Run[] => {
   return [...changes, ...joint, ...added];
 };
 
+/** In place of any verdict, when the archive was never read: see `ArchiveUnread`. */
+export const ARCHIVE_UNREAD: Verdict = {
+  headline: "Non sono riuscito a leggere i tuoi dati.",
+  sentiment: "bad",
+  isSparse: true,
+  detail: [
+    text(
+      "Non vuol dire che non ci sia niente: finché non li leggo, qui non posso dirti come stanno le cose. Può essere la connessione, o il servizio che non risponde: riprova.",
+    ),
+  ],
+};
+
 /**
- * The verdict on the capture screen.
+ * The verdict of Cattura, on its page and in its box.
  *
  * Ordered like every other builder in this file: the unflattering readings come first. Whether the
  * account can use the screen at all outranks everything, because nothing below it is true for an

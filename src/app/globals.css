@@ -349,7 +349,8 @@
   border-bottom: 4px solid var(--ink);
 }
 [data-world="erg"] [data-cs="wordmark"] { letter-spacing: 0.42em; }
-/* Brand and four controls share one row: on a narrow window they track as in the default world. */
+/* Below 768px the brand and five controls are tight, on one row from 640px and on two below: they
+   track as in the default world. */
 @media (max-width: 47.99rem) {
   [data-world="erg"] [data-cs="header"] { --control-tracking: 0em; }
   [data-world="erg"] [data-cs="wordmark"] { letter-spacing: 0.2em; }
@@ -724,7 +725,8 @@
     --verdict-leading: 2.45rem;
   }
 }
-/* Brand and four controls share one row: on a narrow window they track as in the default world. */
+/* Below 768px the brand and five controls are tight, on one row from 640px and on two below: they
+   track as in the default world. */
 @media (min-width: 48rem) {
   [data-world="parsec"] { --control-tracking: 0.04em; }
   [data-world="parsec"] [data-cs="wordmark"] { letter-spacing: 0.34em; }
@@ -883,6 +885,17 @@
     }
   }
 }
+
+/* The quiet button that leads a verdict's actions is pulled back by its padding, which is wider here. */
+[data-world="parsec"] [data-cs="button"][data-part="lead"] { margin-left: -1.25rem; }
+
+/* In a dialog the verdict has no window to cross: an arc that wide would only make the panel scroll
+   sideways. It closes with a rule, as in the default world. */
+[data-world="parsec"] [data-cs="dialog"] [data-cs="verdict"] {
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 2rem;
+}
+[data-world="parsec"] [data-cs="dialog"] [data-cs="verdict"]::after { display: none; }
 
 /* The orbits: beside the home verdict, which is kept tall enough to hold them, and on the sign-in
    wall once its column leaves them room. */

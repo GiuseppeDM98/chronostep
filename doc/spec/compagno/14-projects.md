@@ -439,10 +439,11 @@ what it held at opening, not with `emptyForm`, or a project chosen beforehand re
   `TaskCreateDialog` with the project selected), «Modifica», «Elimina», all hidden for the read-only
   account; the description in Literata; the section «Task» — its jobs as `TaskRow`s, in the list's
   order; «Storia», full width — `ChangeHistory` over the project's records, with «Era un errore» as
-  on the task page, not rendered when there is none. While loading, «Leggo i dati…»; `loadError`
+  on the task page, not rendered when there is none. While loading, «Leggo i dati…»; `isArchiveUnread` returns
+  `ArchiveUnread` before anything else, as on every page (`test:capture` checks each page that calls `useTaskStore()`); `loadError`
   and `workdayUnread` (the note on the length of the day, `WorkdayUnreadNote`) as on every page that prints hours. A
   project that does not exist or is another account's: «Questo progetto non c'è più.», the task
-  page's paragraph, «Torna ai task», and «Riprova» when `loadError` is set.
+  page's paragraph, «Torna ai task»; when `loadError` is set, «Non trovo questo progetto.», that page's other paragraph and «Riprova».
 - **`ProjectDialog`** (create and edit): «Titolo» (required, 500), «Descrizione», «Scadenza» (date);
   while a stored deadline is being changed, «Perché si sposta» (`MoveReasonField` of `CourseFields.tsx`, its props narrowed to the two deadlines and the reason) with the hint «Facoltativo.», as on a
   task. Delete is a confirmation dialog: «I suoi *n* task restano, senza progetto.» / «Il suo task

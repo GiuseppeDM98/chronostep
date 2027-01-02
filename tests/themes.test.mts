@@ -552,7 +552,7 @@ check("dove è mostrato il messaggio di una voce del registro c'è la regola che
     ["src/app/tasks/[id]/page.tsx", /<p className="([^"]*)">\s*\{log\.message\}/g, 1],
     ["src/app/insights/page.tsx", /<span className="([^"]*)">\s*\{log\.message\}/g, 1],
     ["src/app/report/page.tsx", /className="([^"]*)"\s*>\s*\{highlight\}/g, 1],
-    ["src/app/capture/page.tsx", /<p className="([^"]*)">\{failure\}/g, 1],
+    ["src/components/CaptureParts.tsx", /<p className="([^"]*)">\{failure\}/g, 1],
   ];
   for (const [page, pattern, expected] of shown) {
     const source = readFileSync(join(repoRoot, page), "utf8");

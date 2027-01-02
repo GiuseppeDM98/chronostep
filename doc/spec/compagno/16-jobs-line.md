@@ -455,8 +455,9 @@ today's. The prepositions are prose and come from `withArticle` of `dates.ts` (0
 Data: `tasks`, `steps`, `projects`, `isHydrated`, `loadError`, `refresh` from `useTaskStore()`;
 `worked` from `useWorked()`; `today` from `useNow`; `remindAfterDays` from `useSettings()`, default
 `DEFAULT_REMIND_AFTER_DAYS`; `courses` is a `Map` from each project's id to
-`readProjectCourse(project, tasks, steps, worked, today)`. As on `/timeline`: `ErrorNote` with
-«Riprova» and «Non sono riuscito a leggere i dati.» when `loadError`, «Leggo i dati…» until
+`readProjectCourse(project, tasks, steps, worked, today)`. As on `/timeline`: `ArchiveUnread` alone
+when `isArchiveUnread`, `ErrorNote` with «Riprova» and «Non sono riuscito a rileggere i dati: quello che vedi potrebbe essere
+vecchio.» when `isHydrated && loadError`, «Leggo i dati…» until
 `isHydrated`. The page only reads, so the read-only account sees all of it.
 
 Every section carries `data-cs="section"` with a `cs-label` heading, every list `data-cs="rows"`.

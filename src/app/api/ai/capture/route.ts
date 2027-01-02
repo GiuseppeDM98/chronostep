@@ -223,6 +223,7 @@ const readRequest = (body: unknown): CaptureRequest | string => {
     closed: Array.isArray(rawContext.closed)
       ? (rawContext.closed as CaptureContextPayload["closed"])
       : [],
+    focusTaskId: typeof rawContext.focusTaskId === "string" ? rawContext.focusTaskId : undefined,
   };
 
   const interview = readInterview(source.interview);
@@ -338,7 +339,7 @@ const VERIFICATION_UNAVAILABLE =
   "Non riesco a verificare il tuo accesso in questo momento. Riprova fra poco.";
 
 /**
- * May this account use the capture screen?
+ * May this account use the AI?
  *
  * The screen asks before it offers anything, so an account that cannot use the feature meets a
  * disabled control and a sentence explaining why, rather than a working-looking button that fails

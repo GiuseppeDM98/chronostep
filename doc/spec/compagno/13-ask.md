@@ -751,7 +751,9 @@ It does not draw the verdict. From top to bottom, the first two only when `compu
 
 **The focus.** When an answer arrives «Un'altra domanda» receives it, once `read.pending` is false,
 with `aria-describedby` on the verdict: left in the field, a second Enter would be a second paid
-call. The field stays editable beside an answer, as beside a proposal.
+call. In the box it is under the same guard as «Scrivi in archivio» (`shownAt` in `CaptureBox`): a held key, and any
+key or click in the first half second after the answer arrives, do nothing, or an Enter meant for the line would close an
+answer nobody has read. The field stays editable beside an answer, as beside a proposal.
 
 **The box** treats an answer as it does a proposal for what it hides (the results, the hint, «Leggi»),
 and not for what it protects: an answer is not an unsaved change, so Escape closes without asking. A

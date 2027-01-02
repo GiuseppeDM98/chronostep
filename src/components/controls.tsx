@@ -15,7 +15,7 @@
  */
 "use client";
 
-import { useId, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import type { StepStatus, TaskStatus } from "../lib/types";
 
 // ─── Field ───────────────────────────────────────────────────────────────────
@@ -94,13 +94,17 @@ export const TextInput = (props: InputHTMLAttributes<HTMLInputElement>) => (
   />
 );
 
-export const TextArea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea
-    {...props}
-    data-cs="field"
-    className={`${controlClasses} ${faceOf(props.className)} resize-y ${props.className ?? ""}`}
-  />
+export const TextArea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  (props, ref) => (
+    <textarea
+      {...props}
+      ref={ref}
+      data-cs="field"
+      className={`${controlClasses} ${faceOf(props.className)} resize-y ${props.className ?? ""}`}
+    />
+  ),
 );
+TextArea.displayName = "TextArea";
 
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select
@@ -132,8 +136,17 @@ type ButtonProps = {
   pending?: boolean;
   pendingLabel?: string;
   disabled?: boolean;
+  /**
+   * The small one, as tall as the mode toggle it stands beside in the header. A variant and not a
+   * `className`: of two paddings on one control the one that wins is Tailwind's emission order.
+   */
+  compact?: boolean;
   className?: string;
   "aria-label"?: string;
+  "aria-keyshortcuts"?: string;
+  "aria-describedby"?: string;
+  /** A name a costume may reach it by, when it stands somewhere special: see `globals.css`. */
+  "data-part"?: string;
 };
 
 const VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
@@ -147,7 +160,7 @@ const VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
   danger: "border border-bad text-bad hover:bg-bad-field",
 };
 
-export const Button = ({
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
   children,
   onClick,
   type = "button",
@@ -156,11 +169,13 @@ export const Button = ({
   pending = false,
   pendingLabel,
   disabled = false,
+  compact = false,
   className = "",
   ...rest
-}: ButtonProps) => (
+}, ref) => (
   <button
     {...rest}
+    ref={ref}
     data-cs="button"
     data-variant={variant}
     type={type}
@@ -169,7 +184,7 @@ export const Button = ({
     // `pending` disables as well as announces: a live button during a write is how duplicates happen.
     disabled={disabled || pending}
     aria-busy={pending || undefined}
-    className={`inline-flex min-h-[2.5rem] items-center justify-center gap-2 px-4 py-2 cs-control text-tiny font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 ${compact ? "min-h-[2.125rem] px-3 py-1" : "min-h-[2.5rem] px-4 py-2"} cs-control text-tiny font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
   >
     {pending ? (
       <>
@@ -183,7 +198,8 @@ export const Button = ({
       children
     )}
   </button>
-);
+));
+Button.displayName = "Button";
 
 // ─── Status ──────────────────────────────────────────────────────────────────
 

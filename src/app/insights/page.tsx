@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import ArchiveUnread from "../../components/ArchiveUnread";
 import HoursLabel, { HoursOrDash } from "../../components/HoursLabel";
 import Verdict, { Runs } from "../../components/Verdict";
 import WorkdayUnreadNote from "../../components/WorkdayUnreadNote";
@@ -102,7 +103,7 @@ type Focus =
   | null;
 
 const InsightsPageContent = () => {
-  const { tasks, steps, workLogs, isHydrated, loadError, refresh } = useTaskStore();
+  const { tasks, steps, workLogs, isHydrated, isArchiveUnread, loadError, refresh } = useTaskStore();
   const now = useNow();
   const today = todayKey(now);
 
@@ -259,12 +260,24 @@ const InsightsPageContent = () => {
     [selectedDay, tasks],
   );
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-5xl px-6 py-10">
+          <ArchiveUnread />
+        </main>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-5xl px-6 py-10">
-        {loadError ? (
+        {isHydrated && loadError ? (
           <div className="mb-8">
-            <ErrorNote onRetry={() => void refresh()}>Non sono riuscito a leggere i dati.</ErrorNote>
+            <ErrorNote onRetry={() => void refresh()}>
+              Non sono riuscito a rileggere i dati: quello che vedi potrebbe essere vecchio.
+            </ErrorNote>
           </div>
         ) : null}
 

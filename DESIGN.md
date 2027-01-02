@@ -98,6 +98,13 @@ components:
     rounded: "{rounded.none}"
     padding: "8px 16px"
     height: "2.5rem"
+  button-compact:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.none}"
+    padding: "4px 12px"
+    height: "2.125rem"
   button-quiet:
     textColor: "{colors.ink-muted}"
     typography: "{typography.control}"
@@ -341,7 +348,7 @@ sun, and nothing else.
   is tracked +0.2em, the wordmark +0.42em, and the dialog title is 1.125rem / 1.75rem in the
   display face, capitals at +0.11em.
 - **The slab.** The two-row header sits on `ground`, not `panel`, and closes with a 4px border in
-  `ink` in place of the 1px rule: 90px in all.
+  `ink` in place of the 1px rule: 90px in all from 640px, 132px below.
 - **The haze.** The page's background runs from `panel` at the top to `ground` at 26rem: two flat
   stops, no texture, no repeat, in light and in dark.
 - **Rules a step stronger.** The verdict block's bottom rule, the rules of a list and of its rows,
@@ -415,7 +422,7 @@ their own, never a judgement hue.
   as data keeps 0.75rem. A dialog's title is in the display face at 600, at Verdetto's title size.
   With every other control at 600, the active nav item is told by `ink` and its gold mark, not by weight.
 - **The armoured header.** The header's ground is `armour`, closed by a 2px `gold` seam in place of
-  the 1px rule: 88px in all. It is the re-mapped surface: inside it `ground` and `panel` are
+  the 1px rule: 88px in all from 640px, 130px below. It is the re-mapped surface: inside it `ground` and `panel` are
   `armour`, `sunken` is `armour-sunken`, `ink` and `ink-muted` are `armour-ink` and `armour-muted`,
   `line` and `line-strong` are `armour-line`, `accent` and `focus` are `gold`, and the inverse pair
   is `armour-ink` on `armour` — so the active mark and the focus ring are gold and the selected mode
@@ -512,8 +519,8 @@ a `box-shadow` that is not such a ring; it does not read a utility class of the 
   seeded data no verdict runs past four lines at 1440 or six at 390. A long tag in the sentence
   may break rather than push the page sideways: the face is wide.
 - **Labels and controls.** A label keeps Verdetto's face and size and is tracked +0.2em. A control
-  is tracked +0.04em from 768px and not at all below, where the brand and four controls share one
-  row; the wordmark is tracked +0.34em from 768px and Verdetto's +0.2em below. A dialog's title is
+  is tracked +0.04em from 768px and not at all below, where the brand and five controls are tight,
+  on one row from 640px and on two under it; the wordmark is tracked +0.34em from 768px and Verdetto's +0.2em below. A dialog's title is
   in the display face at 300, at Verdetto's title size.
 - **The sky.** The page's background, never fixed. By day two flat radial fades at the top, a
   violet one at the right (`oklch(0.90 0.05 300)`) and a blue one (`oklch(0.93 0.035 225)`). By
@@ -524,7 +531,7 @@ a `box-shadow` that is not such a ring; it does not read a utility class of the 
   worst pixel behind it with the star layers taken out; the lowest measured there is `good` by
   day, 5.15:1.
 - **The header.** Transparent: the sky is behind it. It keeps Verdetto's 1px rule in `line` and
-  Verdetto's height at every width from 360 to 1920, 87px in all.
+  Verdetto's height at every width: 87px in all from 640px, 129px below.
 - **Round where a hand lands.** A `Button` and a control drawn by hand (`compact`) take
   `radius-control`, 1.25rem: half the height of a one-line button, so a pill, and a rounded plate
   when the label wraps. An input, a textarea, a select and an error note take `radius-field`,
@@ -552,7 +559,8 @@ a `box-shadow` that is not such a ring; it does not read a utility class of the 
   on a box as wide as the window less 1.25rem, a scrollbar's width, so that it stops about 10px
   short of each edge and nothing needs clipping: a root that clipped at every width would leave a
   control pushed out by one very long word unreachable on a phone. In an engine without masks,
-  below 1100px, the plain ellipse as wide as the page's gutters allow.
+  below 1100px, the plain ellipse as wide as the page's gutters allow. In a dialog there is no
+  window to cross: the block closes with a 1px `line-strong` rule, 2rem under its last line.
 - **The orbits.** A drawing of `WorldOrnament`, `orbit`: four thin ellipses round a small body,
   crossed by a dotted course, 36rem, in `line-strong`, with one ellipse dashed in `accent` and two
   small bodies filled with it. It appears in two places only. Beside Oggi's verdict, from 1100px:
@@ -746,9 +754,10 @@ columns, for a step three levels down up to about 1060px, four up to about 1105p
 1150px, and at every width for a deeper one; in one column, just above 640px, for a step seven
 levels down or more); the figures of a task row leave their columns and
 follow one another, an empty one leaving no gap; the theme options go from two columns to one; in the header the
-user's email is hidden and the word «Impostazioni» becomes an icon. The header does not reflow: it
-is two rows at every width, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina, and the nav scrolls
-horizontally in the lower one rather than wrapping into a column one line per link tall. There is
+user's email is hidden and the word «Impostazioni» becomes an icon. The header is two rows from
+640px, 87px in all in Verdetto and in Parsec, 90px in Erg and 88px in Fucina. Below, its upper row
+breaks once, after «Cattura», and each is 42px taller: 129, 132 and 130px. The nav scrolls
+horizontally in the lowest row rather than wrapping into a column one line per link tall. There is
 no mobile-only navigation pattern and no hamburger — the same six links are always present. Erg's
 costume uses two widths more, for its own reasons and for nothing structural: below 768px the
 header's capitals close up, and from 1200px there is room for the sun (see «Erg»). Fucina's uses
@@ -856,6 +865,13 @@ one.
 - **Danger:** 1px `bad` border and `bad` label; hover fills `bad-field`.
 - **In Fucina** the other variants are plates too: secondary with a `line-strong` edge, danger with
   a `bad` edge and label, quiet with no edge; hover fills the plate `sunken`, the danger one too.
+- **Compact:** the same button, smaller, for the header: 2.125rem tall (34px, the height of the mode
+  toggle beside it), `px-3 py-1`. It is a variant, `Button`'s `compact`, and never a `className`: of
+  two paddings on one control the one that wins is the order Tailwind writes them in. In Parsec it
+  keeps the 1.25rem every `Button` has there.
+- **Leading a verdict's actions:** a quiet button has no edge, so its padding would read as an indent
+  under the paragraph. The one on Oggi, «Scrivi che cosa è successo» (`OpenCaptureButton`), is pulled
+  back by that padding, 1rem and 1.25rem in Parsec: its words start where the paragraph does.
 - **Pending:** every async button takes `pending`, which disables it, sets `aria-busy`, swaps in a
   spinning ring drawn from `currentColor`, and may swap the label ("Salvo…", "Un attimo…").
   Disabled is 50% opacity with `cursor-not-allowed`. One exception, the controls of «Storia», which
@@ -941,6 +957,8 @@ survive.
   below. The screen asks `closingSteps`, as the writer does. When a task closes by itself a sentence
   under the section says so: «Con l'ultimo step si chiude anche il task «…».»
 - **Estimate:** hours in a mono field, followed by «stima dell'AI» until it is edited.
+- **In the Cattura box** the four controls of a new task (status, priority, deadline, tags) stand in
+  two columns from 640px, not four: abreast they would cut the longest of their words.
 - **Name and control:** in the rows of new tasks and notes they wrap together (`Labelled`); a name
   left at the end of a line is nobody's.
 
@@ -957,6 +975,47 @@ arrive, focus moves to their heading. The primary action is held until one answe
 sentence beneath it says so; the secondary skips the questions, the quiet one goes back to the
 notes, which stay locked while questions are open — the answers are about that text — with a
 sentence under them saying so and what going back costs.
+
+### Cattura Box
+Cattura from any screen: a dialog titled «Cattura» with one field, opened from the header or by its
+key. A typed line either finds a task or a step by its title and opens it, with no AI, or goes to the
+AI and comes back as the proposal of the page, drawn by the same components. On the page of Cattura,
+for an account that may use it, the button and the key focus the notes instead.
+
+- **Field:** one row that grows with its text to six lines and then scrolls, its label `sr-only`.
+  Under it the hint «Invio per leggere · Maiusc+Invio per andare a capo» (`cs-control`, from 640px),
+  which adds «Freccia giù per scegliere» while there are results under a text with no line break, and says
+  «Invio per aprire» while one is highlighted,
+  and, in serif tiny, what is sent, with the link «Che cosa viene inviato», which opens in its own tab so that the line stays; both `ink-muted`, both
+  wired by `aria-describedby`, and gone while questions or a proposal are on screen. While the line is being read, while
+  a write confirmed here is going and while questions are open the field is read-only and its text `ink-muted`,
+  never `disabled`, which would drop the focus (with a write started elsewhere the field and the search still work); with questions open the sentence under it says why
+  and what going back costs.
+- **Results:** under the label «Apri», a ruled `listbox`: a status chip, the title in Literata, and
+  for a step its task after a middle dot, in `ink-muted`. A long title wraps and is never cut. The
+  focus stays in the field, which names the highlighted row through `aria-activedescendant`: that
+  row is `sunken` with a 2px `focus` outline, inset, the field's own focus shown where the arrows
+  have taken it and not a mark of selection. None is highlighted until an arrow is pressed, and
+  Enter then opens that row; otherwise it sends the line. How many there are is said to a screen
+  reader only.
+- **Reply:** the verdict block inside the box, a `<p>` with no dateline, then the questions or the
+  review. After a write it is the outcome, with what was not written listed by name.
+- **Actions:** in the dialog's footer, which does not scroll, so they are in view however long the
+  proposal is: «Leggi»; with questions «Torna alle note», «Salta le domande» and «Continua con le
+  risposte»; with a proposal «Torna alla frase», quiet, and «Scrivi in archivio», primary. What holds
+  an action back is said above or beside the buttons (an archive that could not be read, in a note under the field too). On a window small both ways the footer scrolls with the
+  panel (see «Dialog»).
+- **Focus:** on open, the field. With questions, their heading. With a proposal, «Scrivi in archivio»;
+  «Torna alla frase» when it is empty; the review itself, where Enter does nothing, when something in
+  it must be corrected first. After a write confirmed here, «Chiudi», or «Scrivi in archivio» again
+  when the write failed; the outcome of a write that was already going moves nothing.
+- **Half a second unread:** for 500ms after questions, a proposal or the outcome of a write confirmed here appear, or after the dialog gives the focus back, neither Enter, Space nor
+  a click works on the footer's buttons, and every letter typed there starts the wait again: a key
+  meant for the line must not confirm what nobody has seen. The repeats of a held key never press them.
+- **Without the AI:** the field and the results work, with nothing under the field. In place of
+  «Leggi», in `ink-muted`, stands the sentence that says why, «Questo account non può usare l'AI.» or
+  «L'AI non è configurata qui.»; a search that finds nothing says «Nessun task con queste parole.»,
+  which an account with the AI is never told.
 
 ### Row to Chase (Oggi)
 Under «Da qui si riparte», after everything late or due today, come the things that have waited
@@ -1000,15 +1059,23 @@ task it is a sentence in its place, «Oggi ci hai già messo mano.», which take
 just pressed.
 
 ### Navigation
-A header in two rows at every width. In Verdetto it is `panel` with a 1px bottom rule in `line`,
-87px in all; in Erg it is `ground` closed by a 4px `ink` slab, 90px in all; in Fucina it is
-`armour` closed by a 2px `gold` seam, 88px in all, with its words in `armour-ink` and
-`armour-muted`; in Parsec it has no fill, the sky showing behind it, with Verdetto's rule and
-Verdetto's 87px. The upper row neither
-wraps nor scrolls: the wordmark at the left (label face, micro, uppercase at +0.2em; in Erg +0.42em
-and in Parsec +0.34em from 768px), then at the right the mode toggle, «Impostazioni», the user's email and «Esci». The email is the one thing in it
-that shortens, and it is hidden below 640px; «Impostazioni» is not one of the nav links, and below
-640px it is a 16px drawn icon in a 2rem square that keeps the word for assistive technology.
+A header in two rows from 640px; below, the upper one breaks once. In Verdetto it is `panel` with a
+1px bottom rule in `line`, 87px in all from 640px and 129px below; in Erg it is `ground` closed by a
+4px `ink` slab, 90px and 132px; in Fucina it is `armour` closed by a 2px `gold` seam, 88px and 130px,
+with its words in `armour-ink` and `armour-muted`; in Parsec it has no fill, the sky showing behind
+it, with Verdetto's rule and Verdetto's heights. The upper row never scrolls: the wordmark at the left
+(label face, micro, uppercase at +0.2em; in Erg +0.42em and in Parsec +0.34em from 768px), the button
+«Cattura» after it, then at the right the mode toggle, «Impostazioni», the user's email and «Esci».
+Below 640px the break always falls after «Cattura», which stands at the right edge, and the rest
+takes a line of its own. The email is the one thing in it that shortens, and it is hidden below
+640px; «Impostazioni» is not one of the nav links, and below 640px it is a 16px drawn icon in a 2rem
+square that keeps the word for assistive technology.
+
+«Cattura» is a secondary compact button that opens the Cattura box from any screen, for every
+account. Its key stands beside the word in `ink-muted`, «⌘K» on Apple's systems and «Ctrl K»
+elsewhere, hidden below 640px and from a screen reader, which has it from `aria-keyshortcuts`. The key
+does nothing while a dialog is open. The nav link of the same name leads to the page, where long
+notes belong.
 
 The lower row is the nav: six permanent links in the label face at 0.75rem (0.875rem in Fucina),
 40px tall. The active
@@ -1055,10 +1122,14 @@ error note with «Riprova» when it is refused, with the chosen theme left on sc
 Verdetto, in the display face's capitals at 1.125rem in Erg, in Saira 600 at title size in
 Fucina and in Unbounded 300 at title size in Parsec, where the panel's radius is 1rem and the
 panel itself scrolls when the window is too low for it, capped at `calc(100dvh - 3rem)` with an
-internally scrolling body so a long form stays reachable on a short viewport. Focus is trapped on
-Tab. On open it stays on the field that asked for it with `autoFocus`, and goes to the first
-focusable, the close button, in a dialog with no such field; on close it goes back to the opener,
-when that is still on the page and the dialog was not dismissed by a click on the backdrop. A held Enter counts once; a textarea keeps its repeats as new lines, but not those of the Enter
+internally scrolling body so a long form stays reachable on a short viewport. In a window under
+640px wide and no more than 30rem tall, a page zoomed to 400%, title and foot would leave the form a
+slit: there the panel has no cap and scrolls whole in the veil. Focus is trapped on
+Tab, which from a heading or a panel that took the focus by script goes on from there. On open the
+focus goes to the element the caller names (`initialFocusRef`); with none, it stays on the field that
+asked for it with `autoFocus`; with neither, it goes to the first focusable, the close button. On close it goes back to the opener,
+when that is still on the page and the dialog was not dismissed by a click on the backdrop. The second press of a double click whose
+first opened the dialog does nothing in it, wherever it falls. A held Enter counts once; a textarea keeps its repeats as new lines, but not those of the Enter
 that opened the dialog. The page behind is
 scroll-locked. The backdrop is `scrim`, a veil that dims the page and leaves it visible: ink at 40% in the
 light, black at 60% in the dark, where ink is a light colour. Header, body and footer are
@@ -1069,8 +1140,11 @@ pills and the second, the filled one, wears the primary action's accent ring). E
 form is compared whole with what it held when the dialog opened. Untouched, it closes at once;
 so it does while its own save is on its way, when its fields are disabled, and the band is
 withdrawn when the field is put back as it was. While the band asks, Enter in a one-line field
-does nothing. When the fields come back after a save that failed, and after «Continua a modificare», the
-focus goes back to the last field that held it. A save that fails after its dialog was dismissed
+does nothing, and neither do Enter and Space on a control the caller marks as sending or writing
+(`data-sends`; in a field that sends, Enter alone). When the fields come back after a save that failed, and after «Continua a modificare», the
+focus goes back to where it was: the last field that held it, the last control that sends or writes,
+or a place to read from that asks for it (`data-returns`: the review of a proposal), whichever held it later; walking
+to the band with Tab does not count, writing in a field on the way does. While a letter is being composed out of several keys the dialog takes none of them. A save that fails after its dialog was dismissed
 is said in an error note stuck to the top of the window, never taller than 40vh, on whichever
 page the person is by then: what it was about, the sentence of the failure with its reason when
 the database gave one, and «Ho capito». The note lives in memory: a reload takes it away too.
@@ -1085,7 +1159,8 @@ foot of a form that can be longer than the window. The form of a log entry says 
 instead, which takes the focus at every attempt.
 
 ### Verdict Block (signature)
-The opening of every screen and the component the system is named for. A tiny dateline in the label
+The opening of every screen, and of a reply in the Cattura box (a `<p>` there, with no dateline), and
+the component the system is named for. A tiny dateline in the label
 face; then the sentence at headline or display size in `ink`, capped at the world's measure (68ch
 in Verdetto, 18.5em in Erg, 30em in Fucina, 24em in Parsec), with its final full stop alone taking the judgement colour; then the
 supporting paragraph at 68ch in `ink-muted`,
@@ -1093,10 +1168,17 @@ assembled from typed runs. A run is `text` (serif prose), `figure` (a number, du
 or tag in mono, optionally judgement-coloured) or `emphasis` (a judged *word*, serif,
 judgement-coloured). The block closes with a bottom rule (`line` in Verdetto, `line-strong` in Erg; in Fucina a
 `line-strong` hairline under five gold ticks, and the block is indented under a gold bracket; in
-Parsec no rule but the horizon, one shallow `line-strong` arc across the window)
+Parsec no rule but the horizon, one shallow `line-strong` arc across the window, and in a dialog a
+plain `line-strong` rule)
 and may carry one primary action beneath it. It is the page's `<h1>` unless something else already names the page. A `gap` is
 the room of a sentence that is not being said just now, invisible and unread, so that what is below
 does not move under the pointer: the settings page uses it while a choice of theme is being saved.
+
+**Nothing read.** When the archive was never read, the block is the whole page on Oggi, Task, a task,
+Timeline, Report and Insights: «Non sono riuscito a leggere i tuoi dati» with the red stop, a
+paragraph saying that it does not mean there is nothing and what may be the cause, and the primary «Riprova», which while it
+tries reads «Riprovo…», for at least 600ms when it fails, and keeps the focus. No note above it, no filter, no figure. When only a re-read failed the page stays as it was, under an
+error note that says it may be old.
 
 ## Do's and Don'ts
 

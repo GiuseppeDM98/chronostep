@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AppShell from "../../components/AppShell";
+import ArchiveUnread from "../../components/ArchiveUnread";
 import {
   CourseStatusFields,
   EstimateField,
@@ -81,7 +82,7 @@ const emptyForm = {
 };
 
 const TasksPage = () => {
-  const { tasks, steps, workLogs, isHydrated, isReadOnly, loadError, createTask, deleteTask, refresh } =
+  const { tasks, steps, workLogs, isHydrated, isReadOnly, isArchiveUnread, loadError, createTask, deleteTask, refresh } =
     useTaskStore();
   const now = useNow();
 
@@ -196,10 +197,20 @@ const TasksPage = () => {
     ? workLogs.filter((log) => log.taskId === pendingDelete.id).length
     : 0;
 
+  if (isArchiveUnread) {
+    return (
+      <AppShell>
+        <main className="mx-auto w-full max-w-6xl px-6 py-10">
+          <ArchiveUnread />
+        </main>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-6xl px-6 py-10">
-        {loadError ? (
+        {isHydrated && loadError ? (
           <div className="mb-8">
             <ErrorNote onRetry={() => void refresh()}>
               Non sono riuscito a leggere i tuoi task, quindi la lista potrebbe non essere aggiornata.
