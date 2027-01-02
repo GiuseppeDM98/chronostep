@@ -19,10 +19,9 @@ emulators, in the four worlds.
 
 - «Ci ho lavorato oggi» on a task, «Giorno» and «Durata (ore)» on a log entry, «Ore di una giornata» in
   the settings. How it works, its limits: [doc/guide/tempo.md](./doc/guide/tempo.md).
-- **Not in production yet**; the rules are, deployed by the owner on 2027-01-02. The owner's, after the
-  merge, signed in on the live site: mark a task he worked on, read its days and the week on
-  Oggi, set the length of his day. The mark going through shows that the new rules are live; refused
-  in the minutes after the deploy, it is pressed again.
+- **In production since 2027-01-02**, its rules deployed by the owner before the merge; the live site was
+  looked at without signing in: the new sentence of the sign-in, the new words in the scripts served. The owner's, signed in there: mark a task he worked on, read its days
+  and the week on Oggi, set the length of his day. The mark going through shows that the new rules are live.
 - **The owner's from before, on the live site**: Oggi and Insights with the working days, the pages without the timer, Parsec, the long words, the
   form dialogs, and his first use of Cattura in production.
 - **Next**: the series `doc/spec/compagno/` — eleven specs left, one session each, in the order

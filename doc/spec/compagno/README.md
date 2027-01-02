@@ -194,7 +194,7 @@ column says how many findings were taken and how many choices the spec gained.
 | Spec | Size | Model · effort | Status | The owner's steps, and when |
 |---|---|---|---|---|
 | 04 Parsec | — | — | in production since 2026-12-31 (merge `68167b3`); the session saw the live sign-in wall in Parsec, light and dark (`doc/guide/temi.md`, «In production») | **Still to do**, the owner's: as the public demo account (whose choice stays on the device) or his own, choose each of the four worlds once, in both modes, then Verdetto again. When he says it is done this row leaves, and the guide says what he answered |
-| 08 worked days | — | — | implemented 2027-01-02, not in production yet (`doc/guide/tempo.md`) | The rules (the `mark` type, the `workdayMinutes` check) were deployed by the owner on 2027-01-02, before the merge. **After** the merge, the owner with his own account, because these are writes on his data: mark a task he worked on, read its days and the week sentence on Oggi, set the length of his day. The mark going through shows that the new rules are live; refused in the minutes after the deploy, it is pressed again. Then this row leaves and «Latest» in CLAUDE.md says what he answered |
+| 08 worked days | — | — | in production since 2027-01-02 (merge `b5a0a94`), the rules deployed by the owner before it (`doc/guide/tempo.md`) | To do: the owner with his own account, because these are writes on his data: mark a task he worked on, read its days and the week sentence on Oggi, set the length of his day. The mark going through shows that the new rules are live. Then this row leaves and «Latest» in CLAUDE.md says what he answered |
 | [09 Cattura changes](./09-capture-changes.md) | L | Opus · high | to do · re-read: 26 findings, 8 choices | After the merge: the first real sentence on the live site |
 | [10 the box](./10-capture-box.md) | L | Opus · medium | to do · re-read: 22 findings, 9 choices | — |
 | [11 inputs](./11-capture-inputs.md) | M | Opus · medium | to do · re-read: 22 findings, 8 choices | **In the session**: one sentence dictated with a real microphone. After the merge: one real screenshot pasted on the live site |
@@ -293,5 +293,5 @@ site: «tutto ok» (2026-12-31; `doc/guide/temi.md`, «In production»). 04 is i
 were deleted in the commits that implemented them (`git log -- doc/spec/compagno/02-erg.md`,
 `git log -- doc/spec/compagno/03-fucina.md`, `git log -- doc/spec/compagno/04-parsec.md`), and those of 05, in production since 2027-01-01
 (merge `f93b400`), of 06, in production since 2027-01-01 (merge `930bb86`), and of 07, in production since 2027-01-01 (merge `1b2f85e`; tried by the owner on the live site the same day, «È andata bene»), in their own (`git log -- doc/spec/compagno/05-timer-removal.md`,
-`06-working-days.md`, `07-facts.md`), and that of 08, implemented on 2027-01-02, in its own
+`06-working-days.md`, `07-facts.md`), and that of 08, in production since 2027-01-02 (merge `b5a0a94`), in its own
 (`08-worked-days.md`); the next step is `/implementa doc/spec/compagno/09-capture-changes.md`.
