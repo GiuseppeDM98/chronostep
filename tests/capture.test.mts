@@ -1954,7 +1954,7 @@ check("un archivio mai letto non ha un verdetto: nessuna pagina lo descrive come
   const store = readFileSync(new URL("../src/hooks/useTaskStore.tsx", import.meta.url), "utf8");
   assert.ok(store.includes("const hasArchive = belongsTo(stateUid, uid);"));
   assert.ok(store.includes("isArchiveUnread: uid !== null && hasSettled && !hasArchive,"));
-  // Every page that waits for the archive, found on disk: a new one cannot be forgotten.
+  // Every page that waits for the archive, found on disk. One that reads it through another hook is not.
   const app = new URL("../src/app/", import.meta.url);
   const pages = readdirSync(app, { recursive: true })
     .map((name) => String(name).replaceAll("\\", "/"))
@@ -1990,6 +1990,13 @@ check("la casella: il task aperto parte, chi la chiude annulla la lettura, e i t
   assert.match(hook, /if \(emptyNotesWhenWritten && outcome\.value\.failures\.length === 0\) \{\s*setNotes\(\(current\) => \(current\.trim\(\) === planNotes\.trim\(\) \? "" : current\)\);/);
   const box = readFileSync(new URL("../src/components/CaptureBox.tsx", import.meta.url), "utf8");
   assert.ok(box.includes("if (isHeld) event.preventDefault();"));
+  // Attached, and not only written: without them a space held since before the proposal confirms it.
+  assert.match(box, /data-sends\s+className="contents"\s+onKeyDownCapture=\{holdUnreadKeys\}\s+onKeyUpCapture=\{holdUnreadSpace\}\s+onClickCapture=\{holdUnreadClicks\}/);
+  assert.match(box, /if \(isWritable\) confirm\.current\?\.focus\(\);\s*else if \(planIsEmpty\(selected\)\) back\.current\?\.focus\(\);/);
+  assert.ok(box.includes("event.nativeEvent.isComposing || event.keyCode === 229) return;"));
+  assert.ok(box.includes("onKeyDown={handleFieldKey}"));
+  // Asking what is sent does not lose what was typed.
+  assert.ok(box.includes('<Link href="/capture" target="_blank"'));
   assert.match(box, /const UNREAD_MS = 500;/);
   // Still typing when the reply lands: a letter starts the wait again, and a click waits too.
   assert.ok(before(box, "} else if (key.length === 1 && !event.metaKey && !event.ctrlKey) {", "shownAt.current = performance.now();\n    }\n  };"));
@@ -2028,6 +2035,8 @@ check("la casella: il task aperto parte, chi la chiude annulla la lettura, e i t
   const shell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
   assert.ok(shell.indexOf("<CaptureBox onClose") > shell.indexOf("</header>"));
   assert.ok(shell.includes("const place = `${isSignedIn} ${pathname}`;"));
+  assert.ok(shell.includes("const hasModifier = isApple() ? metaKey && !ctrlKey : ctrlKey && !metaKey;"));
+  assert.ok(shell.includes('if (event.key?.toLowerCase() !== "k" || !hasModifier || altKey || shiftKey) return;'));
   assert.ok(before(shell, "if (lastPlace.current === place) return;", "setCaptureOpen(false);\n  }, [place]);"));
   assert.ok(readFileSync(new URL("../src/app/tasks/[id]/page.tsx", import.meta.url), "utf8").includes("<AppShell focusTaskId={task.id}>"));
 });

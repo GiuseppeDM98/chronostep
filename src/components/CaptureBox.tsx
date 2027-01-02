@@ -493,10 +493,12 @@ const CaptureBox = ({ onClose, focusTaskId }: CaptureBoxProps) => {
             {highlighted === NO_RESULT ? "Invio per leggere" : "Invio per aprire"} · Maiusc+Invio per andare a capo
             {canChoose ? " · Freccia giù per scegliere" : null}
           </p>
+          {/* The link opens in its own tab: here it would close the box, and lose the line of who only asks. */}
           <p className="mt-1 font-prose text-tiny text-ink-muted">
             La frase e l&apos;elenco dei tuoi task vanno alla Claude API.{" "}
-            <Link href="/capture" className="underline underline-offset-4 hover:text-ink">
+            <Link href="/capture" target="_blank" className="underline underline-offset-4 hover:text-ink">
               Che cosa viene inviato
+              <span className="sr-only"> (si apre in un&apos;altra scheda)</span>
             </Link>
           </p>
         </div>

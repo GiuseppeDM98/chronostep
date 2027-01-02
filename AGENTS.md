@@ -202,7 +202,8 @@ somebody else has the next move. It is not lateness, and no screen shows it in r
 - `loadError` is part of the store's contract: a screen that ignores it renders an empty account as
   if it were true. A page that describes the archive returns `ArchiveUnread` first when
   `isArchiveUnread` is true (nothing was ever read); below that, `loadError` is a re-read that
-  failed, and its note says that what is on screen may be old. `test:capture` finds the pages by itself.
+  failed, and its note says that what is on screen may be old. `test:capture` finds the pages that
+  call `useTaskStore()` or `useWorked()` by itself.
 - The archive is four collections read in one `Promise.all`: one refused read fails them all.
 - Setting a step to «Fatto» completes its parent and its task when nothing else under them is open,
   unless they are «In attesa»; no other edit does. Never auto-reset. In a proposal of Cattura it does not touch what the

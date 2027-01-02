@@ -986,7 +986,7 @@ for an account that may use it, the button and the key focus the notes instead.
   Under it the hint «Invio per leggere · Maiusc+Invio per andare a capo» (`cs-control`, from 640px),
   which adds «Freccia giù per scegliere» while there are results under a text with no line break, and says
   «Invio per aprire» while one is highlighted,
-  and, in serif tiny, what is sent, with the link «Che cosa viene inviato»; both `ink-muted`, both
+  and, in serif tiny, what is sent, with the link «Che cosa viene inviato», which opens in its own tab so that the line stays; both `ink-muted`, both
   wired by `aria-describedby`, and gone while questions or a proposal are on screen. While the line is being read, while
   a write confirmed here is going and while questions are open the field is read-only and its text `ink-muted`,
   never `disabled`, which would drop the focus (with a write started elsewhere the field and the search still work); with questions open the sentence under it says why
