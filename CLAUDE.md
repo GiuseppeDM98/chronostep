@@ -20,8 +20,8 @@ when confirmed. Verified on the emulators, in the four worlds.
 - How it works, and its limits: [doc/guide/cattura.md](./doc/guide/cattura.md).
 - **Forty-one real calls, on invented notes**: the schema was accepted whole, the slowest reply took 28,7
   seconds of the route's 50, and the replies added sentences to rules 9, 13 and 14.
-- **Not in production yet**: it goes out with the merge. Then the owner's: one true sentence, its first
-  run on real data.
+- **In production since 2027-01-02** (merge `04009f9`, no rules change); the live site was looked at without signing in.
+  The owner's, signed in there: one true sentence, its first run on real data.
 - **The owner's from before, on the live site**: «State» in `doc/spec/compagno/README.md`; Oggi and
   Insights with the working days, the pages without the timer, the long words, the form dialogs, his first use of Cattura.
 - **Next**: `/implementa doc/spec/compagno/10-capture-box.md`; ten specs left in that series.
